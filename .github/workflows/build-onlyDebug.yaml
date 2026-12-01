@@ -1,13 +1,38 @@
 name: Build Debug APK
 
 on:
-  # 只有当代码推送到 test 分支，或者提交 PR 到 test 分支时才会触发
+  # 只有 app 构建输入变更时才触发打包；docs/、README 等非构建文件不触发
+  # 新增参与构建的模块/目录时，需同步补充下面的 paths 白名单
   push:
     branches:
       - test
+    paths:
+      - 'app/**'
+      - 'modules/book/**'
+      - 'modules/rhino/**'
+      - 'third_party/maven/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.github/workflows/build-onlyDebug.yaml'
   pull_request:
     branches:
       - test
+    paths:
+      - 'app/**'
+      - 'modules/book/**'
+      - 'modules/rhino/**'
+      - 'third_party/maven/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.github/workflows/build-onlyDebug.yaml'
 
 permissions:
   contents: write
