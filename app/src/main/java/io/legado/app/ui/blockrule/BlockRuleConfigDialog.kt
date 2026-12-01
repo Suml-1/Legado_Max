@@ -78,7 +78,6 @@ import io.legado.app.data.entities.RssSourceLite
 import io.legado.app.data.entities.RssArticle
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.ui.theme.LegadoTheme
-import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.theme.pageSecondaryTextColor
 import io.legado.app.ui.theme.pageAccentColor
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
@@ -269,7 +268,6 @@ private fun BlockRuleConfigContent(
         show = true,
         onDismissRequest = onDismiss,
         title = stringResource(R.string.explore_block_rule_config),
-        containerColor = pageCardContainerColor(),
         contentModifier = Modifier.padding(bottom = 16.dp),
         enableContentScroll = false,
         startAction = {
