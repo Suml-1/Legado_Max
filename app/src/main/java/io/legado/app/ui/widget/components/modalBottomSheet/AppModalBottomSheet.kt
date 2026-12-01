@@ -9,13 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,7 +33,9 @@ import androidx.compose.ui.unit.dp
  * 全项目统一的底部弹窗壳。
  *
  * 头部以阅读日历为基准：标题顶对齐、紧贴拖动条，不被两侧的图标按钮垂直居中往下挤。
- * 灰阶必须贴在内容根（见 theme-styles.md §7.10），insets 只保留 Bottom 侧以切断抖动反馈。
+ * 灰阶必须贴在内容根（见 theme-styles.md §7.10），insets 只保留 Bottom 侧以切断抖动反馈；
+ * 不在内容根叠加 statusBars 高度的 top padding，避免所有弹窗标题被满屏补偿推离拖动条；
+ * 确需满屏顶部保护的调用方在自己的 contentModifier 里补。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,11 +66,9 @@ fun AppModalBottomSheet(
             contentColor = MaterialTheme.colorScheme.onSurface,
             contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
         ) {
-            val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             val rootModifier = Modifier
                 .fillMaxWidth()
                 .eInkGrayscale()
-                .padding(top = statusBarTop)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp)
                 .then(contentModifier)
