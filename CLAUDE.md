@@ -141,6 +141,7 @@ Compose 规范拆分为 8 个文件，位于 `docs/project-rules/compose/`（目
 
 - **Web 服务三层验证**：强制规范 [docs/project-rules/e2e-testing-rules.md](docs/project-rules/e2e-testing-rules.md) + 操作手册 [`docs/architecture/Web服务端到端测试方法.md`](docs/architecture/Web服务端到端测试方法.md)。
 - **数据驱动功能免点击 adb 验证**（非 Web：书源 / JS 调试页等，靠 logcat 锚点 + run-as 注数据 + am start 直启调试页）：[`docs/architecture/adb免点击验证数据驱动功能.md`](docs/architecture/adb免点击验证数据驱动功能.md)。
+- **UI 脚本快速验证**（adb + UIAutomator 驱动设备，按文本/描述定位节点、多入口点检、截图 + report.json）：规范 [docs/project-rules/ui-script-testing-rules.md](docs/project-rules/ui-script-testing-rules.md)，参考实现 `tools/verify_bottom_sheets.py`。
 - **E2E 概念与自动化框架选型**：[`docs/architecture/E2E测试概念与自动化框架选型.md`](docs/architecture/E2E测试概念与自动化框架选型.md)。
 - **本地 JVM 探针“量尺”测试**（不装 APK，跑两段候选代码快速量化差距并断言等价）：[`docs/architecture/JVM探针测试方法.md`](docs/architecture/JVM探针测试方法.md)。
 
