@@ -45,7 +45,7 @@
 
 | 文件                                                             | 管什么                                                                                       | 核心红线                                                     |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| [compose/README.md](./compose/README.md)                         | 总纲：生效范围、机器/人工执行方式、老代码策略、8 文件索引                                    | 机器强制机制（tools/lint-rules）尚未建立，现阶段人工对照     |
+| [compose/README.md](./compose/README.md)                         | 总纲：生效范围、机器/人工执行方式、老代码策略、9 文件索引                                    | 机器强制机制（tools/lint-rules）尚未建立，现阶段人工对照     |
 | [compose/structure.md](./compose/structure.md)                   | Compose 目录结构、命名、API 契约、组件拆分标准                                               | Screen / StateHolder / 子组件职责边界                        |
 | [compose/state-events.md](./compose/state-events.md)             | `StateFlow<UiState>`、`Channel<Event>` 缓冲区语义、Dialog 条件渲染、`repeatOnLifecycle` 绑定 | 一次性事件缓冲区必须显式指定；ViewModel 禁止直接操作平台 API |
 | [compose/theme-styles.md](./compose/theme-styles.md)             | 颜色、dimens、图片加载（Glide 链路）、字体、字符串、动画三档时长、顶栏高度口径、主题切换与页面重建 | 禁止魔法数字；顶栏双标题保默认、单行对齐 56dp；主题切换禁止裸 `recreate()` 原地重建 |
@@ -54,6 +54,7 @@
 | [compose/accessibility.md](./compose/accessibility.md)           | `contentDescription`、`semantics` merge、48dp 触控目标、字体缩放                             | 触控目标下限 48dp                                            |
 | [compose/testing.md](./compose/testing.md)                       | `runTest` + Turbine、ViewModel 测试模板、CI 红线                                             | ViewModel 单测覆盖率红线                                     |
 | [compose/migration-review.md](./compose/migration-review.md)     | View → Compose 三阶段迁移、14 项机器/人工 Review Checklist、典型违规示例                     | 机器项 CI 强制，人工项 Review 打回                           |
+| [compose/view-compose-interop.md](./compose/view-compose-interop.md) | View/Compose 触摸与手势互操作：disallow intercept 转发链、BottomSheet 拖拽、nestedScroll | WebView / 自定义 View 放进 ModalBottomSheet、排查滑页带动弹窗 |
 
 ## 二、领域 × 规范 覆盖矩阵
 
@@ -63,7 +64,7 @@
 | ---------------------------------------------------- | ------------------------------------------------------------------------------- |
 | 协程 / 异步                                          | ✅ coroutine-rules.md                                                           |
 | Room 数据层                                          | ✅ repository-rules.md                                                          |
-| Compose UI（结构/状态/性能/导航/可访问性/测试/迁移） | ✅ compose/ 共 8 文件                                                           |
+| Compose UI（结构/状态/性能/导航/可访问性/测试/迁移） | ✅ compose/ 共 9 文件                                                           |
 | JS 规则引擎（Rhino，书源规则执行）                   | ✅ js-engine-rules.md                                                           |
 | 网络层（Cronet / OkHttp 双栈）                       | ✅ network-rules.md                                                             |
 | 全局单例（`ReadBook` / `CacheBook` / `AudioPlay`）   | ❌ 缺：线程安全、生命周期、状态持有红线                                         |
@@ -71,7 +72,7 @@
 | 内嵌服务（NanoHTTPD / NanoWSD）                      | ✅ web-service-security-rules.md                                                |
 | Web 服务验证（E2E 三层）                             | ✅ e2e-testing-rules.md（操作手册：docs/architecture/Web服务端到端测试方法.md） |
 | UI 脚本快速验证（adb + UIAutomator）                 | ✅ ui-script-testing-rules.md（参考实现：tools/verify_bottom_sheets.py）        |
-| View / Compose 混用                                  | ⚠️ 部分覆盖（migration-review.md 只讲迁移方向；顶栏高度口径见 compose/theme-styles.md §7.7.6） |
+| View / Compose 混用                                  | ⚠️ 触摸/手势互操作已覆盖（view-compose-interop.md）；其余长期混用边界仍待补；顶栏高度口径见 compose/theme-styles.md §7.7.6 |
 | 事件双轨（LiveEventBus vs `Channel<Event>`）         | ✅ live-event-bus-rules.md（§3 双轨选型裁决规则）                               |
 | 后台任务 / 服务（WorkManager / ForegroundService）   | ⚠️ 仅一句话（coroutine-rules.md 规则 3），无独立规范                            |
 | 日志与 PII 脱敏                                      | ❌ 缺                                                                           |
@@ -92,6 +93,7 @@
 | 页面内事件外溢成全局事件吗？           | 不外溢。单页面产生+消费 → `Channel<Event>`；跨组件（Service/JS/Receiver 发）→ LiveEventBus。Compose ViewModel 禁止 `postEvent`，Compose Screen 禁止订阅 LiveEventBus         | live-event-bus-rules.md §3                            |
 | 高版本 API 怎么调？                    | `Build.VERSION.SDK_INT` 分支（低版本必须有兜底/降级/报错三选一）；禁止 `@SuppressLint("NewApi")` 绕 lint、禁止新增 `tools:overrideLibrary`                                   | api-compat-rules.md §2/§4                             |
 | 顶栏比精准管理厚一截怎么对齐？         | 双标题保留 `TopAppBar` 默认高度（64dp + 副标题）；单行统一收口到 `AppPageTopBar` 对齐 View `TitleBar` 的 56dp，不逐页改高度                                              | compose/theme-styles.md §7.7.6                        |
+| WebView 在 sheet 内滑页时 sheet 跟手？ | 优先 `sheetGesturesEnabled = false`（同时断开 nestedScroll 与 anchoredDraggable）；无 nestedScroll 来源时才用 View 侧 disallow intercept                                     | view-compose-interop.md §2.1/2.3                      |
 
 ## 四、维护约定
 

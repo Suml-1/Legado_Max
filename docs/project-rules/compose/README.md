@@ -1,6 +1,6 @@
 # Compose UI 规范 — 总纲
 
-> 本目录 8 个规范文件均为原 `UI-ARCHITECTURE.md`（2026-08-19）拆分产物，章节编号沿用原编号，跨文件引用按「文件名 §编号」格式书写。各文件共用的通用约定收在这里，避免 8 处重复维护。
+> 本目录 9 个规范文件：前 8 个为原 `UI-ARCHITECTURE.md`（2026-08-19）拆分产物，章节编号沿用原编号；`view-compose-interop.md` 为后续新增，无原章节号。跨文件引用按「文件名 §编号」格式书写。各文件共用的通用约定收在这里，避免 9 处重复维护。
 
 ## 通用约定
 
@@ -20,3 +20,4 @@
 | [accessibility.md](./accessibility.md)           | §15          | 无障碍                                           |
 | [testing.md](./testing.md)                       | §16          | Compose / ViewModel 测试                         |
 | [migration-review.md](./migration-review.md)     | §13/14/17    | 迁移三阶段、Review Checklist、违规示例           |
+| [view-compose-interop.md](./view-compose-interop.md) | 新增         | View/Compose 触摸与手势互操作（disallow intercept、BottomSheet 拖拽、nestedScroll） |

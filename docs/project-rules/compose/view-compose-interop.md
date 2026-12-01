@@ -1,0 +1,44 @@
+# View/Compose 混用：触摸与手势互操作规范
+
+> 适用范围：`AndroidView` / `AndroidViewBinding` 在 Compose 中承载传统 View（WebView、SurfaceView、地图等），且该 View 位于 `ModalBottomSheet` 或 Compose 滚动父容器内的场景。
+> 执行方式：人工 Code Review 对照（机器 lint 尚未建立，见 [总纲](./README.md)）。
+> 事实基线的一手源码与逐行代码证据见 [Compose触摸分发与ModalBottomSheet手势.md](../../architecture/Compose触摸分发与ModalBottomSheet手势.md)。
+
+## 1. 三条事实基线
+
+1. `AndroidComposeView` **不重写** `ViewGroup.requestDisallowInterceptTouchEvent`，也不把该标记传给 `PointerInputEventProcessor`。它对外的行为是：自身 Compose 树消费移动时调用 `parent.requestDisallowInterceptTouchEvent(true)`。
+2. View 侧 disallow 请求进入 Compose 的入口是被包装 View 的**直接父 View** —— `AndroidView` 创建的 `AndroidViewHolder`。它重写该方法并调用 `onRequestDisallowInterceptTouchEvent`，经 `RequestDisallowInterceptTouchEvent` 写入 `PointerInteropFilter.disallowIntercept`。
+3. M3 `ModalBottomSheet` 的拖拽由 `BottomSheet.kt` 中 `Surface` 上的 `Modifier.nestedScroll(...)` + `.anchoredDraggable(...)` 实现，**不是** `Modifier.draggable`。
+
+## 2. 强制规则
+
+### 2.1 子 View 要独占手势时，在 DOWN 请求、UP/CANCEL 复位
+
+- `ACTION_DOWN` 调用 `view.parent?.requestDisallowInterceptTouchEvent(true)`；
+- `ACTION_UP` / `ACTION_CANCEL` 复位 `false`；
+- `OnTouchListener` 返回 `false`，把滚动留给 View 自身。
+
+依据：`disallowIntercept = true` 时 `PointerInteropFilter` 在 `PointerEventPass.Main` 消费 MOVE，`anchoredDraggable` 的 slop 检测见到 `isConsumed` 会放弃起拖。`view.parent` 必须是 `AndroidViewHolder`，对 `AndroidComposeView` 直接调该方法不会进入 Compose 分发链。
+
+### 2.2 disallow intercept 只挡 pointer 路径，不挡 nestedScroll 路径
+
+sheet 的 `ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection` 直接 `anchoredDraggableState.dispatchRawDelta(delta)` 移动 sheet，**不读** `PointerInputChange.isConsumed`。若 sheet 内容含 Compose `verticalScroll` / `LazyColumn` 等可滚动组件，或 View 子级会派发 nested scroll，规则 2.1 不足以保证 sheet 不跟随。
+
+### 2.3 WebView 预览类 sheet：关闭 sheet 手势
+
+当 `ModalBottomSheet` 承载完整网页或不可预期的可滚动 View 时，传 `sheetGesturesEnabled = false`（`AppModalBottomSheet` 需透传该参数）。这会同时移除 `nestedScroll` 连接并禁用 `anchoredDraggable`；drag handle 点击、scrim 点击与返回键关闭不受影响。
+
+### 2.4 `NestedScrollInteropConnection` 只用于 View 父 + Compose 子
+
+禁止用它阻止 sheet 跟随。官方 KDoc：`hostView` 是承载 Compose scrollable 的 View（通常是 `ComposeView`），父级需实现 `NestedScrollingParent3`。本场景方向相反，接入只会让滚动更容易传给 sheet。
+
+### 2.5 排查 sheet 跟手前先确认实际 modifier
+
+不要按 `Modifier.draggable` 的心智模型推理；先读 `BottomSheet.kt` 的 `Surface` modifier 链，区分 pointer 拖拽（`anchoredDraggable`）与 nestedScroll 位移两条独立路径。
+
+## 3. Review 检查点
+
+- [ ] WebView / 自定义 View 放进 `ModalBottomSheet` 时，已明确选择「关闭 sheet 手势」或「View 侧 disallow intercept + 确认无 nestedScroll 来源」。
+- [ ] disallow 请求作用在 `view.parent`（AndroidViewHolder），不是 `AndroidComposeView`。
+- [ ] UP/CANCEL 有复位；池化 View 归还前恢复被修改的 `isNestedScrollingEnabled` 等状态。
+- [ ] 没有用 `NestedScrollInteropConnection` 试图阻止 sheet 跟随。

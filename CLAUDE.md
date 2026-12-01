@@ -68,7 +68,7 @@ The project has three library modules in `modules/`:
 
 Jetpack Compose (Material3) is used for a growing share of UI: standalone pages (Activities extending `BaseComposeActivity`, e.g. theme manage, storage manage, debug tools) and ComposeView surfaces embedded in View-based screens (home page, search, book info). The traditional View system (ViewBinding + XML layouts) remains the base of most existing screens. Both coexist long-term — ComposeViews can be overlaid on View-based Activities.
 
-Compose 规范拆分为 8 个文件，位于 `docs/project-rules/compose/`（目录结构/状态事件/主题样式/性能/导航/无障碍/测试/迁移审查，索引见 [README.md](docs/project-rules/README.md)）。**写 Compose 前先按主题读对应文件**；迁移老代码时重点对照 [`compose/migration-review.md`](docs/project-rules/compose/migration-review.md)。
+Compose 规范拆分为 9 个文件，位于 `docs/project-rules/compose/`（目录结构/状态事件/主题样式/性能/导航/无障碍/测试/迁移审查/View-Compose 手势互操作，索引见 [README.md](docs/project-rules/README.md)）。**写 Compose 前先按主题读对应文件**；在 Compose 中用 `AndroidView` 承载 WebView 等 View、排查弹窗跟手时必读 [`compose/view-compose-interop.md`](docs/project-rules/compose/view-compose-interop.md)；迁移老代码时重点对照 [`compose/migration-review.md`](docs/project-rules/compose/migration-review.md)。
 
 ## 项目级规范（必读）
 
@@ -108,7 +108,7 @@ Compose 规范拆分为 8 个文件，位于 `docs/project-rules/compose/`（目
 10. **架构改进走架构诊断技能** — 用户想改进架构或要求产出架构诊断报告时，加载 `improve-codebase-architecture` 扫描出深化改进点、产出报告后再动代码。
 11. **学习项目知识走 teach 技能** — 用户明确表示想学习某个概念、模块或技能时，加载 `teach` 组织讲解，不要泛泛而谈或只甩源码。
 12. **术语歧义走 domain-modeling** — 讨论中出现术语含义不一致、概念边界模糊或需要记录架构决策时，加载 `domain-modeling` 统一术语并把结论写进 `docs/adr/`（决策）与根目录 `CONTEXT.md`（术语表 / ubiquitous language，首次用到该 skill 时创建）。
-13. **不确定的技术事实走 research** — 涉及外部 API、规范、库行为、版本差异等凭记忆说不准的事实时，先走 `research` 用高置信一手资料查证并落成文档结论，不凭记忆作答。
+13. **不确定的技术事实走 research** — 涉及外部 API、规范、库行为、版本差异等凭记忆说不准的事实时，先走 `research` 用高置信一手资料查证并落成文档结论，不凭记忆作答；一手来源优先级、`web_search`/`web_fetch` 分工与版本核对见 [`docs/architecture/外部技术事实核查方法.md`](docs/architecture/外部技术事实核查方法.md)。
 14. **合并/重摊冲突走 resolving-merge-conflicts** — 遇到 git merge 或 rebase 冲突时，加载 `resolving-merge-conflicts` 按意图逐个 resolve（**绝不 `--abort`、不随手挑一行**），全部解决后再完成操作。
 15. **写智能体文档走 writing-for-agents** — 需要新建或修订 AGENTS.md / CLAUDE.md、编写与重构 skill、按层级深化一套复杂智能体文档体系（context pointer、分支逻辑、information hierarchy），或排查 Agent 执行过程不稳定（variance）时，加载 `writing-for-agents`，按其指针 sharpening、progressive disclosure、leading word、pruning 原则落笔。
 16. **要看图理解走 show-me** — 用户想直观理解或对比某个逻辑/算法、控制流、UI 结构、数据流或大范围文件布局时，加载 `show-me`，用伪代码/调用树/组件树/Mermaid/diff/HTML 等最小可视图配简短文字讲清。

@@ -19,6 +19,7 @@
 | [TextMenuCustomization.md](./TextMenuCustomization.md)             | 阅读页文本选择菜单项自定义功能说明                                                                   | 改正文选择菜单、菜单 ID 与 `res/menu/` 映射时                             |
 | [日志体系与选型说明.md](./日志体系与选型说明.md)                   | 项目内 5 个日志入口（android.util.Log / DebugLog / LogUtils / TimberLog / AppLog）的去向、开关与选型 | 想知道某行日志会出现在 logcat / 文件 / 日志页哪一处、或新写日志该用哪个时 |
 | [底部弹窗面板清单.md](./底部弹窗面板清单.md)                       | 全项目从下往上弹出的抽屉 / 面板（Compose ModalBottomSheet、View BottomSheet、`Gravity.BOTTOM` 对话框）的组件与入口清单 | 新增 / 改造底部弹窗、排查弹窗样式与 insets / 灰阶坑时                     |
+| [Compose触摸分发与ModalBottomSheet手势.md](./Compose触摸分发与ModalBottomSheet手势.md) | AndroidView + Compose 手势共存时的 pointer 分发与 nestedScroll 两条独立路径、一手源码证据 | 排查 WebView 在底部弹窗内跟手、改 View/Compose 互操作手势时（升级 BOM 后复核） |
 
 ## 二、测试与验证方法论
 
