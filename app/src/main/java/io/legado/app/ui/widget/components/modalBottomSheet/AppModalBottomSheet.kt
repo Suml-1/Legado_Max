@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -52,6 +53,8 @@ fun AppModalBottomSheet(
     endAction: (@Composable () -> Unit)? = null,
     contentModifier: Modifier = Modifier,
     enableContentScroll: Boolean = true,
+    sheetGesturesEnabled: Boolean = true,
+    dragHandle: (@Composable () -> Unit)? = { BottomSheetDefaults.DragHandle() },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded)
@@ -65,6 +68,8 @@ fun AppModalBottomSheet(
             containerColor = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
             contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
+            sheetGesturesEnabled = sheetGesturesEnabled,
+            dragHandle = dragHandle,
         ) {
             val rootModifier = Modifier
                 .fillMaxWidth()
