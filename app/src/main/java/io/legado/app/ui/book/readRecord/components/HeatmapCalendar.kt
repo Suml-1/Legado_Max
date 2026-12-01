@@ -1,14 +1,10 @@
 package io.legado.app.ui.book.readRecord.components
 
-import io.legado.app.lib.theme.eInkGrayscale
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
@@ -28,6 +24,7 @@ import io.legado.app.R
 import androidx.compose.ui.platform.LocalContext
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.utils.formatReadDuration
+import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -703,71 +700,29 @@ fun HeatmapCalendarBottomSheet(
     onModeChanged: (HeatmapMode) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
+    AppModalBottomSheet(
+        show = true,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
-        // ModalBottomSheet 内部 consumeWindowInsets(top = sheetState.offset) 随 offset 变化，
-        // 导致内容顶 padding → 内容高度(fillMaxHeight) → Expanded 锚点 联动，滚动时整个弹窗抖动；
-        // 去掉 Top 侧即可切断该反馈回路。
-        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
-    ) {
-        // 顶部用不受消耗链影响的静态状态栏高度补偿（asPaddingValues 不扣除
-        // consumeWindowInsets 传入的 offset），满屏时标题不会顶到状态栏下
-        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        // 灰阶贴在内容根：sheet 宿主带 offset 平移，贴在 ModalBottomSheet 的 modifier 上会被图层边界裁掉下半截
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .eInkGrayscale()
-                .padding(top = statusBarTop)
-                .fillMaxHeight(0.88f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 32.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Text(
-                            text = stringResource(R.string.rr_heatmap_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = stringResource(R.string.rr_heatmap_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    HeatmapCalendarStartAction(
-                        currentMode = currentMode,
-                        onModeChanged = onModeChanged,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            HeatmapCalendarSection(
-                dailyReadCounts = dailyReadCounts,
-                dailyReadTimes = dailyReadTimes,
+        title = stringResource(R.string.rr_heatmap_title),
+        subtitle = stringResource(R.string.rr_heatmap_subtitle),
+        contentModifier = Modifier
+            .fillMaxHeight(0.88f)
+            .padding(bottom = 16.dp),
+        endAction = {
+            HeatmapCalendarStartAction(
                 currentMode = currentMode,
-                selectedDate = selectedDate,
-                onDateSelected = { date ->
-                    onDateSelected(date)
-                },
+                onModeChanged = onModeChanged,
             )
-        }
+        },
+    ) {
+        HeatmapCalendarSection(
+            dailyReadCounts = dailyReadCounts,
+            dailyReadTimes = dailyReadTimes,
+            currentMode = currentMode,
+            selectedDate = selectedDate,
+            onDateSelected = { date ->
+                onDateSelected(date)
+            },
+        )
     }
 }

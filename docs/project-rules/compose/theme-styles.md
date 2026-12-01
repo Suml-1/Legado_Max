@@ -272,6 +272,9 @@ TopAppBar(
   - **禁止**改用 `MetricAffectingSpan` + `paint.colorFilter` 来绕开上面这条：它确实不影响渲染（不会把标题画没），但**只把汉字变灰、彩色表情照旧彩色**（同日实测：菜单里 😈📻🔶 仍是彩色），等于白做。
 - **必须**：**Compose 自建窗口的弹层**要在自己的 `modifier` 上再贴一次 `Modifier.eInkGrayscale()`——`AlertDialog` / `BasicAlertDialog` / `DropdownMenu` 都会另开窗口，内容在**子组合**里：`MaterialTheme` 这类 CompositionLocal 会被继承，但根层那个 Modifier 挂在布局树上、**不会**被继承，于是这类弹层里全是彩色（书源名的 🍅🎵、条目元信息的 👍▶ 等）。项目自带的弹窗组件（`AppConfirmDialog` / `AppRadioChoiceDialog` / `AppSearchableChoiceDialog` / `AppTagGridDialog` / `AppModalBottomSheet` / `BookBottomSheet` / `ExploreKindSelectSheet`）已内置，新写的弹层优先用它们。
 - **必须**：`ModalBottomSheet` 的灰阶要贴在**内容根**（`content` 里最外层那个 `Column` 的 modifier），**禁止**贴在 `ModalBottomSheet(modifier = ...)` 上——sheet 的宿主自带 `offset { sheetState.requireOffset() }` 平移，而 `eInkGrayscale` 的 `saveLayer` 图层按节点尺寸从原点截取，贴在 modifier 上会让平移后的内容只剩上半截（表现为弹窗下半部分被裁掉、透出下层页面）。
+- **必须**：Compose 底部弹窗统一用 `AppModalBottomSheet`，**不要**再手写 `ModalBottomSheet`。头部样式以阅读日历为基准：**标题顶对齐，标题与拖动条的间距与阅读日历一致**；标题行不要用 `Alignment.CenterVertically` 把标题和两侧的图标按钮一起居中——那会让标题被按钮高度往下挤，离拖动条过远。基准实现见 `AppModalBottomSheet` 的 `title` 头部。
+- **必须**：头部图标按钮的**视觉尺寸缩小**（`Icon` 用 `Modifier.size(20.dp)`），但**触控区仍保持 48dp**（`IconButton` 默认最小尺寸，见 `accessibility.md` §15.3），不要为了紧凑把 `IconButton` 本身缩到 48dp 以下。
+- **组件清单**：全项目底部弹窗（含 View 体系与 `Gravity.BOTTOM` 对话框）的定义与入口见 [`docs/architecture/底部弹窗面板清单.md`](../architecture/底部弹窗面板清单.md)。
 - **例外**：**窗口背景图**（`window.decorView.background`，如主界面壁纸）在内容根之外，根层盖不到，要按 `Drawable` 挂 paint 级滤镜（`ThemeConfig.getBgImage` 的 `withEInkFilter`）。这类滤镜不改解码结果、不额外开图层，代价可忽略；`CoverImageView` 等少量控件同样保留 paint 级滤镜作兜底。
 - **例外**：视频窗口（`VideoPlayerActivity`）走 Surface 输出层，不做整层合成（见 `EInkRender.rootLayerExcludedActivities`），画面保持彩色。
 - 滤镜作用在绘图层而不是解码结果上：同一个 Bitmap 关掉开关后仍是彩色的，不要为了墨水屏清 Glide 缓存，也不要在 Glide 请求上挂 `BitmapTransformation`（会多一份磁盘缓存副本）。

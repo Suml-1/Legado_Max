@@ -1,6 +1,6 @@
 package io.legado.app.ui.widget.components
 
-import io.legado.app.lib.theme.eInkGrayscale
+import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -12,29 +12,19 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,10 +71,7 @@ fun BookBottomSheet(
     onAddToFavorites: ((SearchBook) -> Unit)? = null,
     onViewContent: ((SearchBook) -> Unit)? = null,
 ) {
-    // 使用 skipPartiallyExpanded = true，确保弹窗直接展开到最大高度
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
-    val scrollState = rememberScrollState()
 
     // 预先获取字符串资源，避免在onClick中调用stringResource
     val addedToBookshelfMsg = stringResource(R.string.added_to_bookshelf, book?.name ?: "")
@@ -95,34 +82,12 @@ fun BookBottomSheet(
     val viewContentText = stringResource(R.string.view_content)
 
     if (show && book != null) {
-        ModalBottomSheet(
+        AppModalBottomSheet(
+            show = true,
             onDismissRequest = onDismiss,
-            sheetState = sheetState,
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
-            // ModalBottomSheet 内部 consumeWindowInsets(top = sheetState.offset) 随 offset 变化，
-            // 导致内容顶 padding → sheet 高度 → Expanded 锚点(fullHeight-sheetHeight) 联动。
-            // 简介较长等接近满屏时形成正反馈，滚动内容时整个弹窗持续上下抖动；
-            // 去掉 Top 侧即可切断该反馈回路。
-            contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
+            title = null,
         ) {
-            // 顶部用不受消耗链影响的静态状态栏高度补偿（asPaddingValues 不扣除
-            // consumeWindowInsets 传入的 offset），满屏时标题不会顶到状态栏下
-            val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            // 整个内容区域可滚动，按钮在滚动内容内部。
-            // 灰阶贴在内容根而不是 ModalBottomSheet 的 modifier 上：sheet 的宿主带 offset 平移，
-            // 而 saveLayer 的图层按节点尺寸从原点截取，贴在 modifier 上会让平移后的内容只剩下半截。
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .eInkGrayscale()
-                    .padding(top = statusBarTop)
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp)
-                    .verticalScroll(scrollState),
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 // 书籍信息区域
                 Row(
                     modifier = Modifier

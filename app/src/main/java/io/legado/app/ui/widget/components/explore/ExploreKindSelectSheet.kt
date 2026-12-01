@@ -16,14 +16,14 @@
  * 与 MD3-main 分支的关键对齐点：
  * - GlassCard RoundedCornerShape(12.dp)
  * - labelMedium 居中显示，padding(vertical = 8.dp)
- * - ModalBottomSheet 搭配 skipPartiallyExpanded = true
+ * - AppModalBottomSheet 统一壳（skipPartiallyExpanded = true）
  * - 多选确认按钮置于标题栏右侧
  * - 行布局与发现页分类区共用 packExploreKindCells（对齐 huajideshutiao/legado 的占格思路，
  *   浮点列宽表达任意每行个数，补上 MD3 6 列整数网格表达不了 5 个每行的问题）
  */
 package io.legado.app.ui.widget.components.explore
 
-import io.legado.app.lib.theme.eInkGrayscale
+import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -32,15 +32,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -48,9 +43,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -62,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -117,69 +109,40 @@ fun ExploreKindSelectSheet(
         }
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val density = LocalDensity.current
     val maxHeight = with(density) {
         LocalWindowInfo.current.containerSize.height.toDp() * 0.8f
     }
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
+        show = show,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
-        // ModalBottomSheet 内部 consumeWindowInsets(top = sheetState.offset) 随 offset 变化，
-        // 导致内容顶 padding → sheet 高度 → Expanded 锚点(fullHeight-sheetHeight) 联动。
-        // 分类较多时内容高度接近满屏，形成正反馈，滑动列表时整个弹窗持续上下抖动；
-        // 去掉 Top 侧即可切断该反馈回路。
-        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
-    ) {
-        // 顶部用不受消耗链影响的静态状态栏高度补偿（asPaddingValues 不扣除
-        // consumeWindowInsets 传入的 offset），满屏时标题不会顶到状态栏下
-        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        // 灰阶贴在内容根：sheet 宿主带 offset 平移，贴在 ModalBottomSheet 的 modifier 上会被图层边界裁掉下半截
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .eInkGrayscale()
-                .padding(top = statusBarTop)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 32.dp)
-                .heightIn(max = maxHeight),
-        ) {
-            // ---- 标题栏（对标 MD3-main AppModalBottomSheet header） ----
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.homepage_select_category),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                // 多选模式：标题栏右侧显示确认按钮
-                if (multiple && selectedUrls.isNotEmpty()) {
-                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                        IconButton(onClick = {
-                            val selectedKinds = kinds.filter { kindUrl(it) in selectedUrls }
-                            onSelected(selectedKinds)
-                            onDismissRequest()
-                        }) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = stringResource(R.string.confirm),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
+        title = stringResource(R.string.homepage_select_category),
+        titleCentered = true,
+        contentModifier = Modifier
+            .heightIn(max = maxHeight)
+            .padding(bottom = 16.dp),
+        enableContentScroll = false,
+        endAction = if (multiple && selectedUrls.isNotEmpty()) {
+            {
+                IconButton(onClick = {
+                    val selectedKinds = kinds.filter { kindUrl(it) in selectedUrls }
+                    onSelected(selectedKinds)
+                    onDismissRequest()
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = stringResource(R.string.confirm),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
-
+        } else {
+            null
+        },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             // ---- 搜索栏（统一组件，动效与页面级搜索一致） ----
             AppSearchBar(
                 modifier = Modifier.padding(bottom = 8.dp),

@@ -2,6 +2,7 @@ package io.legado.app.ui.widget.components.modalBottomSheet
 
 import io.legado.app.lib.theme.eInkGrayscale
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -25,19 +26,32 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+/**
+ * 全项目统一的底部弹窗壳。
+ *
+ * 头部以阅读日历为基准：标题顶对齐、紧贴拖动条，不被两侧的图标按钮垂直居中往下挤。
+ * 灰阶必须贴在内容根（见 theme-styles.md §7.10），insets 只保留 Bottom 侧以切断抖动反馈。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppModalBottomSheet(
     show: Boolean,
     onDismissRequest: () -> Unit,
-    title: String,
+    title: String?,
     modifier: Modifier = Modifier,
+    titleCentered: Boolean = false,
+    subtitle: String? = null,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
     skipPartiallyExpanded: Boolean = true,
     startAction: (@Composable () -> Unit)? = null,
     endAction: (@Composable () -> Unit)? = null,
+    contentModifier: Modifier = Modifier,
+    enableContentScroll: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded)
@@ -48,48 +62,84 @@ fun AppModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
             modifier = modifier,
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
-            // ModalBottomSheet 内部 consumeWindowInsets(top = sheetState.offset) 随 offset 变化，
-            // 导致内容顶 padding → sheet 高度 → Expanded 锚点(fullHeight-sheetHeight) 联动。
-            // 当内容高度接近满屏时形成正反馈，滑动内层列表时整个弹窗持续上下抖动；
-            // 去掉 Top 侧即可切断该反馈回路。
             contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
         ) {
-            // 顶部用不受消耗链影响的静态状态栏高度补偿（asPaddingValues 不扣除
-            // consumeWindowInsets 传入的 offset），满屏时标题不会顶到状态栏下
             val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-            // 内容区域自适应高度，超长时支持滚动，样式与 BookBottomSheet 保持一致。
-            // 灰阶贴在内容根而不是 ModalBottomSheet 的 modifier 上：sheet 的宿主带 offset 平移，
-            // 而 saveLayer 的图层按节点尺寸从原点截取，贴在 modifier 上会让平移后的内容只剩下半截。
+            val rootModifier = Modifier
+                .fillMaxWidth()
+                .eInkGrayscale()
+                .padding(top = statusBarTop)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp)
+                .then(contentModifier)
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .eInkGrayscale()
-                    .padding(top = statusBarTop)
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp)
-                    .verticalScroll(scrollState),
+                modifier = if (enableContentScroll) {
+                    rootModifier.verticalScroll(scrollState)
+                } else {
+                    rootModifier
+                },
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    startAction?.invoke()
-
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-
-                    endAction?.invoke()
+                if (title != null) {
+                    if (titleCentered) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                if (subtitle != null) {
+                                    Text(
+                                        text = subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = TextAlign.Center,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                            if (startAction != null) {
+                                Box(modifier = Modifier.align(Alignment.TopStart)) {
+                                    startAction.invoke()
+                                }
+                            }
+                            if (endAction != null) {
+                                Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                                    endAction.invoke()
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            startAction?.invoke()
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (subtitle != null) {
+                                    Text(
+                                        text = subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            endAction?.invoke()
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
                 content()
             }
         }
