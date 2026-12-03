@@ -148,6 +148,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 图标9（原默认图标，默认图标改为黑底后作为备选保留） -->
+        <activity
+            android:name=".ui.welcome.Launcher9"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/launcher9">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- 主界面 -->
         <activity
             android:name=".ui.main.MainActivity"
