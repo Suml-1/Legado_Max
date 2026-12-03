@@ -740,7 +740,14 @@
     <string name="export_selection">Export selected</string>
     <string name="export">Export</string>
     <string name="load_toc">Load chapters</string>
-    <string name="change_source_migrate_cache">Migrate cached chapters on source change</string>
+    <string name="change_source_migrate_dialog_title">Migrate cached chapters</string>
+    <string name="change_source_migrate_summary">%1$d chapters of this book are cached. Choose how to handle the cache, then tap OK to change source.</string>
+    <string name="change_source_migrate_none">Do not migrate</string>
+    <string name="change_source_migrate_none_desc">Keep the cache under the old source; those chapters must be downloaded again.</string>
+    <string name="change_source_migrate_index">Migrate by chapter order</string>
+    <string name="change_source_migrate_index_desc">Pair chapters by their position, ignoring titles. Works when both sources list the same chapters in the same order; extra or missing chapters at the start will shift the match.</string>
+    <string name="change_source_migrate_title">Migrate by chapter title</string>
+    <string name="change_source_migrate_title_desc">Pair chapters by title, ignoring differences like \"Chapter 1\" vs \"第1章\". Chapters whose titles do not match are left unmigrated, so this is the safest choice.</string>
     <string name="load_info">Load book detail</string>
     <string name="tts">TTS</string>
     <string name="web_dav_pw">WebDav password</string>

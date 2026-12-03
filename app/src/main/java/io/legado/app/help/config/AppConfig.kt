@@ -857,15 +857,16 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         }
 
     /**
-     * 整书换源后把旧书源已缓存的正文迁移到新书（默认关闭）
+     * 整书换源时如何迁移旧书源已缓存的正文（默认不迁移）
      *
-     * 换源会换掉 bookUrl，缓存目录与章节缓存文件名都随之改变，旧缓存默认留成孤儿目录；
-     * 开启后按章节标题把旧正文搬到新目录，清缓存/离线阅读都不必重新下载。
+     * 换源会换掉 bookUrl，缓存目录与章节缓存文件名都随之改变，旧缓存默认留成孤儿目录。
+     * 用户选定书源后弹窗里选的方式记在这里：下次弹窗默认选中它，书架批量换源也按它执行。
+     * 取值见 SourceChangeCacheMigrator.MODE_NONE / MODE_INDEX / MODE_TITLE。
      */
-    var changeSourceMigrateCache: Boolean
-        get() = appCtx.getPrefBoolean(PreferKey.changeSourceMigrateCache, false)
+    var changeSourceMigrateMode: Int
+        get() = appCtx.getPrefInt(PreferKey.changeSourceMigrateMode, 0)
         set(value) {
-            appCtx.putPrefBoolean(PreferKey.changeSourceMigrateCache, value)
+            appCtx.putPrefInt(PreferKey.changeSourceMigrateMode, value)
         }
 
     var openBookInfoByClickTitle: Boolean

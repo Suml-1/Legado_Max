@@ -706,7 +706,14 @@
     <string name="export_selection">匯出所選</string>
     <string name="export">匯出</string>
     <string name="load_toc">載入目錄</string>
-    <string name="change_source_migrate_cache">換源時遷移原快取</string>
+    <string name="change_source_migrate_dialog_title">遷移已快取章節</string>
+    <string name="change_source_migrate_summary">這本書已有 %1$d 個章節的正文快取。選好處理方式後點「確定」開始換源。</string>
+    <string name="change_source_migrate_none">不遷移</string>
+    <string name="change_source_migrate_none_desc">舊快取留在原書源名下，換源後這些章節需要重新下載。</string>
+    <string name="change_source_migrate_index">按章節序號遷移</string>
+    <string name="change_source_migrate_index_desc">按「第幾章」的順序一一對應，不看標題。適合同一本書兩邊目錄順序一致；兩邊章數或開篇不同會錯位，可能串章。</string>
+    <string name="change_source_migrate_title">按章節標題遷移</string>
+    <string name="change_source_migrate_title_desc">忽略「第1章」「第一章」這類寫法差異後比對標題，標題對不上的不遷移，最為穩妥；但標題改動大的章節會漏遷。</string>
     <string name="load_info">載入詳情頁</string>
     <string name="tts">文字轉語音</string>
     <string name="web_dav_pw">WebDav 密碼</string>

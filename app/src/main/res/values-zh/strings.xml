@@ -739,7 +739,14 @@
     <string name="export_selection">导出所选</string>
     <string name="export">导出</string>
     <string name="load_toc">加载目录</string>
-    <string name="change_source_migrate_cache">换源时迁移原缓存</string>
+    <string name="change_source_migrate_dialog_title">迁移已缓存章节</string>
+    <string name="change_source_migrate_summary">这本书已有 %1$d 个章节的正文缓存。选好处理方式后点「确定」开始换源。</string>
+    <string name="change_source_migrate_none">不迁移</string>
+    <string name="change_source_migrate_none_desc">旧缓存留在原书源名下，换源后这些章节需要重新下载。</string>
+    <string name="change_source_migrate_index">按章节序号迁移</string>
+    <string name="change_source_migrate_index_desc">按「第几章」的顺序一一对应，不看标题。适合同一本书两边目录顺序一致；两边章数或开篇不同会错位，可能串章。</string>
+    <string name="change_source_migrate_title">按章节标题迁移</string>
+    <string name="change_source_migrate_title_desc">忽略「第1章」「第一章」这类写法差异后比对标题，标题对不上的不迁移，最稳妥；但标题改动大的章节会漏迁。</string>
     <string name="load_info">加载详情页</string>
     <string name="tts">TTS</string>
     <string name="web_dav_pw">WebDav 密码</string>

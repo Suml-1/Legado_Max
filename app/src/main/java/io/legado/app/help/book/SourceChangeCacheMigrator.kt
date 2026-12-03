@@ -15,14 +15,23 @@ import kotlin.math.abs
  * 都会变，旧书源已缓存的正文在新书源下既读不到、也不算"已缓存"，还会在缓存管理页留成孤儿目录。
  * 这里在换源落库前把旧目录按"同一章"搬到新书源名下：
  * - 新目录不存在时整目录搬过去，正文以外的附属缓存（章节图片）一并带走；
- * - 章节按纯章节名匹配（去掉"第几章"与括号附加语），纯名对不上再按章节序号 + 标题相似度兜底，
- *   两种情况都匹配不到就不迁——串章比不迁更糟；
+ * - 章节配对方式由用户当场选（见 [MODE_NONE]/[MODE_INDEX]/[MODE_TITLE]），
+ *   按标题配时纯名对不上再按章节序号 + 标题相似度兜底，仍匹配不到就不迁——串章比不迁更糟；
  * - 迁移完成后重写新书的缓存清单，缓存管理页的"已缓存"与磁盘保持一致。
  *
  * 只处理在线文本：漫画按图片地址、音视频按媒体地址做缓存 key，换源后地址全变，迁移没有意义。
  * 单章换源不走这里（它只换章节地址，书籍与缓存目录都不变）。
  */
 internal object SourceChangeCacheMigrator {
+
+    /** 不迁移：旧缓存原样留在原书源目录 */
+    const val MODE_NONE = 0
+
+    /** 按章节顺序一一对应迁移，不看标题；适合同一本书两边目录顺序一致的情况 */
+    const val MODE_INDEX = 1
+
+    /** 按去掉"第X章"写法差异后的章节标题配对，标题对不上的不迁移 */
+    const val MODE_TITLE = 2
 
     /** 序号相同也只是"可能是同一章"：纯章节名相似度低于该值就不迁移 */
     private const val MIN_NUM_MATCH_SIMILARITY = 0.5
@@ -40,35 +49,50 @@ internal object SourceChangeCacheMigrator {
      * @return 迁移成功的章节数
      */
     fun migrate(oldBook: Book, newBook: Book, newChapters: List<BookChapter>): Int {
-        if (!AppConfig.changeSourceMigrateCache) return 0
-        if (!oldBook.canMigrateChapterCache() || !newBook.canMigrateChapterCache()) return 0
+        val mode = AppConfig.changeSourceMigrateMode
+        if (mode == MODE_NONE) return 0
+        if (!newBook.canMigrateChapterCache()) return 0
         if (newChapters.isEmpty()) return 0
         if (oldBook.bookUrl == newBook.bookUrl) return 0
         val oldDir = BookHelp.getCacheDir(oldBook)
         if (!oldDir.isDirectory) return 0
-        val oldFileNames = oldDir.list()?.toHashSet().orEmpty()
-        if (oldFileNames.isEmpty()) return 0
-        val oldChapters = appDb.bookChapterDao.getChapterList(oldBook.bookUrl)
-            .filterNot { it.isVolume }
-        if (oldChapters.isEmpty()) return 0
-        // 旧目录可能被目录刷新改过文件名，实际落盘的名字以清单兜底（见 cachedTextFileName）
-        val manifest = CacheManifestHelper.read(oldBook)
-        val cachedChapters = oldChapters.mapNotNull { chapter ->
-            val fileName =
-                CacheManifestHelper.cachedTextFileName(oldBook, chapter, manifest, oldFileNames)
-                    ?: return@mapNotNull null
-            CachedChapter(chapter, fileName)
-        }
+        val cachedChapters = cachedChapters(oldBook)
+        if (cachedChapters.isEmpty()) return 0
         val migrated = runCatching {
-            migrateFiles(oldDir, BookHelp.getCacheDir(newBook), cachedChapters, newChapters)
+            migrateFiles(oldDir, BookHelp.getCacheDir(newBook), cachedChapters, newChapters, mode)
         }.onFailure {
             AppLog.put("换源迁移缓存失败 ${oldBook.name}\n${it.localizedMessage}", it)
         }.getOrDefault(0)
         if (migrated > 0) {
             CacheManifestHelper.refresh(newBook, newChapters)
-            AppLog.putReaderDebug("换源: 已迁移${migrated}个章节的缓存到新书源")
+            val modeName = if (mode == MODE_INDEX) "序号" else "标题"
+            AppLog.putReaderDebug("换源: 按${modeName}迁移了${migrated}个章节的缓存到新书源")
         }
         return migrated
+    }
+
+    /**
+     * 旧书里确实有缓存文件的章节（按章节顺序）
+     *
+     * 换源前用它判断"有没有东西可迁"，没有就不必弹窗打扰用户。
+     */
+    fun cachedChapters(oldBook: Book): List<CachedChapter> {
+        if (!oldBook.canMigrateChapterCache()) return emptyList()
+        val oldDir = BookHelp.getCacheDir(oldBook)
+        if (!oldDir.isDirectory) return emptyList()
+        val oldFileNames = oldDir.list()?.toHashSet().orEmpty()
+        if (oldFileNames.isEmpty()) return emptyList()
+        val oldChapters = appDb.bookChapterDao.getChapterList(oldBook.bookUrl)
+            .filterNot { it.isVolume }
+        if (oldChapters.isEmpty()) return emptyList()
+        // 旧目录可能被目录刷新改过文件名，实际落盘的名字以清单兜底（见 cachedTextFileName）
+        val manifest = CacheManifestHelper.read(oldBook)
+        return oldChapters.mapIndexedNotNull { realIndex, chapter ->
+            val fileName =
+                CacheManifestHelper.cachedTextFileName(oldBook, chapter, manifest, oldFileNames)
+                    ?: return@mapIndexedNotNull null
+            CachedChapter(chapter, realIndex, fileName)
+        }
     }
 
     /**
@@ -84,9 +108,10 @@ internal object SourceChangeCacheMigrator {
         newDir: File,
         cachedChapters: List<CachedChapter>,
         newChapters: List<BookChapter>,
+        mode: Int,
     ): Int {
         if (cachedChapters.isEmpty()) return 0
-        val plan = buildMatchPlan(cachedChapters, newChapters)
+        val plan = buildMatchPlan(cachedChapters, newChapters, mode)
         if (plan.isEmpty()) return 0
         // 新书源的缓存目录还不存在时整目录搬过去：一次 rename 连图片等附属缓存一起带走；
         // 已存在则只能逐文件搬，避免覆盖新书源自己缓存的章节
@@ -119,16 +144,18 @@ internal object SourceChangeCacheMigrator {
     /**
      * 新章节 -> 旧缓存文件名
      *
-     * 纯章节名相同的直接配上（同名多章时按序号比例最接近的算）；
-     * 纯名对不上时按章节序号配对，但要求标题相似度达到阈值，避免"第 12 章"配到另一个源的
-     * "第 12 章 换了个标题的别的剧情"。
+     * [MODE_INDEX] 走 [buildIndexPlan]；其余情况按标题配：纯章节名相同的直接配上
+     * （同名多章时按序号比例最接近的算），纯名对不上时按章节序号配对，但要求标题相似度
+     * 达到阈值，避免"第 12 章"配到另一个源的"第 12 章 换了个标题的别的剧情"。
      */
     private fun buildMatchPlan(
         cachedChapters: List<CachedChapter>,
         newChapters: List<BookChapter>,
+        mode: Int,
     ): List<Pair<BookChapter, String>> {
         val realNewChapters = newChapters.filterNot { it.isVolume }
         if (realNewChapters.isEmpty()) return emptyList()
+        if (mode == MODE_INDEX) return buildIndexPlan(cachedChapters, realNewChapters)
         val oldSize = cachedChapters.size
         val newSize = realNewChapters.size
         val byPureName = HashMap<String, MutableList<CachedChapter>>(oldSize)
@@ -163,6 +190,27 @@ internal object SourceChangeCacheMigrator {
             }
             val matched = sameName ?: sameNum ?: return@forEach
             plan.add(newChapter to matched.fileName)
+        }
+        return plan
+    }
+
+    /**
+     * 按序号迁移：第 N 个正文章节对第 N 个正文章节，不看标题
+     *
+     * 两边章数不同（多/少序章）时靠前的会错位，这是用户选"按序号"时接受的取舍。
+     */
+    private fun buildIndexPlan(
+        cachedChapters: List<CachedChapter>,
+        realNewChapters: List<BookChapter>,
+    ): List<Pair<BookChapter, String>> {
+        val byRealIndex = HashMap<Int, CachedChapter>(cachedChapters.size)
+        cachedChapters.forEach { cached ->
+            byRealIndex.putIfAbsent(cached.realIndex, cached)
+        }
+        val plan = ArrayList<Pair<BookChapter, String>>(cachedChapters.size)
+        realNewChapters.forEachIndexed { index, newChapter ->
+            val cached = byRealIndex[index] ?: return@forEachIndexed
+            plan.add(newChapter to cached.fileName)
         }
         return plan
     }
@@ -209,6 +257,8 @@ internal object SourceChangeCacheMigrator {
     /** 旧书某章节已缓存的正文文件：章节用于配对，文件名是缓存当时落盘的名字 */
     internal data class CachedChapter(
         val chapter: BookChapter,
+        /** 在"去掉分卷后的章节序列"里的位置，按序号迁移时以它为准 */
+        val realIndex: Int,
         val fileName: String,
     )
 }

@@ -12,7 +12,8 @@ import java.nio.file.Files
 /**
  * [SourceChangeCacheMigrator] 的配对与改名部分。
  *
- * 重点是"跨书源配对不能串章"：名字对不上、序号相同但标题完全不同的章节必须不迁。
+ * 重点是"跨书源配对不能串章"：按标题迁移时名字对不上、序号相同但标题完全不同的章节必须不迁；
+ * 按序号迁移则只看顺序，标题不同也照搬。
  */
 class SourceChangeCacheMigratorTest {
 
@@ -23,20 +24,26 @@ class SourceChangeCacheMigratorTest {
         cacheRoot.deleteRecursively()
     }
 
-    private fun chapter(index: Int, title: String, bookUrl: String) = BookChapter(
+    private fun chapter(
+        index: Int,
+        title: String,
+        bookUrl: String,
+        isVolume: Boolean = false,
+    ) = BookChapter(
         url = "url-$bookUrl-$index",
         title = title,
         index = index,
         bookUrl = bookUrl,
+        isVolume = isVolume,
     )
 
-    /** 按旧书格式把正文落到旧目录，返回迁移器需要的"已缓存章节" */
+    /** 按旧书格式把正文落到旧目录，返回迁移器需要的"已缓存章节"（序号按非分卷章节的位置给） */
     private fun cached(
         dir: File,
         chapters: List<BookChapter>,
-    ): List<SourceChangeCacheMigrator.CachedChapter> = chapters.map { chapter ->
+    ): List<SourceChangeCacheMigrator.CachedChapter> = chapters.mapIndexed { realIndex, chapter ->
         File(dir, chapter.getFileName()).writeText("正文:${chapter.title}")
-        SourceChangeCacheMigrator.CachedChapter(chapter, chapter.getFileName())
+        SourceChangeCacheMigrator.CachedChapter(chapter, realIndex, chapter.getFileName())
     }
 
     @Test
@@ -51,6 +58,7 @@ class SourceChangeCacheMigratorTest {
             newDir,
             cached(oldDir, listOf(oldChapter)),
             listOf(newChapter),
+            SourceChangeCacheMigrator.MODE_TITLE,
         )
 
         assertEquals(1, count)
@@ -70,6 +78,7 @@ class SourceChangeCacheMigratorTest {
             newDir,
             cached(oldDir, listOf(oldChapter)),
             listOf(chapter(0, "第1章 风起", "new")),
+            SourceChangeCacheMigrator.MODE_TITLE,
         )
 
         // 两个书源的序号与标题完全一致时不需要改名，但仍要计为已迁移（否则缓存清单不会刷新）
@@ -89,6 +98,7 @@ class SourceChangeCacheMigratorTest {
             newDir,
             cached(oldDir, listOf(oldChapter)),
             listOf(newChapter),
+            SourceChangeCacheMigrator.MODE_TITLE,
         )
 
         assertEquals(1, count)
@@ -107,11 +117,55 @@ class SourceChangeCacheMigratorTest {
             newDir,
             cached(oldDir, listOf(oldChapter)),
             listOf(newChapter),
+            SourceChangeCacheMigrator.MODE_TITLE,
         )
 
         assertEquals(0, count)
         // 一章都配不上时旧缓存原样保留，不做任何破坏性操作
         assertTrue(File(oldDir, oldChapter.getFileName()).isFile)
+    }
+
+    @Test
+    fun `index mode pairs by order even when titles differ`() {
+        val oldDir = File(cacheRoot, "old").apply { mkdirs() }
+        val newDir = File(cacheRoot, "new")
+        val oldFirst = chapter(0, "第1章 风起", "old")
+        val oldSecond = chapter(1, "第2章 云涌", "old")
+        val newFirst = chapter(0, "第一章 少年", "new")
+        val newSecond = chapter(1, "第二章 出山", "new")
+
+        val count = SourceChangeCacheMigrator.migrateFiles(
+            oldDir,
+            newDir,
+            cached(oldDir, listOf(oldFirst, oldSecond)),
+            listOf(newFirst, newSecond),
+            SourceChangeCacheMigrator.MODE_INDEX,
+        )
+
+        assertEquals(2, count)
+        assertEquals("正文:第1章 风起", File(newDir, newFirst.getFileName()).readText())
+        assertEquals("正文:第2章 云涌", File(newDir, newSecond.getFileName()).readText())
+    }
+
+    @Test
+    fun `index mode ignores volume chapters on both sides`() {
+        val oldDir = File(cacheRoot, "old").apply { mkdirs() }
+        val newDir = File(cacheRoot, "new")
+        val oldChapter = chapter(3, "第3章 风起", "old")
+        // 新书源目录里多出一个分卷节点，不能让它把正文序号整体错开
+        val newVolume = chapter(0, "第一卷 少年", "new", isVolume = true)
+        val newChapter = chapter(1, "第一章 完全不同", "new")
+
+        val count = SourceChangeCacheMigrator.migrateFiles(
+            oldDir,
+            newDir,
+            cached(oldDir, listOf(oldChapter)),
+            listOf(newVolume, newChapter),
+            SourceChangeCacheMigrator.MODE_INDEX,
+        )
+
+        assertEquals(1, count)
+        assertEquals("正文:第3章 风起", File(newDir, newChapter.getFileName()).readText())
     }
 
     @Test
@@ -126,6 +180,7 @@ class SourceChangeCacheMigratorTest {
             newDir,
             cached(oldDir, listOf(chapter(0, "第1章 风起", "old"))),
             listOf(newChapter),
+            SourceChangeCacheMigrator.MODE_TITLE,
         )
 
         assertEquals(1, count)
@@ -145,6 +200,7 @@ class SourceChangeCacheMigratorTest {
             newDir,
             cached(oldDir, listOf(chapter(0, "第1章 风起", "old"))),
             listOf(newChapter),
+            SourceChangeCacheMigrator.MODE_TITLE,
         )
 
         assertEquals(0, count)
@@ -161,7 +217,13 @@ class SourceChangeCacheMigratorTest {
         val oldNr = File(oldDir, oldChapter.getFileName().substringBeforeLast('.') + ".nr")
         oldNr.writeText("1")
 
-        SourceChangeCacheMigrator.migrateFiles(oldDir, newDir, cachedChapters, listOf(newChapter))
+        SourceChangeCacheMigrator.migrateFiles(
+            oldDir,
+            newDir,
+            cachedChapters,
+            listOf(newChapter),
+            SourceChangeCacheMigrator.MODE_TITLE,
+        )
 
         assertTrue(File(newDir, newChapter.getFileName().substringBeforeLast('.') + ".nr").isFile)
     }
