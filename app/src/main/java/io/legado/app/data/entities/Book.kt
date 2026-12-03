@@ -14,6 +14,7 @@ import io.legado.app.constant.PageAnim
 import io.legado.app.data.appDb
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
+import io.legado.app.help.book.SourceChangeCacheMigrator
 import io.legado.app.help.book.getFolderNameNoCache
 import io.legado.app.help.book.isEpub
 import io.legado.app.help.book.isImage
@@ -410,6 +411,8 @@ data class Book(
         newBook.customTag = customTag
         newBook.canUpdate = canUpdate
         newBook.readConfig = readConfig
+        // 整书换源（含书架批量换源）：按开关把旧书源已缓存的正文搬到新书源名下，需在旧章节被删除前做
+        SourceChangeCacheMigrator.migrate(this, newBook, toc)
         return newBook
     }
 

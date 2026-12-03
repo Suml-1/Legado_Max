@@ -698,6 +698,7 @@
     <string name="export_selection">導出所選</string>
     <string name="export">導出</string>
     <string name="load_toc">加載目錄</string>
+    <string name="change_source_migrate_cache">換源時遷移原緩存</string>
     <string name="load_info">加載詳情頁</string>
     <string name="tts">TTS</string>
     <string name="web_dav_pw">WebDav 密碼</string>

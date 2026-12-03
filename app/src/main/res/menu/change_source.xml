@@ -52,6 +52,11 @@
         android:checkable="true"
         app:showAsAction="never" />
     <item
+        android:id="@+id/menu_migrate_cache"
+        android:title="@string/change_source_migrate_cache"
+        android:checkable="true"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_show_score"
         android:title="@string/show_score"
         android:checkable="true"

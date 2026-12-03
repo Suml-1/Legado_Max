@@ -25,6 +25,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.databinding.DialogBookChangeSourceBinding
+import io.legado.app.help.book.canMigrateChapterCache
 import io.legado.app.help.book.isWebFile
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.dialogs.alert
@@ -144,6 +145,11 @@ class ChangeBookSourceDialog() :
             ?.isChecked = AppConfig.changeSourceLoadWordCount
         binding.toolBar.menu.findItem(R.id.menu_show_score)
             ?.isChecked = AppConfig.changeSourceShowScore
+        // 只有整书换源会换掉书籍地址，才有"把旧书源缓存搬到新书"这回事；音视频/漫画/本地书也没有可迁的章节正文
+        binding.toolBar.menu.findItem(R.id.menu_migrate_cache)?.run {
+            isChecked = AppConfig.changeSourceMigrateCache
+            isVisible = callBack?.oldBook?.canMigrateChapterCache() == true
+        }
     }
 
     private fun initRecyclerView() {
@@ -299,6 +305,12 @@ class ChangeBookSourceDialog() :
                 AppConfig.changeSourceShowScore = !item.isChecked
                 item.isChecked = !item.isChecked
                 adapter.notifyItemRangeChanged(0, adapter.itemCount)
+            }
+
+            R.id.menu_migrate_cache -> {
+                // 只影响整书换源（本弹窗选中书源后的 changeTo），单章换源不受影响
+                AppConfig.changeSourceMigrateCache = !item.isChecked
+                item.isChecked = !item.isChecked
             }
 
             R.id.menu_start_stop -> viewModel.startOrStopSearch()

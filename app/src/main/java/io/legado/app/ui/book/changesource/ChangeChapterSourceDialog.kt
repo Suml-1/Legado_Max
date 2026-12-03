@@ -152,6 +152,8 @@ class ChangeChapterSourceDialog() :
             ?.isChecked = AppConfig.changeSourceLoadToc
         binding.toolBar.menu.findItem(R.id.menu_load_word_count)
             ?.isChecked = AppConfig.changeSourceLoadWordCount
+        // 单章换源只换本章地址，书籍与缓存目录都不变，缓存迁移开关在这里没有意义
+        binding.toolBar.menu.findItem(R.id.menu_migrate_cache)?.isVisible = false
     }
 
     private fun initView() {
