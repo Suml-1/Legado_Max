@@ -178,7 +178,7 @@
 | `alarm.scheduled` / `alarm.schedule_failed` | 下一次闹钟预约结果及精确/非精确模式；预约成功不等于系统已经送达 |
 | `batch.begin` / `batch.end` | 本批到期数、并发上限、已开始/完成/失败/中断/未开始数量 |
 | `task.begin` / `task.stage` / `task.end` | 每项任务的开始、脚本/动作/保存阶段和终态，避免只看到上一项完成 |
-| `service.heartbeat` | 运行期间约每 30 秒的快照，含仍在运行的任务及耗时 |
+| `service.heartbeat` | 长驻运行期间约每 5 分钟的心跳快照，含仍在运行的任务及耗时（Android 15+ 的 90 秒短服务窗口内不再产生） |
 | `service.timeout` / `service.destroy` | 系统超时和服务销毁时的未完成任务快照 |
 
 `completed` 表示任务执行尝试已经返回，不保证每个 `refreshToc` 动作都成功；更新结果仍需看任务动作日志。任务取消不会被伪记为成功，也不会覆盖其上次完成时间。心跳是诊断，不是保活或重试机制；设备休眠或进程被冻结时不保证按时输出。
