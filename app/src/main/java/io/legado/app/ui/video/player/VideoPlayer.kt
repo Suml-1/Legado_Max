@@ -490,10 +490,12 @@ class VideoPlayer : StandardGSYVideoPlayer {
      */
     private fun performQuickJump(minutes: Int) {
         if (!mHadPlay) return
-        val currentPosition = getCurrentPositionWhenPlaying()
         val duration = getDuration()
+        // 直播/时长未知时 duration 为 0 或负数，coerceIn 的区间非法会抛异常，直接不跳转
+        if (duration <= 0) return
+        val currentPosition = getCurrentPositionWhenPlaying()
         val jumpMs = minutes * 60 * 1000L
-        val newPosition = (currentPosition + jumpMs).coerceIn(0, duration)
+        val newPosition = (currentPosition + jumpMs).coerceIn(0L, duration)
         seekTo(newPosition)
         showOverlayTip("${if (minutes > 0) "+" else ""}${minutes}分", 1000)
     }
