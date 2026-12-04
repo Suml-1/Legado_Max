@@ -156,4 +156,7 @@
     <!-- 管理界面半透明层级色（日间用黑叠加，夜间用白叠加，随背景自然融合） -->
     <color name="background_card_surface">#0F000000</color>
     <color name="border_card_surface">#1A000000</color>
+
+    <!-- 启动图标底色（与原图标设计稿的背景色一致） -->
+    <color name="ic_launcher_background">#FF2C2F43</color>
 </resources>
