@@ -97,7 +97,7 @@ class VideoPlayer : StandardGSYVideoPlayer {
 
     // 全屏状态栏（时间/电量）
     private var tvClock: TextView? = null
-    private var tvBattery: TextView? = null
+    private var batteryView: VideoBatteryView? = null
     private val statusHandler by lazy { Handler(Looper.getMainLooper()) }
     private val clockFormat by lazy { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     private val statusRunnable = object : Runnable {
@@ -775,7 +775,7 @@ class VideoPlayer : StandardGSYVideoPlayer {
             rotateFullscreen()
         }
         tvClock = findViewById(R.id.tv_clock)
-        tvBattery = findViewById(R.id.tv_battery)
+        batteryView = findViewById(R.id.battery_indicator)
         startStatusTimer()
     }
 
@@ -798,8 +798,7 @@ class VideoPlayer : StandardGSYVideoPlayer {
 
     private fun updateStatusInfo() {
         tvClock?.text = clockFormat.format(Date())
-        val battery = batteryPercent()
-        tvBattery?.text = if (battery >= 0) "$battery%" else "--"
+        batteryView?.percent = batteryPercent()
     }
 
     @Suppress("DEPRECATION")
