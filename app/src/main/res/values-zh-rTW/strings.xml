@@ -1950,6 +1950,7 @@
     <string name="video_aspect_4_3">4:3</string>
     <string name="video_aspect_fill">鋪滿</string>
     <string name="video_size">畫面大小</string>
+    <string name="video_reset_screen">還原螢幕</string>
     <string name="video_rotate_screen">旋轉螢幕</string>
     <string name="prev_episode">上一集</string>
     <string name="video_paused">已暫停</string>

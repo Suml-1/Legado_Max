@@ -2199,6 +2199,7 @@
     <string name="video_aspect_4_3">4:3</string>
     <string name="video_aspect_fill">Fill</string>
     <string name="video_size">Video size</string>
+    <string name="video_reset_screen">Reset screen</string>
     <string name="video_rotate_screen">Rotate screen</string>
     <string name="prev_episode">Previous episode</string>
     <string name="video_paused">Paused</string>

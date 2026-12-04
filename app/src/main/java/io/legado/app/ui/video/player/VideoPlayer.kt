@@ -51,6 +51,7 @@ import java.io.FileInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 class VideoPlayer : StandardGSYVideoPlayer {
     constructor(context: Context?, fullFlag: Boolean?) : super(context, fullFlag) // 必须的,全屏时依靠这个构建知道获取全屏布局
@@ -94,6 +95,7 @@ class VideoPlayer : StandardGSYVideoPlayer {
     private var seekVideoScale: SeekBar? = null
     private var tvVideoScale: TextView? = null
     private var ratioViews: List<Pair<Int, TextView>> = emptyList()
+    private var btnResetScreen: View? = null
 
     // 全屏状态栏（时间/电量）
     private var tvClock: TextView? = null
@@ -516,6 +518,7 @@ class VideoPlayer : StandardGSYVideoPlayer {
         // 用到这些字段的装配（设置面板、全屏控件、画面变换）必须延后到视图挂载后
         post {
             initSettingsPanel()
+            initResetScreenButton()
             // 全屏专属控件：旋转屏幕、时间电量
             initFullscreenExtras()
             applyVideoTransform()
@@ -658,6 +661,8 @@ class VideoPlayer : StandardGSYVideoPlayer {
     private fun showSettingsPanel() {
         upSettingsPanel()
         settingsPanel?.visibility = VISIBLE
+        // 面板会盖住还原按钮，先收起来
+        updateResetScreenButton()
         // 面板打开期间别让控制栏自动收起，否则会出现"面板还在、底栏没了"
         cancelDismissControlViewTimer()
     }
@@ -665,6 +670,7 @@ class VideoPlayer : StandardGSYVideoPlayer {
     private fun hideSettingsPanel() {
         if (settingsPanel?.visibility != VISIBLE) return
         settingsPanel?.visibility = GONE
+        updateResetScreenButton()
         startDismissControlViewTimer()
     }
 
@@ -696,17 +702,52 @@ class VideoPlayer : StandardGSYVideoPlayer {
         VideoPlay.videoAspect = aspect
         applyVideoTransform()
         upSettingsPanel()
+        updateResetScreenButton()
+    }
+
+    /* ---------------- 画面还原 ---------------- */
+
+    private fun initResetScreenButton() {
+        btnResetScreen = findViewById<View>(R.id.btn_reset_screen)?.also { view ->
+            view.setOnClickListener { resetVideoTransform() }
+        }
+        updateResetScreenButton()
+    }
+
+    /** 画面被缩放或改成非自适应比例后才显示"还原屏幕" */
+    private fun updateResetScreenButton() {
+        val modified = abs(VideoPlay.videoScale - 1f) > 0.001f ||
+            VideoPlay.videoAspect != ASPECT_AUTO
+        btnResetScreen?.visibility = if (modified && settingsPanel?.visibility != VISIBLE) {
+            VISIBLE
+        } else {
+            GONE
+        }
+    }
+
+    private fun resetVideoTransform() {
+        VideoPlay.videoScale = 1f
+        VideoPlay.videoAspect = ASPECT_AUTO
+        applyVideoTransform()
+        upSettingsPanel()
+        updateResetScreenButton()
+        showOverlayTip()
     }
 
     /**
-     * 调整画面大小。[fromPinch] 为 true 时不回写面板进度，避免捏合过程中反复重排。
+     * 调整画面大小。[fromPinch] 为 true 表示来自双指捏合，需要同步回面板滑杆。
      */
     private fun setVideoScale(scale: Float, fromPinch: Boolean = false) {
         VideoPlay.videoScale = scale.coerceIn(MIN_VIDEO_SCALE, MAX_VIDEO_SCALE)
         applyVideoTransform()
-        if (!fromPinch) return
-        updateScaleViews()
-        showOverlayTip("${(VideoPlay.videoScale * 100).toInt()}%", 800)
+        val percent = (VideoPlay.videoScale * 100).toInt()
+        // 滑杆拖动时文本必须立刻跟着变；捏合时再把倍率回写到滑杆
+        tvVideoScale?.text = "$percent%"
+        if (fromPinch) {
+            seekVideoScale?.progress = percent.coerceIn(0, seekVideoScale?.max ?: 300)
+            showOverlayTip("$percent%", 800)
+        }
+        updateResetScreenButton()
     }
 
     /**
@@ -714,6 +755,8 @@ class VideoPlayer : StandardGSYVideoPlayer {
      * 注意只能用 View 的 scale，TextureView 的 setTransform 只在视图内部缩放，铺不满容器。
      */
     private fun applyVideoTransform() {
+        // 还原按钮的显隐跟着倍率/比例走，渲染视图还没就绪也要更新
+        updateResetScreenButton()
         val renderView = mTextureView?.getShowView() ?: return
         val parentView = renderView.parent as? View ?: return
         val parentWidth = parentView.width.toFloat()
