@@ -2191,6 +2191,18 @@
     <string name="quick_jump_back_b">Rewind %d minutes</string>
     <string name="quick_jump_forward_b">Forward %d minutes</string>
     <string name="quick_jump_forward_a">Forward %d minutes</string>
+    <!-- Video player quick settings panel and fullscreen controls -->
+    <string name="video_danmaku">Danmaku</string>
+    <string name="video_aspect_ratio">Aspect ratio</string>
+    <string name="video_aspect_default">Auto</string>
+    <string name="video_aspect_16_9">16:9</string>
+    <string name="video_aspect_4_3">4:3</string>
+    <string name="video_aspect_fill">Fill</string>
+    <string name="video_size">Video size</string>
+    <string name="video_rotate_screen">Rotate screen</string>
+    <string name="prev_episode">Previous episode</string>
+    <string name="video_paused">Paused</string>
+    <string name="video_playing">Playing</string>
     <string name="explore_block_rule">Block Rules</string>
     <string name="explore_block_rule_config">Block Rules</string>
     <string name="explore_block_rule_add">Add block rule</string>

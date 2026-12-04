@@ -36,18 +36,7 @@
         android:layout_alignParentEnd="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:visibility="invisible">
-
-        <ImageView
-            android:id="@+id/iv_settings"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:paddingEnd="10dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_more_horiz"
-            tools:ignore="RtlSymmetry" />
-
-    </LinearLayout>
+        android:visibility="invisible" />
 
     <LinearLayout
         android:id="@+id/layout_bottom"
@@ -90,16 +79,14 @@
             android:text="00:00"
             android:textColor="#ffffff" />
 
-        <TextView
-            android:id="@+id/toggle_danmaku"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:minEms="2"
-            android:text="关弹幕"
-            android:textColor="#ffffff"
-            android:visibility="gone"
-            tools:visibility="visible" />
+        <ImageView
+            android:id="@+id/iv_settings"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/config_settings"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_settings" />
 
         <ImageView
             android:id="@+id/fullscreen"
@@ -109,6 +96,14 @@
             android:scaleType="center"
             android:src="@drawable/video_enlarge" />
     </LinearLayout>
+
+    <include
+        layout="@layout/video_settings_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_above="@+id/layout_bottom"
+        android:layout_alignParentStart="true"
+        android:layout_alignParentEnd="true" />
 
     <ProgressBar
         android:id="@+id/bottom_progressbar"

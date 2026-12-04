@@ -1778,6 +1778,33 @@
     <string name="skip_outro_seconds">跳過片尾秒數</string>
     <string name="skip_seconds_summary">秒數：%d秒</string>
 
+    <!-- 影片播放器手勢控制設定 -->
+    <string name="double_tap_seek_enabled">雙擊快退/快進</string>
+    <string name="double_tap_seek_seconds">雙擊跳轉秒數</string>
+    <string name="double_tap_seek_seconds_summary">雙擊跳轉秒數：%d秒</string>
+    <string name="quick_jump_buttons_enabled">快捷跳轉按鈕</string>
+    <string name="quick_jump_minutes_a">快退/快進分鐘數A</string>
+    <string name="quick_jump_minutes_b">快退/快進分鐘數B</string>
+    <string name="quick_jump_minutes_summary">分鐘數：%d分鐘</string>
+    <string name="quick_jump_back_a">快退%d分鐘</string>
+    <string name="quick_jump_back_b">快退%d分鐘</string>
+    <string name="quick_jump_forward_b">快進%d分鐘</string>
+    <string name="quick_jump_forward_a">快進%d分鐘</string>
+    <string name="left_slide_brightness_enabled">左側滑動調節亮度</string>
+    <string name="right_slide_volume_enabled">右側滑動調節音量</string>
+    <!-- 播放器快捷設定面板與全螢幕控件 -->
+    <string name="video_danmaku">彈幕</string>
+    <string name="video_aspect_ratio">畫面比例</string>
+    <string name="video_aspect_default">自適應</string>
+    <string name="video_aspect_16_9">16:9</string>
+    <string name="video_aspect_4_3">4:3</string>
+    <string name="video_aspect_fill">鋪滿</string>
+    <string name="video_size">畫面大小</string>
+    <string name="video_rotate_screen">旋轉螢幕</string>
+    <string name="prev_episode">上一集</string>
+    <string name="video_paused">已暫停</string>
+    <string name="video_playing">播放中</string>
+
     <!-- GEd520-main -->
 ﻿<string name="accent_color">强调色</string>
     <string name="add_nav_bar_config">添加底栏包</string>
