@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 折页：两片书页 + 正中书签缎带，底色由 launcher_folio_bg 提供 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#EFE7D8"
+        android:pathData="M52,38c-7,-2.8 -17.5,-3.4 -26,-1v33c8.5,-2.4 19,-1.8 26,1z" />
+    <path
+        android:fillColor="#FAF4E8"
+        android:pathData="M56,38c7,-2.8 17.5,-3.4 26,-1v33c-8.5,-2.4 -19,-1.8 -26,1z" />
+    <path
+        android:fillColor="#E07A4F"
+        android:pathData="M50.6,41h6.8v38l-3.4,-5.6l-3.4,5.6z" />
+</vector>

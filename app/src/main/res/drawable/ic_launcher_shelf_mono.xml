@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 书架单色层：L 与三本书并入一个剪影，搁板上的书与横板连成一体 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M27,30h10v38h39v10h-49z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M41,47h7.5v21h-7.5z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M51,40h8v28h-8z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M61.5,52h6.5v16h-6.5z" />
+</vector>

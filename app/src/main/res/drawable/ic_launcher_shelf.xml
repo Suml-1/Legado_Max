@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 书架：L 兼作侧板与搁板，三本书脊立在横板上 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#131820"
+        android:pathData="M27,30h10v38h39v10h-49z" />
+    <path
+        android:fillColor="#D9502F"
+        android:pathData="M41,47h7.5v21h-7.5z" />
+    <path
+        android:fillColor="#20496F"
+        android:pathData="M51,40h8v28h-8z" />
+    <path
+        android:fillColor="#131820"
+        android:pathData="M61.5,52h6.5v16h-6.5z" />
+</vector>

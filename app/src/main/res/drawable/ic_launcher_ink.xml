@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 墨滴：一滴不对称墨点 + 两粒溅墨 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#17161A"
+        android:pathData="M55,26c5,8 19,24 19,34.5a19,19 0 0,1 -38,0c0,-10.5 14,-26.5 19,-34.5z" />
+    <path
+        android:fillColor="#17161A"
+        android:pathData="M27.6,76a3.4,3.4 0 1,1 6.8,0a3.4,3.4 0 1,1 -6.8,0z" />
+    <path
+        android:fillColor="#17161A"
+        android:pathData="M37.2,82a1.8,1.8 0 1,1 3.6,0a1.8,1.8 0 1,1 -3.6,0z" />
+</vector>
