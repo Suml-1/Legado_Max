@@ -47,29 +47,30 @@ class ChangeCoverViewModel(application: Application) : BaseViewModel(application
                 originName = "默认封面",
                 name = name,
                 author = author,
-                coverUrl = "use_default_cover"
-            )
+                coverUrl = "use_default_cover",
+            ),
         )
     }
     private var task: Job? = null
     val searchStateData = MutableLiveData<Int>()
     var name: String = ""
     var author: String = ""
+    private var ruleCoverBook: SearchBook? = null
     val searchBooks: MutableList<SearchBook> = Collections.synchronizedList(arrayListOf())
     val dataFlow = callbackFlow {
 
         searchSuccess = { searchBook ->
-            if (!searchBooks.contains(searchBook)) {
-                searchBooks.add(searchBook)
-                trySend(defaultCover + searchBooks.sortedBy { it.originOrder })
-            }
+            // 同一书源只保留最新结果，避免分组切换后缓存结果与新结果并存
+            searchBooks.removeAll { it.origin == searchBook.origin }
+            searchBooks.add(searchBook)
+            trySend(defaultCover + searchBooks.sortedBy { it.originOrder })
         }
 
         upAdapter = {
             trySend(defaultCover + searchBooks.sortedBy { it.originOrder })
         }
 
-        appDb.searchBookDao.getEnableHasCover(name, author).let {
+        appDb.searchBookDao.getEnableHasCover(name, author, AppConfig.searchGroup).let {
             searchBooks.addAll(it)
             trySend(defaultCover + searchBooks.toList())
         }
@@ -80,6 +81,7 @@ class ChangeCoverViewModel(application: Application) : BaseViewModel(application
 
         awaitClose {
             searchBooks.clear()
+            ruleCoverBook = null
             searchSuccess = null
             upAdapter = null
         }
@@ -104,7 +106,7 @@ class ChangeCoverViewModel(application: Application) : BaseViewModel(application
     private fun startSearch() {
         execute {
             stopSearch()
-            if(searchStateData.value == 2) {
+            if (searchStateData.value == 2) {
                 upAdapter?.invoke()
                 initSearchPool()
                 search()
@@ -113,10 +115,48 @@ class ChangeCoverViewModel(application: Application) : BaseViewModel(application
             searchBooks.clear()
             upAdapter?.invoke()
             bookSourceParts.clear()
-            bookSourceParts.addAll(appDb.bookSourceDao.allEnabledPart)
+            bookSourceParts.addAll(getSearchSources())
             initSearchPool()
             searchWithBookCover()
         }
+    }
+
+    /**
+     * 换分组后按新分组重新搜索
+     *
+     * 分组变了书源列表必须重建，不能走「继续搜索」分支；先按分组取出已缓存的结果，
+     * 封面规则与分组无关，之前的结果保留
+     */
+    fun changeGroupSearch() {
+        execute {
+            stopSearch()
+            searchBooks.clear()
+            ruleCoverBook?.let { searchBooks.add(it) }
+            searchBooks.addAll(
+                appDb.searchBookDao.getEnableHasCover(name, author, AppConfig.searchGroup),
+            )
+            upAdapter?.invoke()
+            bookSourceParts.clear()
+            bookSourceParts.addAll(getSearchSources())
+            initSearchPool()
+            search()
+        }
+    }
+
+    /**
+     * 按当前搜索分组取书源；分组为空或分组内没有可用书源时回退到全部书源
+     */
+    private fun getSearchSources(): List<BookSourcePart> {
+        val searchGroup = AppConfig.searchGroup
+        if (searchGroup.isBlank()) {
+            return appDb.bookSourceDao.allEnabledPart
+        }
+        val sources = appDb.bookSourceDao.getEnabledPartByGroup(searchGroup)
+        if (sources.isEmpty()) {
+            AppConfig.searchGroup = ""
+            return appDb.bookSourceDao.allEnabledPart
+        }
+        return sources
     }
 
     private fun searchWithBookCover() {
@@ -131,9 +171,10 @@ class ChangeCoverViewModel(application: Application) : BaseViewModel(application
                         name = name,
                         author = author,
                         coverUrl = coverUrl,
-                        originOrder = -1
+                        originOrder = -1,
                     )
                     searchSuccess?.invoke(searchBook)
+                    ruleCoverBook = searchBook
                     searchStateData.postValue(2)
                 } else {
                     search()
@@ -172,10 +213,13 @@ class ChangeCoverViewModel(application: Application) : BaseViewModel(application
             return
         }
         val searchBook = WebBook.searchBookAwait(
-            source, name,
-            shouldBreak = { it > 0 }).firstOrNull() ?: return
-        if (searchBook.name == name && searchBook.author == author
-            && !searchBook.coverUrl.isNullOrEmpty()
+            source,
+            name,
+            shouldBreak = { it > 0 },
+        ).firstOrNull() ?: return
+        if (searchBook.name == name &&
+            searchBook.author == author &&
+            !searchBook.coverUrl.isNullOrEmpty()
         ) {
             appDb.searchBookDao.insert(searchBook)
             searchSuccess?.invoke(searchBook)
@@ -200,5 +244,4 @@ class ChangeCoverViewModel(application: Application) : BaseViewModel(application
         super.onCleared()
         searchPool?.close()
     }
-
 }
