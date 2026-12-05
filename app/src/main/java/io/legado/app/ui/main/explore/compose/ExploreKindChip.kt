@@ -9,9 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,11 +92,11 @@ internal fun ExploreKindToggleChip(
     // 同 [ExploreKindSelectField]：候选项按 chars 记忆
     val chars = remember(kind.chars) { kind.charsOrDefault() }
     val infoMap = remember(sourceUrl, controller) { controller.infoMap(sourceUrl) }
-    // 当前标记符以 infoMap 为准：页面切走再回来要停在用户上次的选择上
-    var char by remember(kind, infoMap, chars) {
-        mutableStateOf(
-            infoMap[kind.title].takeUnless { it.isNullOrEmpty() } ?: (kind.default ?: chars[0])
-        )
+    // 当前标记符以 infoMap 为准：页面切走再回来要停在用户上次的选择上；
+    // 书源脚本（如「清除筛选」）改写 infoMap 后版本号递增，这里重新取值，不能只读一次
+    val infoMapVersion = controller.infoMapVersion(sourceUrl)
+    val char = remember(kind, infoMap, chars, infoMapVersion) {
+        infoMap[kind.title].takeUnless { it.isNullOrEmpty() } ?: (kind.default ?: chars[0])
     }
     // 同 [ExploreKindSelectField]：只在 infoMap 没值时落默认值，已有值保持不动
     LaunchedEffect(kind.title, chars) {
@@ -113,8 +111,8 @@ internal fun ExploreKindToggleChip(
         horizontalAlignment = style.horizontalAlignment(Alignment.CenterHorizontally),
         onClick = {
             val nextIndex = (chars.indexOf(char) + 1).mod(chars.size)
-            char = chars.getOrNull(nextIndex).orEmpty()
-            infoMap[kind.title] = char
+            val next = chars.getOrNull(nextIndex).orEmpty()
+            controller.setInfoMapValue(sourceUrl, kind.title, next)
             onFormChanged?.invoke()
             kind.action?.takeIf { it.isNotBlank() }?.let {
                 controller.evalAction(sourceUrl, it, kind.title)

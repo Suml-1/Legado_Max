@@ -43,11 +43,23 @@ internal fun ExploreKindTextField(
     var text by remember(kind, infoMap) { mutableStateOf(infoMap[kind.title].orEmpty()) }
     // 首次进入组合只是把已存的值写回 infoMap，不该触发一次动作
     var ready by remember(kind) { mutableStateOf(false) }
+    // 外部（书源脚本）改写 infoMap 后回填输入框；标成外部同步，避免把回填当成用户输入再跑一次 action
+    var externalSync by remember(kind) { mutableStateOf(false) }
+    val infoMapVersion = controller.infoMapVersion(sourceUrl)
+
+    LaunchedEffect(infoMapVersion) {
+        val stored = infoMap[kind.title].orEmpty()
+        if (stored != text) {
+            externalSync = true
+            text = stored
+        }
+    }
 
     LaunchedEffect(text) {
         infoMap[kind.title] = text
-        if (!ready) {
+        if (!ready || externalSync) {
             ready = true
+            externalSync = false
             return@LaunchedEffect
         }
         onFormChanged?.invoke()

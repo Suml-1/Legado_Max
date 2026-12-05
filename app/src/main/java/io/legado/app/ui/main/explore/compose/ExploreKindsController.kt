@@ -51,7 +51,29 @@ class ExploreKindsController(
     /** 每个书源的"重建分类"信号：长按菜单刷新与登录后的规则回调都会用到 */
     private val refreshTicks = mutableStateMapOf<String, Int>()
 
+    /**
+     * 每个书源的 infoMap 版本号。
+     *
+     * 书源脚本会直接改写 infoMap：典型是「清除筛选」按钮把状态/字数/章节/评分重置为默认，
+     * 但 [InfoMap] 只是普通 MutableMap，写入不会触发重组。脚本执行后递增版本号，
+     * 分类项读它建立重组依赖，把显示值重新对齐到 infoMap（否则控件会停在旧值）。
+     */
+    private val infoMapVersions = mutableStateMapOf<String, Int>()
+
     fun infoMap(sourceUrl: String): InfoMap = obtainExploreInfoMap(sourceUrl)
+
+    /** 当前 infoMap 版本；0 表示本次进程内还没有脚本改写过它 */
+    fun infoMapVersion(sourceUrl: String): Int = infoMapVersions[sourceUrl] ?: 0
+
+    /** 写入 infoMap 并通知读取它的分类项重建显示值（infoMap 不是可观察状态，必须显式通知） */
+    fun setInfoMapValue(sourceUrl: String, key: String, value: String) {
+        infoMap(sourceUrl)[key] = value
+        markInfoMapChanged(sourceUrl)
+    }
+
+    private fun markInfoMapChanged(sourceUrl: String) {
+        infoMapVersions[sourceUrl] = (infoMapVersions[sourceUrl] ?: 0) + 1
+    }
 
     /** 当前生效的重建信号，条目用它做重组键；0 表示从未刷新过 */
     fun refreshTick(sourceUrl: String): Int = refreshTicks[sourceUrl] ?: 0
@@ -160,6 +182,10 @@ class ExploreKindsController(
                 }
             } catch (e: Exception) {
                 AppLog.put("ExploreUI Button $name JavaScript error", e)
+            } finally {
+                // 脚本可能改写了 infoMap（典型：书源的「清除筛选」把筛选项重置为默认值），
+                // 失败也通知：保留脚本已经写入的部分，让控件显示与真实状态一致
+                markInfoMapChanged(sourceUrl)
             }
         }
     }

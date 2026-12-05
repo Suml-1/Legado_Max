@@ -53,10 +53,13 @@ internal fun ExploreKindSelectField(
     // 以候选自身为 key 才能保证下拉里拿到的是最新一版；同时省掉每次重组重新过滤
     val chars = remember(kind.chars) { kind.charsOrDefault() }
     val infoMap = remember(sourceUrl, controller) { controller.infoMap(sourceUrl) }
-    var selected by remember(infoMap, kind.title, chars) {
+    // infoMap 是选中值的唯一真源：书源脚本（如「清除筛选」按钮）会在别处改写它，
+    // 所以不能把值抄进本地状态后就再也不读；版本号变化时重新取值（对齐原实现的每次绑定重读）
+    val infoMapVersion = controller.infoMapVersion(sourceUrl)
+    val selected = remember(infoMap, kind.title, chars, infoMapVersion) {
         // 对齐原实现：已存值优先；不在当前候选里时收口到首项（原 setSelectionSafely 的 coerce 行为）
         val saved = infoMap[kind.title].takeUnless { it.isNullOrEmpty() }
-        mutableStateOf((saved ?: (kind.default ?: chars[0])).takeIf { it in chars } ?: chars[0])
+        (saved ?: (kind.default ?: chars[0])).takeIf { it in chars } ?: chars[0]
     }
     var expanded by remember(kind) { mutableStateOf(false) }
     // 只在 infoMap 还没有值时才落默认值：原实现同样不改写已有值，
@@ -130,8 +133,7 @@ internal fun ExploreKindSelectField(
                     onClick = {
                         expanded = false
                         if (char == selected) return@DropdownMenuItem
-                        selected = char
-                        infoMap[kind.title] = char
+                        controller.setInfoMapValue(sourceUrl, kind.title, char)
                         kind.action?.takeIf { it.isNotBlank() }?.let {
                             controller.evalAction(sourceUrl, it, kind.title)
                         }
