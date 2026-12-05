@@ -120,5 +120,3 @@ internal fun ExploreKindToggleChip(
         },
     )
 }
-
-
