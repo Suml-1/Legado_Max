@@ -101,7 +101,7 @@ private suspend fun exportTxt(fileDoc: FileDoc, book: Book) {
     val charset = Charset.forName(AppConfig.exportCharset)
 
     // 图片按「书名_作者/images/章节序号_章节名」分目录存放；章节目录名由 toImageChapterDir 生成，
-    // 序号取 chapterIndex（全书章节序号），同一章的图片落在同一子文件夹
+    // 序号取 chapterIndex + 1（chapter.index 从 0 起，目录前缀按人读的 1 起编号），同一章的图片落在同一子文件夹
     val imageBookDir = "${book.name}_${book.author}".toSafeFileName().ifBlank { "book" }
     bookDoc.openOutputStream().getOrThrow().bufferedWriter(charset).use { bw ->
         getAllContents(book) { text, srcList ->
@@ -112,7 +112,7 @@ private suspend fun exportTxt(fileDoc: FileDoc, book: Book) {
                 if (vFile.exists()) {
                     fileDoc.createFileIfNotExist(
                         "${it.imageIndex}-${MD5Utils.md5Encode16(it.src)}.jpg",
-                        subDirs = arrayOf(imageBookDir, "images", it.chapterTitle.toImageChapterDir(it.chapterIndex))
+                        subDirs = arrayOf(imageBookDir, "images", it.chapterTitle.toImageChapterDir(it.chapterIndex + 1))
                     ).writeFile(vFile)
                 }
             }
