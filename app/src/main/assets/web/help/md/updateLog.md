@@ -1,6 +1,6 @@
 # 更新日志
 
-### cronet版本: 128.0.6613.40
+### cronet版本: 143.0.7499.203
 
 ### minSdk 23 | compileSdk 37 | targetSdk 37
 
@@ -23,6 +23,9 @@
 - [Github主干youfengknight](https://github.com/youfengknight/Legado_Max)
 - [Github分支GEd520](https://github.com/GEd520/legados)
 - [Github分支Suml-1](https://github.com/Suml-1/Legado_Max)
+
+**2026/12/5**
+- chore(网络): 升级 Cronet 到 143.0.7499.203
 
 **2026/12/5**
 

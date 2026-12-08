@@ -47,6 +47,7 @@ jobs:
           delete-branch: true
           add-paths: |
             *cronet*jar
+            *httpengine*jar
             *cronet.json
             *updateLog.md
             *gradle.properties

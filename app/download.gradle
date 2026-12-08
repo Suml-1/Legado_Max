@@ -34,7 +34,10 @@ tasks.register('downloadJar', Download) {
             BASE_PATH + "cronet_impl_common_java.jar",
             BASE_PATH + "cronet_impl_native_java.jar",
             BASE_PATH + "cronet_impl_platform_java.jar",
-            BASE_PATH + "cronet_shared_java.jar"
+            BASE_PATH + "cronet_shared_java.jar",
+            // NativeCronetProvider 构造时会直接 new HttpEngineNativeProvider，
+            // 缺这个 jar 会在创建引擎时抛 NoClassDefFoundError
+            BASE_PATH + "httpengine_native_provider_java.jar"
     ])
     dest libPath
     overwrite true
