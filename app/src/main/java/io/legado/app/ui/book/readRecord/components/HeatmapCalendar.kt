@@ -262,26 +262,35 @@ fun HeatmapCalendarSection(
                     }
                 }
 
+                // 时长文案可能换行，用固有高度让三格等高、底边对齐
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     MonthStatPill(
                         label = stringResource(R.string.rr_heatmap_read),
                         value = "$periodReadCount$timesStr",
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                     )
                     MonthStatPill(
                         label = stringResource(R.string.rr_heatmap_duration),
                         value = formatReadDuration(context, periodReadTime),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
                     )
                     // 单日统计下「活跃天数」恒为 0/1，没有信息量，只在周/月/年展示
                     if (period != HeatmapPeriod.DAY) {
                         MonthStatPill(
                             label = stringResource(R.string.rr_heatmap_days),
                             value = "$activeDays$dayUnitStr",
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                         )
                     }
                 }
@@ -549,6 +558,7 @@ private fun MonthStatPill(
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = label,
@@ -561,7 +571,7 @@ private fun MonthStatPill(
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
             )
         }
     }
