@@ -24,6 +24,10 @@
 - [Github分支GEd520](https://github.com/GEd520/legados)
 - [Github分支Suml-1](https://github.com/Suml-1/Legado_Max)
 
+**2026/12/8**
+
+- feat(阅读记录): 阅读日历新增「日 / 周 / 月 / 年」周期选择，统计卡片按所选周期汇总阅读次数、时长与活跃天数，左右翻页与日历网格一起跟随
+
 **2026/12/5**
 - chore(网络): 升级 Cronet 到 143.0.7499.203
 

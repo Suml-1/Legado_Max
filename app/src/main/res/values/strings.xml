@@ -2097,6 +2097,15 @@
     <string name="rr_heatmap_sun">Sun</string>
     <string name="rr_heatmap_year_month">%1$d/%2$d</string>
     <string name="rr_heatmap_date_format">M/d E</string>
+    <string name="rr_heatmap_period_day">Day</string>
+    <string name="rr_heatmap_period_week">Week</string>
+    <string name="rr_heatmap_period_month">Month</string>
+    <string name="rr_heatmap_period_year">Year</string>
+    <string name="rr_heatmap_year">%1$d</string>
+    <string name="rr_heatmap_short_date_format">M/d</string>
+    <string name="rr_heatmap_date_range">%1$s - %2$s</string>
+    <string name="rr_heatmap_prev_period">Previous period</string>
+    <string name="rr_heatmap_next_period">Next period</string>
 
     <!-- Date Format -->
     <string name="rr_date_format_md">M/d</string>

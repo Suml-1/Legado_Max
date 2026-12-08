@@ -39,8 +39,43 @@ enum class HeatmapMode {
     TIME,
 }
 
+/** 阅读日历统计周期：日 / 周 / 月 / 年。 */
+enum class HeatmapPeriod {
+    DAY,
+    WEEK,
+    MONTH,
+    YEAR,
+}
+
 private const val HEATMAP_COUNT_BASELINE = 6
 private const val HEATMAP_TIME_BASELINE_MINUTES = 120
+
+/**
+ * 周期对应的日期闭区间。周边界固定为周一 → 周日，与日历网格的排布一致。
+ */
+private fun HeatmapPeriod.rangeOf(anchor: LocalDate): Pair<LocalDate, LocalDate> = when (this) {
+    HeatmapPeriod.DAY -> anchor to anchor
+    HeatmapPeriod.WEEK -> {
+        val start = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        start to start.plusDays(6)
+    }
+    HeatmapPeriod.MONTH -> {
+        val start = anchor.withDayOfMonth(1)
+        start to anchor.with(TemporalAdjusters.lastDayOfMonth())
+    }
+    HeatmapPeriod.YEAR -> {
+        val start = anchor.withDayOfYear(1)
+        start to anchor.with(TemporalAdjusters.lastDayOfYear())
+    }
+}
+
+/** 按周期步进锚点日期，供左右箭头翻页使用。 */
+private fun HeatmapPeriod.shift(anchor: LocalDate, amount: Long): LocalDate = when (this) {
+    HeatmapPeriod.DAY -> anchor.plusDays(amount)
+    HeatmapPeriod.WEEK -> anchor.plusWeeks(amount)
+    HeatmapPeriod.MONTH -> anchor.plusMonths(amount)
+    HeatmapPeriod.YEAR -> anchor.plusYears(amount)
+}
 
 @Composable
 fun HeatmapCalendarStartAction(
@@ -73,6 +108,39 @@ fun HeatmapCalendarEndAction(
     }
 }
 
+/**
+ * 统计周期选择器（日 / 周 / 月 / 年），切换后统计卡片与日历网格一起跟随。
+ */
+@Composable
+private fun HeatmapPeriodSelector(
+    period: HeatmapPeriod,
+    onPeriodChanged: (HeatmapPeriod) -> Unit,
+) {
+    val periods = HeatmapPeriod.entries
+    val labels = listOf(
+        stringResource(R.string.rr_heatmap_period_day),
+        stringResource(R.string.rr_heatmap_period_week),
+        stringResource(R.string.rr_heatmap_period_month),
+        stringResource(R.string.rr_heatmap_period_year),
+    )
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        periods.forEachIndexed { index, item ->
+            SegmentedButton(
+                selected = period == item,
+                onClick = { onPeriodChanged(item) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = periods.size),
+                label = {
+                    Text(
+                        text = labels[index],
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                },
+            )
+        }
+    }
+}
+
 @Composable
 fun HeatmapCalendarSection(
     dailyReadCounts: Map<LocalDate, Int>,
@@ -83,13 +151,25 @@ fun HeatmapCalendarSection(
 ) {
     val context = LocalContext.current
     val today = LocalDate.now()
-    var currentYearMonth by remember { mutableStateOf(YearMonth.now()) }
+    // 统计周期与锚点日期：锚点决定统计区间，也决定下方日历网格显示哪个月
+    var period by remember { mutableStateOf(HeatmapPeriod.MONTH) }
+    var anchorDate by remember { mutableStateOf(selectedDate ?: today) }
+    // 在日历里点选某天后，统计区间跟随到该天所在的日 / 周 / 月 / 年
+    LaunchedEffect(selectedDate) {
+        selectedDate?.let { anchorDate = it }
+    }
+    val yearMonth = remember(anchorDate) { YearMonth.from(anchorDate) }
+    val range = remember(anchorDate, period) { period.rangeOf(anchorDate) }
     val timesStr = stringResource(R.string.rr_heatmap_times)
     val dayUnitStr = stringResource(R.string.rr_heatmap_day_unit)
     val prevMonthStr = stringResource(R.string.rr_heatmap_prev_month)
     val nextMonthStr = stringResource(R.string.rr_heatmap_next_month)
+    val prevPeriodStr = stringResource(R.string.rr_heatmap_prev_period)
+    val nextPeriodStr = stringResource(R.string.rr_heatmap_next_period)
     val showByCountStr = stringResource(R.string.rr_heatmap_show_by_count)
     val showByDurationStr = stringResource(R.string.rr_heatmap_show_by_duration)
+    val dateFormatStr = stringResource(R.string.rr_heatmap_date_format)
+    val shortDateFormatStr = stringResource(R.string.rr_heatmap_short_date_format)
 
     val maxValue = remember(dailyReadCounts, dailyReadTimes, currentMode) {
         if (currentMode == HeatmapMode.COUNT) {
@@ -100,22 +180,40 @@ fun HeatmapCalendarSection(
         }
     }
 
-    val monthDays = remember(currentYearMonth) {
-        (1..currentYearMonth.lengthOfMonth()).map { currentYearMonth.atDay(it) }
+    val periodDays = remember(range) {
+        generateSequence(range.first) { it.plusDays(1) }
+            .takeWhile { !it.isAfter(range.second) }
+            .toList()
     }
-    val monthReadCount = remember(monthDays, dailyReadCounts) {
-        monthDays.sumOf { dailyReadCounts[it] ?: 0 }
+    val periodReadCount = remember(periodDays, dailyReadCounts) {
+        periodDays.sumOf { dailyReadCounts[it] ?: 0 }
     }
-    val monthReadTime = remember(monthDays, dailyReadTimes) {
-        monthDays.sumOf { dailyReadTimes[it] ?: 0L }
+    val periodReadTime = remember(periodDays, dailyReadTimes) {
+        periodDays.sumOf { dailyReadTimes[it] ?: 0L }
     }
-    val activeDays = remember(monthDays, dailyReadCounts, dailyReadTimes) {
-        monthDays.count { (dailyReadCounts[it] ?: 0) > 0 || (dailyReadTimes[it] ?: 0L) > 0L }
+    val activeDays = remember(periodDays, dailyReadCounts, dailyReadTimes) {
+        periodDays.count { (dailyReadCounts[it] ?: 0) > 0 || (dailyReadTimes[it] ?: 0L) > 0L }
+    }
+
+    val periodTitle = when (period) {
+        HeatmapPeriod.DAY -> anchorDate.format(DateTimeFormatter.ofPattern(dateFormatStr, Locale.CHINA))
+        HeatmapPeriod.WEEK -> stringResource(
+            R.string.rr_heatmap_date_range,
+            range.first.format(DateTimeFormatter.ofPattern(shortDateFormatStr, Locale.CHINA)),
+            range.second.format(DateTimeFormatter.ofPattern(shortDateFormatStr, Locale.CHINA)),
+        )
+        HeatmapPeriod.MONTH -> stringResource(R.string.rr_heatmap_year_month, yearMonth.year, yearMonth.monthValue)
+        HeatmapPeriod.YEAR -> stringResource(R.string.rr_heatmap_year, anchorDate.year)
     }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        HeatmapPeriodSelector(
+            period = period,
+            onPeriodChanged = { period = it },
+        )
+
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(8.dp),
@@ -131,16 +229,19 @@ fun HeatmapCalendarSection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
-                        onClick = { currentYearMonth = currentYearMonth.minusMonths(1) },
+                        onClick = { anchorDate = period.shift(anchorDate, -1) },
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = prevMonthStr)
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = if (period == HeatmapPeriod.MONTH) prevMonthStr else prevPeriodStr,
+                        )
                     }
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = stringResource(R.string.rr_heatmap_year_month, currentYearMonth.year, currentYearMonth.monthValue),
+                            text = periodTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -152,9 +253,12 @@ fun HeatmapCalendarSection(
                     }
 
                     IconButton(
-                        onClick = { currentYearMonth = currentYearMonth.plusMonths(1) },
+                        onClick = { anchorDate = period.shift(anchorDate, 1) },
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = nextMonthStr)
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = if (period == HeatmapPeriod.MONTH) nextMonthStr else nextPeriodStr,
+                        )
                     }
                 }
 
@@ -164,19 +268,22 @@ fun HeatmapCalendarSection(
                 ) {
                     MonthStatPill(
                         label = stringResource(R.string.rr_heatmap_read),
-                        value = "$monthReadCount$timesStr",
+                        value = "$periodReadCount$timesStr",
                         modifier = Modifier.weight(1f),
                     )
                     MonthStatPill(
                         label = stringResource(R.string.rr_heatmap_duration),
-                        value = formatReadDuration(context, monthReadTime),
+                        value = formatReadDuration(context, periodReadTime),
                         modifier = Modifier.weight(1f),
                     )
-                    MonthStatPill(
-                        label = stringResource(R.string.rr_heatmap_days),
-                        value = "$activeDays$dayUnitStr",
-                        modifier = Modifier.weight(1f),
-                    )
+                    // 单日统计下「活跃天数」恒为 0/1，没有信息量，只在周/月/年展示
+                    if (period != HeatmapPeriod.DAY) {
+                        MonthStatPill(
+                            label = stringResource(R.string.rr_heatmap_days),
+                            value = "$activeDays$dayUnitStr",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
@@ -206,13 +313,13 @@ fun HeatmapCalendarSection(
         }
 
         MonthCalendarGrid(
-            yearMonth = currentYearMonth,
+            yearMonth = yearMonth,
             dailyReadCounts = dailyReadCounts,
             dailyReadTimes = dailyReadTimes,
             mode = currentMode,
             maxValue = maxValue,
             selectedDate = selectedDate,
-            today = today,
+            focusedDate = anchorDate,
             onDateSelected = onDateSelected,
         )
 
@@ -237,7 +344,7 @@ fun MonthCalendarGrid(
     mode: HeatmapMode,
     maxValue: Int,
     selectedDate: LocalDate?,
-    today: LocalDate,
+    focusedDate: LocalDate,
     onDateSelected: (LocalDate?) -> Unit,
 ) {
     val firstDayOfMonth = yearMonth.atDay(1)
@@ -270,7 +377,7 @@ fun MonthCalendarGrid(
                     }
 
                     val isSelected = date == selectedDate
-                    val isToday = date == today
+                    val isFocused = date == focusedDate
                     val backgroundColor = heatmapCellColor(
                         value = value,
                         maxValue = maxValue,
@@ -297,7 +404,7 @@ fun MonthCalendarGrid(
                                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
                                         shape = RoundedCornerShape(8.dp),
                                     )
-                                } else if (isToday) {
+                                } else if (isFocused) {
                                     Modifier.border(
                                         width = 2.dp,
                                         color = MaterialTheme.colorScheme.primary,
@@ -316,7 +423,7 @@ fun MonthCalendarGrid(
                             text = date.dayOfMonth.toString(),
                             style = MaterialTheme.typography.bodySmall,
                             color = textColor,
-                            fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
+                            fontWeight = if (isFocused || isSelected) FontWeight.Bold else FontWeight.Normal,
                         )
                     }
                 }
