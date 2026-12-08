@@ -17,7 +17,7 @@ import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.ui.widget.recycler.DragSelectTouchHelper
 import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.utils.ColorUtils
-
+import io.legado.app.utils.toGroupText
 
 class ReplaceRuleAdapter(context: Context, var callBack: CallBack) :
     RecyclerAdapter<ReplaceRule, ItemReplaceRuleBinding>(context),
@@ -34,9 +34,7 @@ class ReplaceRuleAdapter(context: Context, var callBack: CallBack) :
 
     val diffItemCallBack = object : DiffUtil.ItemCallback<ReplaceRule>() {
 
-        override fun areItemsTheSame(oldItem: ReplaceRule, newItem: ReplaceRule): Boolean {
-            return oldItem.id == newItem.id
-        }
+        override fun areItemsTheSame(oldItem: ReplaceRule, newItem: ReplaceRule): Boolean = oldItem.id == newItem.id
 
         override fun areContentsTheSame(oldItem: ReplaceRule, newItem: ReplaceRule): Boolean {
             if (oldItem.name != newItem.name) {
@@ -53,8 +51,8 @@ class ReplaceRuleAdapter(context: Context, var callBack: CallBack) :
 
         override fun getChangePayload(oldItem: ReplaceRule, newItem: ReplaceRule): Any? {
             val payload = Bundle()
-            if (oldItem.name != newItem.name
-                || oldItem.group != newItem.group
+            if (oldItem.name != newItem.name ||
+                oldItem.group != newItem.group
             ) {
                 payload.putBoolean("upName", true)
             }
@@ -88,9 +86,7 @@ class ReplaceRuleAdapter(context: Context, var callBack: CallBack) :
         callBack.upCountView()
     }
 
-    override fun getViewBinding(parent: ViewGroup): ItemReplaceRuleBinding {
-        return ItemReplaceRuleBinding.inflate(inflater, parent, false)
-    }
+    override fun getViewBinding(parent: ViewGroup): ItemReplaceRuleBinding = ItemReplaceRuleBinding.inflate(inflater, parent, false)
 
     override fun onCurrentListChanged() {
         callBack.upCountView()
@@ -100,12 +96,12 @@ class ReplaceRuleAdapter(context: Context, var callBack: CallBack) :
         holder: ItemViewHolder,
         binding: ItemReplaceRuleBinding,
         item: ReplaceRule,
-        payloads: MutableList<Any>
+        payloads: MutableList<Any>,
     ) {
         binding.run {
             if (payloads.isEmpty()) {
                 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
-                cbName.text = item.getDisplayNameGroup()
+                upNameGroup(binding, item)
                 swtEnabled.isChecked = item.isEnabled
                 cbName.isChecked = selected.contains(item)
             } else {
@@ -114,12 +110,23 @@ class ReplaceRuleAdapter(context: Context, var callBack: CallBack) :
                     bundle.keySet().forEach {
                         when (it) {
                             "selected" -> cbName.isChecked = selected.contains(item)
-                            "upName" -> cbName.text = item.getDisplayNameGroup()
+                            "upName" -> upNameGroup(binding, item)
                             "enabled" -> swtEnabled.isChecked = item.isEnabled
                         }
                     }
                 }
             }
+        }
+    }
+
+    private fun upNameGroup(binding: ItemReplaceRuleBinding, item: ReplaceRule) = binding.run {
+        cbName.text = item.name
+        val groupText = item.group.toGroupText()
+        tvGroupName.text = groupText
+        if (groupText.isEmpty()) {
+            tvGroupName.visibility = View.GONE
+        } else {
+            tvGroupName.visibility = View.VISIBLE
         }
     }
 
@@ -146,6 +153,8 @@ class ReplaceRuleAdapter(context: Context, var callBack: CallBack) :
                 }
                 callBack.upCountView()
             }
+            // 分组行拆出复选框后仍保持原有"点文字即选中"的交互
+            tvGroupName.setOnClickListener { cbName.performClick() }
             ivMenuMore.setOnClickListener {
                 showMenu(ivMenuMore, holder.layoutPosition)
             }
@@ -199,13 +208,9 @@ class ReplaceRuleAdapter(context: Context, var callBack: CallBack) :
 
     val dragSelectCallback: DragSelectTouchHelper.Callback =
         object : DragSelectTouchHelper.AdvanceCallback<ReplaceRule>(Mode.ToggleAndReverse) {
-            override fun currentSelectedId(): MutableSet<ReplaceRule> {
-                return selected
-            }
+            override fun currentSelectedId(): MutableSet<ReplaceRule> = selected
 
-            override fun getItemId(position: Int): ReplaceRule {
-                return getItem(position)!!
-            }
+            override fun getItemId(position: Int): ReplaceRule = getItem(position)!!
 
             override fun updateSelectState(position: Int, isSelected: Boolean): Boolean {
                 getItem(position)?.let {

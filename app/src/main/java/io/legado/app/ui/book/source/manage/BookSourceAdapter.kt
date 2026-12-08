@@ -26,14 +26,14 @@ import io.legado.app.utils.buildMainHandler
 import io.legado.app.utils.gone
 import io.legado.app.utils.invisible
 import io.legado.app.utils.startActivity
+import io.legado.app.utils.toGroupText
 import io.legado.app.utils.visible
 import java.util.Collections
-
 
 class BookSourceAdapter(
     context: Context,
     private val callBack: CallBack,
-    private val recyclerView: RecyclerView
+    private val recyclerView: RecyclerView,
 ) : RecyclerAdapter<BookSourcePart, ItemBookSourceBinding>(context),
     ItemTouchCallback.Callback {
 
@@ -59,22 +59,18 @@ class BookSourceAdapter(
 
     val diffItemCallback = object : DiffUtil.ItemCallback<BookSourcePart>() {
 
-        override fun areItemsTheSame(oldItem: BookSourcePart, newItem: BookSourcePart): Boolean {
-            return oldItem.bookSourceUrl == newItem.bookSourceUrl
-        }
+        override fun areItemsTheSame(oldItem: BookSourcePart, newItem: BookSourcePart): Boolean = oldItem.bookSourceUrl == newItem.bookSourceUrl
 
-        override fun areContentsTheSame(oldItem: BookSourcePart, newItem: BookSourcePart): Boolean {
-            return oldItem.bookSourceName == newItem.bookSourceName
-                    && oldItem.bookSourceGroup == newItem.bookSourceGroup
-                    && oldItem.enabled == newItem.enabled
-                    && oldItem.enabledExplore == newItem.enabledExplore
-                    && oldItem.hasExploreUrl == newItem.hasExploreUrl
-        }
+        override fun areContentsTheSame(oldItem: BookSourcePart, newItem: BookSourcePart): Boolean = oldItem.bookSourceName == newItem.bookSourceName &&
+            oldItem.bookSourceGroup == newItem.bookSourceGroup &&
+            oldItem.enabled == newItem.enabled &&
+            oldItem.enabledExplore == newItem.enabledExplore &&
+            oldItem.hasExploreUrl == newItem.hasExploreUrl
 
         override fun getChangePayload(oldItem: BookSourcePart, newItem: BookSourcePart): Any? {
             val payload = Bundle()
-            if (oldItem.bookSourceName != newItem.bookSourceName
-                || oldItem.bookSourceGroup != newItem.bookSourceGroup
+            if (oldItem.bookSourceName != newItem.bookSourceName ||
+                oldItem.bookSourceGroup != newItem.bookSourceGroup
             ) {
                 payload.putBoolean("upName", true)
             }
@@ -91,23 +87,20 @@ class BookSourceAdapter(
             }
             return payload
         }
-
     }
 
-    override fun getViewBinding(parent: ViewGroup): ItemBookSourceBinding {
-        return ItemBookSourceBinding.inflate(inflater, parent, false)
-    }
+    override fun getViewBinding(parent: ViewGroup): ItemBookSourceBinding = ItemBookSourceBinding.inflate(inflater, parent, false)
 
     override fun convert(
         holder: ItemViewHolder,
         binding: ItemBookSourceBinding,
         item: BookSourcePart,
-        payloads: MutableList<Any>
+        payloads: MutableList<Any>,
     ) {
         binding.run {
             if (payloads.isEmpty()) {
                 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
-                cbBookSource.text = item.getDisPlayNameGroup()
+                upNameGroup(binding, item)
                 swtEnabled.isChecked = item.enabled
                 cbBookSource.isChecked = selected.contains(item)
                 upCheckSourceMessage(binding, item)
@@ -119,7 +112,7 @@ class BookSourceAdapter(
                     bundle.keySet().forEach {
                         when (it) {
                             "enabled" -> swtEnabled.isChecked = bundle.getBoolean("enabled")
-                            "upName" -> cbBookSource.text = item.getDisPlayNameGroup()
+                            "upName" -> upNameGroup(binding, item)
                             "upExplore" -> upShowExplore(ivExplore, item)
                             "selected" -> cbBookSource.isChecked = selected.contains(item)
                             "checkSourceMessage" -> upCheckSourceMessage(binding, item)
@@ -154,6 +147,8 @@ class BookSourceAdapter(
                     callBack.edit(it)
                 }
             }
+            // 分组行拆出复选框后仍保持原有"点文字即选中"的交互
+            tvGroupName.setOnClickListener { cbBookSource.performClick() }
             ivMenuMore.setOnClickListener {
                 showMenu(ivMenuMore, holder.layoutPosition)
             }
@@ -214,6 +209,13 @@ class BookSourceAdapter(
         popupMenu.show()
     }
 
+    private fun upNameGroup(binding: ItemBookSourceBinding, item: BookSourcePart) = binding.run {
+        cbBookSource.text = item.bookSourceName
+        val groupText = item.bookSourceGroup.toGroupText()
+        tvGroupName.text = groupText
+        if (groupText.isEmpty()) tvGroupName.gone() else tvGroupName.visible()
+    }
+
     private fun upShowExplore(iv: ImageView, source: BookSourcePart) {
         when {
             !source.hasExploreUrl -> {
@@ -236,7 +238,7 @@ class BookSourceAdapter(
 
     private fun upCheckSourceMessage(
         binding: ItemBookSourceBinding,
-        item: BookSourcePart
+        item: BookSourcePart,
     ) = binding.run {
         val msg = Debug.debugMessageMap[item.bookSourceUrl] ?: ""
         ivDebugText.text = msg
@@ -336,10 +338,12 @@ class BookSourceAdapter(
                 sortNumberSet.add(it.customOrder)
             }
             if (movedItems.size > sortNumberSet.size) {
-                callBack.upOrder(getItems().mapIndexed { index, bookSourcePart ->
-                    bookSourcePart.customOrder = if (callBack.isSortAscending) index else -index
-                    bookSourcePart
-                })
+                callBack.upOrder(
+                    getItems().mapIndexed { index, bookSourcePart ->
+                        bookSourcePart.customOrder = if (callBack.isSortAscending) index else -index
+                        bookSourcePart
+                    },
+                )
             } else {
                 callBack.upOrder(movedItems.toList())
             }
@@ -349,13 +353,9 @@ class BookSourceAdapter(
 
     val dragSelectCallback: DragSelectTouchHelper.Callback =
         object : DragSelectTouchHelper.AdvanceCallback<BookSourcePart>(Mode.ToggleAndReverse) {
-            override fun currentSelectedId(): MutableSet<BookSourcePart> {
-                return selected
-            }
+            override fun currentSelectedId(): MutableSet<BookSourcePart> = selected
 
-            override fun getItemId(position: Int): BookSourcePart {
-                return getItem(position)!!
-            }
+            override fun getItemId(position: Int): BookSourcePart = getItem(position)!!
 
             override fun updateSelectState(position: Int, isSelected: Boolean): Boolean {
                 getItem(position)?.let {
