@@ -1,0 +1,127 @@
+package io.legado.app.ui.mcp
+
+import android.content.ClipData
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.legado.app.R
+import io.legado.app.base.BaseComposeActivity
+import io.legado.app.constant.EventBus
+import io.legado.app.constant.PreferKey
+import io.legado.app.service.McpService
+import io.legado.app.utils.observeEvent
+import io.legado.app.utils.openUrl
+import io.legado.app.utils.putPrefBoolean
+import io.legado.app.utils.sendToClip
+import io.legado.app.utils.toastOnUi
+import splitties.systemservices.clipboardManager
+
+/**
+ * MCP 服务管理页（入口：我的 - 精准管理 - MCP 服务管理）。
+ *
+ * 页面状态由 [McpManageViewModel] 持有，本类只执行平台动作：启停服务、剪贴板、浏览器、
+ * 改端口后的"先停再起"。状态刷新有三路来源：首次创建、`onResume`、`EventBus.MCP_SERVICE`
+ * ——服务真实状态与偏好可能不一致（进程被回收），所以 UI 一律以 `McpService.isRun` 为准。
+ */
+class McpManageActivity : BaseComposeActivity() {
+
+    private val viewModel: McpManageViewModel by viewModels()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    override fun onActivityCreated(savedInstanceState: Bundle?) {
+        // Compose 首帧前先读到真实状态与偏好，避免闪一下默认端口/空模块
+        viewModel.refresh()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 通知栏划掉、进程被回收等场景不会走 EventBus，回到页面时兜底对齐
+        viewModel.refresh()
+    }
+
+    override fun observeLiveBus() {
+        observeEvent<String>(EventBus.MCP_SERVICE) {
+            viewModel.refresh()
+        }
+    }
+
+    override fun onDestroy() {
+        // 端口重启的延迟任务必须撤销，否则 Activity 销毁后还会再拉起服务
+        mainHandler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    @Composable
+    override fun ComposeContent() {
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        // BaseComposeActivity 的 setLegadoContent 已套了 LegadoTheme，这里不再嵌套一层：
+        // 嵌套会让墨水屏的灰阶合成分两次，画面偏灰
+        McpManageScreen(state = state, onAction = ::handleAction)
+    }
+
+    private fun handleAction(action: McpManageAction) {
+        when (action) {
+            McpManageAction.Back -> finish()
+
+            is McpManageAction.SetServiceEnabled -> setServiceEnabled(action.enabled)
+
+            is McpManageAction.CopyAddress -> sendToClip(action.address)
+
+            is McpManageAction.OpenAddress -> openUrl(action.address)
+
+            is McpManageAction.EditPort -> viewModel.updatePortDraft(action.text)
+
+            McpManageAction.ConfirmPort -> confirmPort()
+
+            is McpManageAction.SetModuleEnabled ->
+                viewModel.setModuleEnabled(action.moduleId, action.enabled)
+
+            McpManageAction.CopyClientConfig -> copyClientConfig()
+        }
+    }
+
+    private fun setServiceEnabled(enabled: Boolean) {
+        // 服务启动时读这个偏好决定是否允许监听：正式包默认关闭，不先写偏好会启动即被拒
+        putPrefBoolean(PreferKey.mcpService, enabled)
+        if (enabled) {
+            McpService.start(this)
+        } else {
+            McpService.stop(this)
+        }
+        // 启停是异步的，此刻 isRun 可能还没变；事件到达后 refresh() 会再对齐一次
+        viewModel.refresh()
+    }
+
+    private fun confirmPort() {
+        val wasRunning = viewModel.uiState.value.running
+        when (viewModel.commitPortDraft()) {
+            is McpPortCommit.Changed -> if (wasRunning) restartService()
+            McpPortCommit.Unchanged, McpPortCommit.Invalid -> Unit
+        }
+    }
+
+    /**
+     * 运行中改端口：`stopService` 触发的 onDestroy 与随后的 start 都排在主线程队列里，
+     * 立即 start 会被旧实例的 onDestroy 把 `isRun` 复位成 false，因此延后一小段时间。
+     */
+    private fun restartService() {
+        McpService.stop(this)
+        mainHandler.postDelayed({ McpService.start(this) }, SERVICE_RESTART_DELAY_MS)
+    }
+
+    private fun copyClientConfig() {
+        val address = viewModel.uiState.value.addresses.firstOrNull() ?: return
+        val config = """{"mcpServers":{"legado":{"url":"$address"}}}"""
+        clipboardManager.setPrimaryClip(ClipData.newPlainText(null, config))
+        toastOnUi(R.string.mcp_copy_config_done)
+    }
+
+    companion object {
+        /** 旧实例 onDestroy 跑完所需的最小延迟，仅影响多一次重连，不做精确时序依赖 */
+        private const val SERVICE_RESTART_DELAY_MS = 500L
+    }
+}

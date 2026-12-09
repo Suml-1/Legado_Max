@@ -2811,4 +2811,30 @@
     <string name="auto_task_book_update_title">%1$s 有更新</string>
     <string name="auto_task_book_update_content">新章节：%1$d  最新：%2$s</string>
     <string name="auto_task_book_update_content_count">新章节：%1$d</string>
+
+    <!-- MCP 服务 -->
+    <string name="mcp_manage">MCP 服务</string>
+    <string name="mcp_manage_desc">管理 MCP 服务、端口与工具模块</string>
+    <string name="mcp_service">MCP 服务</string>
+    <string name="mcp_service_desc">向 MCP 客户端开放书源、书架与设置，仅用于开发调试</string>
+    <string name="mcp_service_url_format">%s/mcp</string>
+    <string name="mcp_port_title">端口</string>
+    <string name="mcp_port_summary">当前端口 %s</string>
+    <string name="mcp_port_invalid">端口需在 1024～65530 之间，且不能与 Web 服务端口冲突</string>
+    <string name="mcp_status_running">运行中</string>
+    <string name="mcp_status_stopped">已停止</string>
+    <string name="mcp_tool_modules">工具模块</string>
+    <string name="mcp_enabled_tool_count">已启用 %1$d/%2$d 个工具</string>
+    <string name="mcp_copy_config">复制 MCP 配置</string>
+    <string name="mcp_copy_config_done">已复制 MCP 配置</string>
+    <string name="mcp_client_config_title">客户端配置</string>
+    <string name="mcp_local_network_note">仅用于开发调试；开启后局域网内任何设备均可访问；关闭后不再监听端口，也不运行前台服务。</string>
+    <string name="mcp_module_general">通用</string>
+    <string name="mcp_module_book_source">书源</string>
+    <string name="mcp_module_explore">发现</string>
+    <string name="mcp_module_rss">订阅源</string>
+    <string name="mcp_module_bookshelf">书架</string>
+    <string name="mcp_module_tags">标签</string>
+    <string name="mcp_module_settings">设置与规则</string>
+    <string name="mcp_module_developer">开发者</string>
 </resources>

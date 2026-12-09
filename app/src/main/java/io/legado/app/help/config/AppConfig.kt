@@ -761,6 +761,14 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(PreferKey.webPort, value)
         }
 
+    // MCP 端口默认 1124：与 Web 的 1122/1123 错开。越界校验放在读取处（McpService.getPort），
+    // 这样手动写入偏好或迁移数据留下的脏值也不会把非法端口传给 NanoHTTPD。
+    var mcpPort: Int
+        get() = appCtx.getPrefInt(PreferKey.mcpPort, 1124)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.mcpPort, value)
+        }
+
     var webServiceAuthEnabled: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.webServiceAuthEnabled, false)
         set(value) {

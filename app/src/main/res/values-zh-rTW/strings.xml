@@ -2365,4 +2365,30 @@
     <string name="auto_task_book_update_title">%1$s 有更新</string>
     <string name="auto_task_book_update_content">新章節：%1$d  最新：%2$s</string>
     <string name="auto_task_book_update_content_count">新章節：%1$d</string>
+
+    <!-- MCP 服務 -->
+    <string name="mcp_manage">MCP 服務</string>
+    <string name="mcp_manage_desc">管理 MCP 服務、埠與工具模組</string>
+    <string name="mcp_service">MCP 服務</string>
+    <string name="mcp_service_desc">向 MCP 用戶端開放書源、書架與設定，僅用於開發除錯</string>
+    <string name="mcp_service_url_format">%s/mcp</string>
+    <string name="mcp_port_title">埠</string>
+    <string name="mcp_port_summary">目前埠 %s</string>
+    <string name="mcp_port_invalid">埠需介於 1024～65530，且不可與 Web 服務埠衝突</string>
+    <string name="mcp_status_running">執行中</string>
+    <string name="mcp_status_stopped">已停止</string>
+    <string name="mcp_tool_modules">工具模組</string>
+    <string name="mcp_enabled_tool_count">已啟用 %1$d/%2$d 個工具</string>
+    <string name="mcp_copy_config">複製 MCP 設定</string>
+    <string name="mcp_copy_config_done">已複製 MCP 設定</string>
+    <string name="mcp_client_config_title">用戶端設定</string>
+    <string name="mcp_local_network_note">僅供開發除錯使用；開啟後區域網路內任何裝置皆可存取；關閉後不再監聽埠，也不會執行前景服務。</string>
+    <string name="mcp_module_general">一般</string>
+    <string name="mcp_module_book_source">書源</string>
+    <string name="mcp_module_explore">發現</string>
+    <string name="mcp_module_rss">訂閱源</string>
+    <string name="mcp_module_bookshelf">書架</string>
+    <string name="mcp_module_tags">標籤</string>
+    <string name="mcp_module_settings">設定與規則</string>
+    <string name="mcp_module_developer">開發者</string>
 </resources>

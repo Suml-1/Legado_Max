@@ -2827,4 +2827,30 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="auto_task_book_update_title">%1$s updated</string>
     <string name="auto_task_book_update_content">New chapters: %1$d  Latest: %2$s</string>
     <string name="auto_task_book_update_content_count">New chapters: %1$d</string>
+
+    <!-- MCP service -->
+    <string name="mcp_manage">MCP service</string>
+    <string name="mcp_manage_desc">Manage the MCP service, port and tool modules</string>
+    <string name="mcp_service">MCP service</string>
+    <string name="mcp_service_desc">Exposes book sources, bookshelf and settings to MCP clients. For development and debugging only.</string>
+    <string name="mcp_service_url_format">%s/mcp</string>
+    <string name="mcp_port_title">Port</string>
+    <string name="mcp_port_summary">Current port %s</string>
+    <string name="mcp_port_invalid">Port must be 1024-65530 and must not conflict with the web service port</string>
+    <string name="mcp_status_running">Running</string>
+    <string name="mcp_status_stopped">Stopped</string>
+    <string name="mcp_tool_modules">Tool modules</string>
+    <string name="mcp_enabled_tool_count">%1$d/%2$d tools enabled</string>
+    <string name="mcp_copy_config">Copy MCP config</string>
+    <string name="mcp_copy_config_done">MCP config copied</string>
+    <string name="mcp_client_config_title">Client config</string>
+    <string name="mcp_local_network_note">For development and debugging only. Once enabled, any device on the same local network can access it. When disabled, no port is listened on and no foreground service runs.</string>
+    <string name="mcp_module_general">General</string>
+    <string name="mcp_module_book_source">Book sources</string>
+    <string name="mcp_module_explore">Explore</string>
+    <string name="mcp_module_rss">Subscriptions</string>
+    <string name="mcp_module_bookshelf">Bookshelf</string>
+    <string name="mcp_module_tags">Tags</string>
+    <string name="mcp_module_settings">Settings and rules</string>
+    <string name="mcp_module_developer">Developer</string>
 </resources>

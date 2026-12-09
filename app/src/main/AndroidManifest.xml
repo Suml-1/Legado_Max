@@ -449,6 +449,13 @@
             android:name=".ui.book.storage.StorageManageActivity"
             android:configChanges="orientation|screenSize"
             android:hardwareAccelerated="true" />
+        <!-- MCP 服务管理（精准管理入口） -->
+        <activity
+            android:name=".ui.mcp.McpManageActivity"
+            android:configChanges="orientation|screenSize"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="@string/mcp_manage" />
         <!-- 书籍缓存选择 -->
         <activity
             android:name=".ui.book.cacheSelector.BookCacheSelectorActivity"
@@ -724,6 +731,9 @@
             android:foregroundServiceType="dataSync" />
         <service
             android:name=".service.WebService"
+            android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".service.McpService"
             android:foregroundServiceType="dataSync" />
         <service
             android:name=".service.WebTileService"

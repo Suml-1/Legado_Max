@@ -60,4 +60,11 @@
         android:title="@string/permission_manage"
         app:iconSpaceReserved="false" />
 
+    <io.legado.app.lib.prefs.Preference
+        android:icon="@drawable/ic_cfg_web"
+        android:key="mcpManage"
+        android:summary="@string/mcp_manage_desc"
+        android:title="@string/mcp_manage"
+        app:iconSpaceReserved="false" />
+
 </androidx.preference.PreferenceScreen>

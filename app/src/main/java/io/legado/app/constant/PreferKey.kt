@@ -100,6 +100,11 @@ object PreferKey {
     const val webPort = "webPort"
     const val keepLight = "keep_light"
     const val webService = "webService"
+
+    // MCP 服务（独立于 Web 服务的端口与开关）
+    const val mcpService = "mcpService"
+    const val mcpPort = "mcpPort"
+    const val mcpDisabledToolModules = "mcpDisabledToolModules"
     const val webDavUrl = "web_dav_url"
     const val webDavAccount = "web_dav_account"
     const val webDavPassword = "web_dav_password"
