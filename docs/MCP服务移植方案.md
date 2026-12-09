@@ -9,7 +9,7 @@
 ## 0. 结论先行
 
 1. **不能合并、不能 cherry-pick**。`git merge-base main NG_main` 为空：两分支**无共同祖先**，`app/src/main` 有 1881 个文件不同、27 万行插入。只能「按文件抄写 + 编译驱动适配」。
-2. **MCP 主代码约 6900 行**（16 个 `web/mcp` 文件 + `service/McpService.kt`），注册 **112 个工具**。本方案保留 **98 个**，裁剪 14 个（8 个依赖 AI 子系统、6 个依赖角色卡），3 个网络日志工具改为**换数据源实现**；另外本分支书架有**标签/智能标签**能力（NG 没有），按 §2.4 新增 **13 个标签工具**，最终 **111 个工具**。
+2. **MCP 主代码约 6900 行**（16 个 `web/mcp` 文件 + `service/McpService.kt`），注册 **116 个工具**。本方案保留 **102 个**，裁剪 14 个（8 个依赖 AI 子系统、6 个依赖角色卡），3 个网络日志工具改为**换数据源实现**；另外本分支书架有**标签/智能标签**能力（NG 没有），按 §2.4 新增 **13 个标签工具**，最终 **115 个工具**。
 3. **不新增任何三方依赖**：NanoHTTPD 2.3.1、Gson 2.13.2 两边都有；MCP 本身不需要新库。
 4. **不改数据库**：裁剪 AI/角色卡后 DB 仍是 v103，无 Room 迁移、无 schema 变更。
 5. 主要适配面只有 6 处（搜索回调签名、章节缓存 API、网络日志数据源、字典规则/分组 DAO 形态、发现分类渲染角色、服务开关 UI 落位），其余核心 API（`BookHelp`/`ReadBook`/`WebBook`/`Rss`/`Debug`/`AppLog`/`SourceHelp`）两边签名一致。
@@ -107,7 +107,7 @@
 - 工具模块开关：`PreferKey.mcpDisabledToolModules`（字符串集合，默认空 = 全部开启）。`tools/list` 过滤掉被禁用模块的工具，`tools/call` 对禁用模块直接返回错误。模块划分由 `McpToolCatalog` 提供（§3.3.1），是 NG `McpInternalToolCatalog` 的裁剪版：去掉 AI 模块与"内部写/需确认"语义，新增"标签"模块。
 - 统一返回结构：`{ok, upstream_endpoint, normalized_data, raw_upstream, warnings, session_id}` + `content/structuredContent/isError`。
 
-### 2.2 工具清单与处置（NG 112 → 保留 98 + 新增 13 = 111）
+### 2.2 工具清单与处置（NG 116 → 保留 102 + 新增 13 = 115）
 
 | 模块 | 数量 | 处置 |
 | --- | --- | --- |
@@ -363,7 +363,7 @@ scripts/test_mcp_api.py            # 可选，作为 e2e 冒烟脚本
 
 ## 6. 最终目标（验收清单）
 
-1. **功能完整**：**111 个**工具（移植 98 + 标签 13）可按 `tools/list` 顺序列出并调用；`resources/*` 5 个资源可读；批量请求、通知、`initialize` 能力协商符合 MCP 2025-06-18。
+1. **功能完整**：**115 个**工具（移植 102 + 标签 13）可按 `tools/list` 顺序列出并调用；`resources/*` 5 个资源可读；批量请求、通知、`initialize` 能力协商符合 MCP 2025-06-18。
 2. **与现有分支兼容**：
    - 不引入任何新依赖；不修改 Room 版本与 schema（仍为 v103）；
    - Web 服务（1122/1123）与 MCP（1124）互不干扰，可同时运行；
