@@ -15,6 +15,8 @@ data class McpManageModule(
     val id: String,
     @StringRes val titleRes: Int,
     val toolCount: Int,
+    /** 展开行时展示的具体工具名（MCP 调用用的原始标识，不做本地化） */
+    val toolNames: List<String>,
     val enabled: Boolean
 )
 
@@ -86,4 +88,7 @@ sealed interface McpManageAction {
 
     /** 复制 MCP 客户端配置片段 */
     data object CopyClientConfig : McpManageAction
+
+    /** 顶栏帮助图标：查看 MCP 帮助文档 */
+    data object ShowHelp : McpManageAction
 }

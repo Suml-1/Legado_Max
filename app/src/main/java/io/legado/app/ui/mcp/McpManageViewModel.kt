@@ -86,6 +86,8 @@ class McpManageViewModel : ViewModel() {
                 id = module.id,
                 titleRes = module.titleRes,
                 toolCount = module.toolNames.size,
+                // 展开行展示用：MCP 调用用的原始工具名，排序保证每次展开顺序稳定
+                toolNames = module.toolNames.sorted(),
                 enabled = module.id !in disabled
             )
         }

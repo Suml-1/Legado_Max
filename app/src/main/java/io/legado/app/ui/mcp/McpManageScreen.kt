@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -21,15 +22,21 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -57,7 +64,15 @@ fun McpManageScreen(
             AppPageTopBar(
                 title = stringResource(R.string.mcp_manage),
                 subtitle = stringResource(R.string.mcp_manage_desc),
-                onBackClick = { onAction(McpManageAction.Back) }
+                onBackClick = { onAction(McpManageAction.Back) },
+                actions = {
+                    IconButton(onClick = { onAction(McpManageAction.ShowHelp) }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                            contentDescription = stringResource(R.string.help)
+                        )
+                    }
+                }
             )
         }
     ) { paddingValues ->
@@ -177,12 +192,14 @@ private fun McpManagePortCard(
     }
 }
 
-/** 工具模块区块：模块名 + 工具数 + 开关，顶部展示已启用/总工具数 */
+/** 工具模块区块：模块名 + 工具数 + 开关，点击行展开具体工具清单，顶部展示已启用/总工具数 */
 @Composable
 private fun McpManageModuleCard(
     state: McpManageUiState,
     onAction: (McpManageAction) -> Unit
 ) {
+    // 展开状态是纯展示态：跨重组保留（rememberSaveable）即可，不必进 UiState 污染状态机
+    var expandedIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
     McpManageCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -206,8 +223,14 @@ private fun McpManageModuleCard(
                 modifier = Modifier.padding(vertical = AppDimens.manageRowSpacing),
                 thickness = AppDimens.dividerThickness
             )
+            val expanded = module.id in expandedIds
+            // 整行点击切换展开；开关自身消费点击事件，不会误触展开
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        expandedIds = if (expanded) expandedIds - module.id else expandedIds + module.id
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -226,6 +249,18 @@ private fun McpManageModuleCard(
                     onCheckedChange = {
                         onAction(McpManageAction.SetModuleEnabled(module.id, it))
                     }
+                )
+            }
+            if (expanded) {
+                // 工具名是 MCP 客户端实际调用的标识，保持原文不本地化；等宽排版更易读
+                Text(
+                    text = module.toolNames.joinToString("\n"),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = AppDimens.manageRowSpacing),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -306,11 +341,23 @@ private fun McpManageScreenPreview() {
                 running = true,
                 addresses = listOf("http://192.168.1.10:1124/mcp"),
                 modules = listOf(
-                    McpManageModule("general", R.string.mcp_module_general, 2, true),
-                    McpManageModule("tags", R.string.mcp_module_tags, 13, false)
+                    McpManageModule(
+                        "bookshelf",
+                        R.string.mcp_module_bookshelf,
+                        51,
+                        listOf("bookshelf_tag_list", "bookshelf_stats_get"),
+                        true
+                    ),
+                    McpManageModule(
+                        "developer",
+                        R.string.mcp_module_developer,
+                        6,
+                        listOf("debug_log_list", "debug_log_get", "debug_log_clear"),
+                        false
+                    )
                 ),
-                enabledToolCount = 2,
-                totalToolCount = 15
+                enabledToolCount = 51,
+                totalToolCount = 57
             ),
             onAction = {}
         )

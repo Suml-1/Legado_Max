@@ -13,6 +13,7 @@ import io.legado.app.base.BaseComposeActivity
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
 import io.legado.app.service.McpService
+import io.legado.app.ui.widget.dialog.TextDialog
 import io.legado.app.utils.observeEvent
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.putPrefBoolean
@@ -81,7 +82,19 @@ class McpManageActivity : BaseComposeActivity() {
                 viewModel.setModuleEnabled(action.moduleId, action.enabled)
 
             McpManageAction.CopyClientConfig -> copyClientConfig()
+
+            McpManageAction.ShowHelp -> showHelp()
         }
+    }
+
+    /**
+     * 帮助文档走全局帮助体系（assets/web/help/md/），与其它页面同一份展示与维护路径；
+     * Compose 页没有 Fragment 的 `showHelp` 扩展，直接用 TextDialog 的帮助构造器。
+     */
+    private fun showHelp() {
+        val mdText = String(assets.open("web/help/md/mcpHelp.md").readBytes())
+        TextDialog(getString(R.string.mcp_manage), mdText, TextDialog.Mode.MD, "mcpHelp")
+            .show(supportFragmentManager, "mcpHelp")
     }
 
     private fun setServiceEnabled(enabled: Boolean) {
