@@ -372,3 +372,88 @@ scripts/test_mcp_api.py            # 可选，作为 e2e 冒烟脚本
    - 关闭 MCP 时对现有功能零影响（无监听端口、无前台服务、无事件）。
 3. **构建与运行正常**：`assembleDebug`、`assembleRelease`、`test`、`lint` 通过；真机（模拟器）上 `initialize → tools/list → 抽样调用` 全通；通知栏地址可复制、服务可停止。
 4. **文档收尾**：`docs/MCP_API.md` 为可用接口手册；本方案文档在落地后移入 `docs/archive/`；长期设计说明登记到 `docs/architecture/README.md`。
+
+---
+
+## 7. 实施约定（并行开发）
+
+### 7.1 波次与文件所有权
+
+同一波次内的角色**只能改自己名下的文件**；需要动别人的文件时停下来，在产出说明里提出，由 lead 裁决。
+
+| 波次 | 角色 | 负责文件（唯一所有者） | 产出 | 完成标准 |
+| --- | --- | --- | --- | --- |
+| 1 | kernel | `web/mcp/McpHttpServer.kt`、`McpModuleSupport.kt`、`McpTextQuery.kt`、`McpTextSanitizer.kt`、`McpChapterPaging.kt`、`McpServer.kt`、`McpToolCatalog.kt` | 可编译的 JSON-RPC 内核：`initialize`/`ping`/`tools/list`/`tools/call`/`resources/*`、批量与通知、2 个通用工具 | 协议行为与 NG 一致；单文件不引用未约定的符号 |
+| 1 | service | `service/McpService.kt`；`constant/PreferKey.kt`、`EventBus.kt`、`NotificationId.kt`（仅追加）；`help/config/AppConfig.kt`（仅追加 `mcpPort`）；`AndroidManifest.xml`（仅追加 2 条声明） | 前台服务、端口与启停、通知栏地址复制 | 与本分支 `WebService` 行为同构；端口冲突能拒绝启动 |
+| 1 | ui | `ui/mcp/*.kt`；`ui/config/PreciseManageFragment.kt`（仅追加分支）；`res/xml/pref_precise_manage.xml`；`res/values*/strings.xml` ×4（**全部 MCP 文案由本角色唯一维护**） | 精准管理入口 + MCP 服务管理页 | 页面可启停、改端口、显示地址、模块开关与工具数 |
+| 2 | goose-bookshelf | `BookshelfMcpTools.kt`（去掉角色卡）、`BookshelfTagMcpTools.kt` | 38 + 13 个工具 | 工具 schema 与 NG 一致；写操作可回读 |
+| 2 | goose-tags | `data/repository/BookTagRepository.kt`、`help/book/BookGroupScope.kt`、`BookshelfTagManageViewModel.kt`、`BookshelfTagBarData.kt` | 标签用例层 + UI 改调 | 既有标签测试全绿、UI 行为不变 |
+| 2 | goose-other | `SettingsMcpTools.kt`、`RssSourceMcpTools.kt`、`RssContentMcpTools.kt`、`ExploreMcpTools.kt`、`help/source/ExploreKindBehavior.kt` | 16 + 10 + 17 + 4 个工具 | 与 NG 行为一致，`renderRole` 判定正确 |
+| 3 | verify | 测试文件、`docs/MCP_API.md`、`docs/architecture/MCP服务架构.md` | 单测、文档、验收记录 | 见 §3.5 / §4 |
+
+### 7.2 接口契约（不得擅自改名或改签名）
+
+```kotlin
+// web/mcp/McpServer.kt
+object McpServer {
+    fun isEnabled(): Boolean
+    fun isModuleEnabled(moduleId: String): Boolean
+    fun serve(method: NanoHTTPD.Method, uri: String, postData: String?): NanoHTTPD.Response
+    fun handleJsonRpc(postData: String?): JsonElement?
+    internal fun tools(): List<Map<String, Any>>
+    fun toolCount(): Int
+}
+
+// web/mcp/McpToolCatalog.kt
+data class McpToolModule(val id: String, @StringRes val titleRes: Int, val toolNames: Set<String>)
+object McpToolCatalog {
+    val modules: List<McpToolModule>          // general/book_source/explore/rss/bookshelf/tags/settings/developer
+    val allToolNames: Set<String>
+    fun moduleOf(toolName: String): McpToolModule?
+    fun enabledModules(disabledIds: Set<String>): List<McpToolModule>
+}
+
+// service/McpService.kt
+class McpService : BaseService() {
+    companion object {
+        var isRun: Boolean; var hostAddress: String
+        fun start(context: Context); fun stop(context: Context); fun serve()
+    }
+    override fun startForegroundNotification()
+}
+
+// constant/PreferKey.kt
+const val mcpService = "mcpService"
+const val mcpPort = "mcpPort"
+const val mcpDisabledToolModules = "mcpDisabledToolModules"
+
+// constant/EventBus.kt
+const val MCP_SERVICE = "mcpService"
+
+// constant/NotificationId.kt
+const val McpService = 110
+
+// help/config/AppConfig.kt
+var mcpPort: Int        // 默认 1124，写入前校验 1024..65530
+
+// ui/mcp/McpManageActivity.kt
+class McpManageActivity : BaseComposeActivity()   // override fun ComposeContent()
+```
+
+**文案 key（ui 角色唯一维护，其他角色只引用不新增）**
+`mcp_manage`、`mcp_manage_desc`、`mcp_service`、`mcp_service_desc`、`mcp_service_url_format`、`mcp_port_title`、`mcp_port_summary`、`mcp_status_running`、`mcp_status_stopped`、`mcp_tool_modules`、`mcp_enabled_tool_count`、`mcp_copy_config`、`mcp_copy_config_done`、`mcp_client_config_title`、`mcp_local_network_note`、`mcp_module_general`、`mcp_module_book_source`、`mcp_module_explore`、`mcp_module_rss`、`mcp_module_bookshelf`、`mcp_module_tags`、`mcp_module_settings`、`mcp_module_developer`。
+
+### 7.3 全局约束
+
+- **不新增三方依赖**、不改 Room 版本 / schema、不删除既有文件、不改 `modules/`。
+- 不运行 Gradle / lint / 单测：**统一由 lead 在波次收尾时编译**，避免并发构建互相阻塞。
+- 不执行 `git commit` / `git push`：由 lead 在整波编译通过后提交，避免 index 竞争。
+- 参考实现一律从 `git show NG_main:<path>` 读取，不凭记忆重写。
+- 新代码注释写「为什么」（约束、坑），日志 TAG 用 `AppTag.类名`。
+- 所有用户可见文案必须四语言同步（values / values-zh / values-zh-rTW / values-zh-rHK），英文为基准。
+- 遇到契约冲突、缺失符号或需要改别人文件时：停止该处改动，写入产出说明的「阻塞」小节。
+
+### 7.4 进展汇总与阻塞处理
+
+每波收尾由 lead 输出：本波完成项、编译结果、未解决错误、阻塞点（含原因与建议）、下一波任务分配。编译错误按文件所有权原路退回，不在未授权文件里"顺手修"。
+
