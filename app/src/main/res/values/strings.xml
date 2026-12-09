@@ -2850,7 +2850,6 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="mcp_module_explore">Explore</string>
     <string name="mcp_module_rss">Subscriptions</string>
     <string name="mcp_module_bookshelf">Bookshelf</string>
-    <string name="mcp_module_tags">Tags</string>
     <string name="mcp_module_settings">Settings and rules</string>
     <string name="mcp_module_developer">Developer</string>
 </resources>

@@ -73,7 +73,6 @@ class McpToolCatalogTest {
                 McpToolCatalog.EXPLORE,
                 McpToolCatalog.RSS,
                 McpToolCatalog.BOOKSHELF,
-                McpToolCatalog.TAGS,
                 McpToolCatalog.SETTINGS,
                 McpToolCatalog.DEVELOPER
             ),

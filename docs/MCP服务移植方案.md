@@ -104,7 +104,7 @@
 - 传输：独立 NanoHTTPD，`POST /mcp` 与 `POST /`，`GET` 返回 405，非 MCP 路径 404。
 - 资源：`legado://api/mcp`、`legado://schema/book-source`、`legado://schema/bookshelf`、`legado://schema/settings`、`legado://schema/discovery-subscription`。
 - 开关：`BuildConfig.DEBUG` 默认开启，否则读 `PreferKey.mcpService`（与 NG 一致，避免正式包默认暴露写接口）。
-- 工具模块开关：`PreferKey.mcpDisabledToolModules`（字符串集合，默认空 = 全部开启）。`tools/list` 过滤掉被禁用模块的工具，`tools/call` 对禁用模块直接返回错误。模块划分由 `McpToolCatalog` 提供（§3.3.1），是 NG `McpInternalToolCatalog` 的裁剪版：去掉 AI 模块与"内部写/需确认"语义，新增"标签"模块。
+- 工具模块开关：`PreferKey.mcpDisabledToolModules`（字符串集合，默认空 = 全部开启）。`tools/list` 过滤掉被禁用模块的工具，`tools/call` 对禁用模块直接返回错误。模块划分由 `McpToolCatalog` 提供（§3.3.1），是 NG `McpInternalToolCatalog` 的裁剪版：去掉 AI 模块与"内部写/需确认"语义；标签工具并入书架模块（用户决策：标签本就是书架子能力，不单列开关层级）。
 - 统一返回结构：`{ok, upstream_endpoint, normalized_data, raw_upstream, warnings, session_id}` + `content/structuredContent/isError`。
 
 ### 2.2 工具清单与处置（NG 116 → 保留 102 + 新增 13 = 115）
@@ -281,7 +281,7 @@ scripts/test_mcp_api.py            # 可选，作为 e2e 冒烟脚本
 | --- | --- | --- |
 | 服务 | 开关、状态（运行中 / 已停止）、访问地址 `http://ip:1124/mcp`（多网卡时列全部） | 开关直接 `McpService.start/stop`；点地址复制；「打开」按钮交给外部浏览器；状态由 `EventBus.MCP_SERVICE` + `onResume` 双保险刷新（进程被回收后偏好可能残留 true，UI 一律以 `McpService.isRun` 为准） |
 | 端口 | 当前端口、编辑入口 | 校验 `1024..65530` 且 ≠ `webPort`、≠ `webPort+1`；运行中改端口 = 先停再起，失败要回滚显示 |
-| 工具模块 | 模块列表（通用 / 书源 / 发现 / 订阅源 / 订阅内容 / 书架 / 标签 / 设置与规则 / 开发者），每行「名称 + 工具数 + 开关」，顶部「已启用 N/M 个工具」 | 关闭 = 该模块的工具不出现在 `tools/list`，`tools/call` 返回明确错误；默认全开。数据来自 `McpToolCatalog` |
+| 工具模块 | 模块列表（通用 / 书源 / 发现 / 订阅 / 书架（含标签） / 设置与规则 / 开发者），每行「名称 + 工具数 + 开关」，**点击行展开该模块的工具名清单**，顶部「已启用 N/M 个工具」；顶栏右上角帮助图标打开 `mcpHelp.md` | 关闭 = 该模块的工具不出现在 `tools/list`，`tools/call` 返回明确错误；默认全开。数据来自 `McpToolCatalog` |
 | 客户端配置 | 「复制 MCP 配置」按钮，输出 `{"mcpServers":{"legado":{"url":"http://ip:1124/mcp"}}}` | 免手抄地址；多网卡时让用户先选地址再复制 |
 | 说明 | 仅用于开发调试；开启后局域网内任何设备可访问；关闭后不监听端口、无前台服务 | 静态文案，四语言 |
 
@@ -407,7 +407,7 @@ object McpServer {
 // web/mcp/McpToolCatalog.kt
 data class McpToolModule(val id: String, @StringRes val titleRes: Int, val toolNames: Set<String>)
 object McpToolCatalog {
-    val modules: List<McpToolModule>          // general/book_source/explore/rss/bookshelf/tags/settings/developer
+    val modules: List<McpToolModule>          // general/book_source/explore/rss/bookshelf/settings/developer（标签并入 bookshelf）
     val allToolNames: Set<String>
     fun moduleOf(toolName: String): McpToolModule?
     fun enabledModules(disabledIds: Set<String>): List<McpToolModule>

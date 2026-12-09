@@ -37,7 +37,6 @@ object McpToolCatalog {
     const val EXPLORE = "explore"
     const val RSS = "rss"
     const val BOOKSHELF = "bookshelf"
-    const val TAGS = "tags"
     const val SETTINGS = "settings"
     const val DEVELOPER = "developer"
 
@@ -108,6 +107,7 @@ object McpToolCatalog {
         McpToolModule(
             id = BOOKSHELF,
             titleRes = R.string.mcp_module_bookshelf,
+            // 标签工具并入书架模块：标签本来就是书架的子能力，独立模块只是多余的开关层级
             toolNames = setOf(
                 "bookshelf_stats_get",
                 "bookshelf_book_list",
@@ -146,13 +146,8 @@ object McpToolCatalog {
                 "bookshelf_replace_rule_set_enabled",
                 "bookshelf_replace_rule_draft_upsert",
                 "bookshelf_replace_rule_draft_apply",
-                "bookshelf_replace_rule_rollback"
-            )
-        ),
-        McpToolModule(
-            id = TAGS,
-            titleRes = R.string.mcp_module_tags,
-            toolNames = setOf(
+                "bookshelf_replace_rule_rollback",
+                // ---- 标签（并入书架，不再单列模块） ----
                 "bookshelf_tag_list",
                 "bookshelf_tag_stats_get",
                 "bookshelf_tag_get",
