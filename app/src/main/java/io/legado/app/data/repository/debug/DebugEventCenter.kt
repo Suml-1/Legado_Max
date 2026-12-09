@@ -142,6 +142,13 @@ object DebugEventCenter {
         }
     }
 
+    /** 只清空某一分类（如 MCP 的 network_log_clear 只清网络窗口，不动应用日志） */
+    fun clearCategory(category: io.legado.app.model.debug.DebugCategory) {
+        synchronized(_events) {
+            _events.removeAll { it.category == category }
+        }
+    }
+
     /**
      * 导出为JSON格式
      */
