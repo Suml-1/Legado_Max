@@ -1237,25 +1237,34 @@ class BookSourceEditActivity :
             }
             if (AppConfig.sourceEditMaxLine >= 999) {
                 view.post {
+                    val layout = view.layout ?: return@post
+                    val line = layout.getLineForOffset(end)
+                    // 超长字段被 maxLines 截断后控件内部可滚动，光标行可能不在控件可见窗口内，
+                    // 先把内部滚动归位到光标，否则后续坐标对整页判断毫无意义
+                    view.bringPointIntoView(end)
                     val editTextLocation = IntArray(2)
                     view.getLocationOnScreen(editTextLocation)
                     val recyclerViewLocation = IntArray(2)
                     binding.recyclerView.getLocationOnScreen(recyclerViewLocation)
-                    val layout = view.layout
-                    if (layout != null) {
-                        val line = layout.getLineForOffset(end)
-                        val cursorYInEditText = layout.getLineTop(line)
-                        // 光标相对于屏幕的位置
-                        val cursorYOnScreen = editTextLocation[1] + cursorYInEditText
-                        // 光标相对于RecyclerView的位置
-                        val cursorYInRecyclerView = cursorYOnScreen - recyclerViewLocation[1]
-                        val recyclerViewBottom = binding.recyclerView.height - 120 //考虑键盘的经验值
-                        // 如果光标不在可见范围内，则滚动到光标位置
-                        if (cursorYInRecyclerView !in 0..recyclerViewBottom) {
-                            val scrollDistance = cursorYInRecyclerView - recyclerViewBottom / 3
-                            if (scrollDistance > 0 && binding.recyclerView.canScrollVertically(1) || scrollDistance < 0 && binding.recyclerView.canScrollVertically(-1)) {
-                                binding.recyclerView.smoothScrollBy(0, scrollDistance)
-                            }
+                    // 光标行在控件内的 Y = 行顶部 + 内边距 - 控件内部滚动量。
+                    // 漏减 scrollY 会把光标算进全文排版坐标系（数值可达数千像素，
+                    // 触发整页跳到底部）；漏加 paddingTop 会对视口边缘行产生 1px 级
+                    // 误判（触发整页跳到顶部）。
+                    val cursorYInEditText = view.totalPaddingTop + layout.getLineTop(line) - view.scrollY
+                    // 光标相对于RecyclerView的位置
+                    val cursorYInRecyclerView = editTextLocation[1] + cursorYInEditText - recyclerViewLocation[1]
+                    // 可见范围取 RecyclerView 实际内容区（底部随 insets 变化：键盘弹出时
+                    // bottomPadding 被置 0，窗口已收缩到键盘上方），不能用固定 -120 经验值，
+                    // 否则真实可见的底部区域会被误判为不可见。
+                    // 半行高容差吸收视口边缘的取整偏差，避免 1px 级裁剪触发整页跳滚。
+                    val tolerance = view.lineHeight / 2
+                    val rvVisibleTop = binding.recyclerView.paddingTop - tolerance
+                    val rvVisibleBottom = binding.recyclerView.height - binding.recyclerView.paddingBottom + tolerance
+                    // 如果光标不在可见范围内，则滚动到光标位置
+                    if (cursorYInRecyclerView < rvVisibleTop || cursorYInRecyclerView > rvVisibleBottom) {
+                        val scrollDistance = cursorYInRecyclerView - rvVisibleBottom / 3
+                        if (scrollDistance > 0 && binding.recyclerView.canScrollVertically(1) || scrollDistance < 0 && binding.recyclerView.canScrollVertically(-1)) {
+                            binding.recyclerView.smoothScrollBy(0, scrollDistance)
                         }
                     }
                 }
