@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,14 +53,14 @@ import io.legado.app.ui.widget.components.navigationBarBottomInset
 /**
  * MCP 服务管理页（入口：我的 - 精准管理 - MCP 服务管理）。
  *
- * 单列可滚动，自上而下：服务（开关/状态/地址）、端口、工具模块、客户端配置、说明。
+ * 单列可滚动，自上而下：服务（开关/状态/地址）、后台保活悬浮球、端口、工具模块、客户端配置、说明。
  * 只读 [McpManageUiState]、只抛 [McpManageAction]，平台操作由 `McpManageActivity` 执行。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun McpManageScreen(
     state: McpManageUiState,
-    onAction: (McpManageAction) -> Unit
+    onAction: (McpManageAction) -> Unit,
 ) {
     AppScaffold(
         topBar = {
@@ -69,12 +72,12 @@ fun McpManageScreen(
                     IconButton(onClick = { onAction(McpManageAction.ShowHelp) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                            contentDescription = stringResource(R.string.help)
+                            contentDescription = stringResource(R.string.help),
                         )
                     }
-                }
+                },
             )
-        }
+        },
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier.padding(paddingValues),
@@ -82,24 +85,26 @@ fun McpManageScreen(
                 top = AppDimens.cardSpacing,
                 bottom = AppDimens.screenPadding + navigationBarBottomInset,
                 start = AppDimens.screenPadding,
-                end = AppDimens.screenPadding
+                end = AppDimens.screenPadding,
             ),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.cardSpacing)
+            verticalArrangement = Arrangement.spacedBy(AppDimens.cardSpacing),
         ) {
             item { McpManageServiceCard(state, onAction) }
+            item { McpManageKeepAliveCard(state, onAction) }
             item { McpManagePortCard(state, onAction) }
             item { McpManageModuleCard(state, onAction) }
             item { McpManageClientConfigCard(state, onAction) }
             item { McpManageNoteCard() }
         }
     }
+    McpKeepAlivePermissionDialog(state, onAction)
 }
 
 /** 服务区块：开关、真实运行状态、全部访问地址（点地址复制，右侧按钮打开浏览器） */
 @Composable
 private fun McpManageServiceCard(
     state: McpManageUiState,
-    onAction: (McpManageAction) -> Unit
+    onAction: (McpManageAction) -> Unit,
 ) {
     McpManageCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -108,43 +113,43 @@ private fun McpManageServiceCard(
                 Text(
                     text = stringResource(R.string.mcp_service_desc),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Switch(
                 checked = state.running,
-                onCheckedChange = { onAction(McpManageAction.SetServiceEnabled(it)) }
+                onCheckedChange = { onAction(McpManageAction.SetServiceEnabled(it)) },
             )
         }
         Spacer(Modifier.height(AppDimens.manageRowSpacing))
         // 状态文案只跟服务真实状态走，不看偏好：偏好可能残留在进程被回收前
         Text(
             text = stringResource(
-                if (state.running) R.string.mcp_status_running else R.string.mcp_status_stopped
+                if (state.running) R.string.mcp_status_running else R.string.mcp_status_stopped,
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = if (state.running) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
-            }
+            },
         )
         if (state.addresses.isNotEmpty()) {
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = AppDimens.manageRowSpacing),
-                thickness = AppDimens.dividerThickness
+                thickness = AppDimens.dividerThickness,
             )
             state.addresses.forEach { address ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onAction(McpManageAction.CopyAddress(address)) },
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = address,
                         modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                     TextButton(onClick = { onAction(McpManageAction.OpenAddress(address)) }) {
                         Text(stringResource(R.string.open))
@@ -155,11 +160,212 @@ private fun McpManageServiceCard(
     }
 }
 
+/**
+ * 后台保活悬浮球区块：开关 + 权限清单。
+ *
+ * 权限状态每行直显"已授予/去授予"，缺必需项时整块转为错误色提示——用户不必点开系统设置
+ * 才发现少哪一项。开启开关的提醒弹窗由 [McpKeepAlivePermissionDialog] 承担。
+ */
+@Composable
+private fun McpManageKeepAliveCard(
+    state: McpManageUiState,
+    onAction: (McpManageAction) -> Unit,
+) {
+    McpManageCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                McpManageCardTitle(stringResource(R.string.mcp_keepalive_ball_title))
+                Text(
+                    text = stringResource(R.string.mcp_keepalive_ball_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = state.keepAliveBall,
+                onCheckedChange = { onAction(McpManageAction.SetKeepAliveBall(it)) },
+            )
+        }
+        if (!state.keepAliveBall) return@McpManageCard
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = AppDimens.manageRowSpacing),
+            thickness = AppDimens.dividerThickness,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.mcp_keepalive_permission_title),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = stringResource(
+                    R.string.mcp_keepalive_permission_count,
+                    state.grantedPermissionCount,
+                    state.keepAlivePermissions.size,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (state.missingRequiredPermissionCount > 0) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            TextButton(onClick = { onAction(McpManageAction.ShowPermissionDialog) }) {
+                Text(stringResource(R.string.mcp_keepalive_permission_check))
+            }
+        }
+        state.keepAlivePermissions.forEach { item ->
+            PermissionRow(item = item, onGrant = {
+                onAction(McpManageAction.GrantPermission(item.permission))
+            })
+        }
+        if (state.missingRequiredPermissionCount > 0) {
+            Spacer(Modifier.height(AppDimens.manageRowSpacing))
+            Text(
+                text = stringResource(R.string.mcp_keepalive_missing_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** 单项权限行：名称（含必需/建议）+ 用途 + 状态或「去授予」 */
+@Composable
+private fun PermissionRow(
+    item: McpManagePermission,
+    onGrant: () -> Unit,
+) {
+    HorizontalDivider(
+        modifier = Modifier.padding(vertical = AppDimens.manageRowSpacing),
+        thickness = AppDimens.dividerThickness,
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(
+                    R.string.mcp_permission_title_format,
+                    stringResource(item.permission.titleRes),
+                    stringResource(
+                        if (item.required) {
+                            R.string.mcp_permission_required
+                        } else {
+                            R.string.mcp_permission_optional
+                        },
+                    ),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = stringResource(item.permission.descRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (item.granted) {
+            Text(
+                text = stringResource(R.string.mcp_permission_granted),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            TextButton(onClick = onGrant) {
+                Text(stringResource(R.string.mcp_permission_grant))
+            }
+        }
+    }
+}
+
+/**
+ * 开启开关后的权限清单提醒。
+ *
+ * 交互约定：一次列全 → 「一键授权」按清单顺序逐个申请 → 「以后再说」只关闭弹窗，
+ * 不回滚开关（卡片里的清单会持续标红，随时可单独补授权）。
+ */
+@Composable
+private fun McpKeepAlivePermissionDialog(
+    state: McpManageUiState,
+    onAction: (McpManageAction) -> Unit,
+) {
+    if (!state.keepAlivePermissionDialogVisible) return
+    val hasMissing = state.keepAlivePermissions.any { !it.granted }
+    AlertDialog(
+        onDismissRequest = { onAction(McpManageAction.DismissPermissionDialog) },
+        title = { Text(stringResource(R.string.mcp_keepalive_dialog_title)) },
+        text = {
+            // 四项权限的用途说明在小屏上会超过弹窗高度，加一层滚动避免底部的按钮被挤出屏幕
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(R.string.mcp_keepalive_dialog_message),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                state.keepAlivePermissions.forEach { item ->
+                    Spacer(Modifier.height(AppDimens.manageRowSpacing))
+                    Text(
+                        text = stringResource(
+                            R.string.mcp_permission_title_format,
+                            stringResource(item.permission.titleRes),
+                            stringResource(
+                                if (item.required) {
+                                    R.string.mcp_permission_required
+                                } else {
+                                    R.string.mcp_permission_optional
+                                },
+                            ),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = stringResource(item.permission.descRes) + " · " + stringResource(
+                            if (item.granted) {
+                                R.string.mcp_permission_granted
+                            } else {
+                                R.string.mcp_permission_missing
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (item.granted) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (hasMissing) {
+                        onAction(McpManageAction.GrantMissingPermissions)
+                    } else {
+                        onAction(McpManageAction.DismissPermissionDialog)
+                    }
+                },
+            ) {
+                Text(
+                    stringResource(
+                        if (hasMissing) R.string.mcp_keepalive_grant_all else R.string.ok,
+                    ),
+                )
+            }
+        },
+        dismissButton = {
+            if (hasMissing) {
+                TextButton(onClick = { onAction(McpManageAction.DismissPermissionDialog) }) {
+                    Text(stringResource(R.string.mcp_keepalive_later))
+                }
+            }
+        },
+    )
+}
+
 /** 端口区块：当前端口 + 数字输入 + 校验失败提示；提交动作交给 Activity 处理重启 */
 @Composable
 private fun McpManagePortCard(
     state: McpManageUiState,
-    onAction: (McpManageAction) -> Unit
+    onAction: (McpManageAction) -> Unit,
 ) {
     // 显式声明可空 composable 类型，避免 if 分支里的 lambda 推断成非空类型
     val errorText: (@Composable () -> Unit)? = if (state.portError) {
@@ -172,7 +378,7 @@ private fun McpManagePortCard(
         Text(
             text = stringResource(R.string.mcp_port_summary, state.port),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(AppDimens.manageRowSpacing))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -183,7 +389,7 @@ private fun McpManagePortCard(
                 singleLine = true,
                 isError = state.portError,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                supportingText = errorText
+                supportingText = errorText,
             )
             TextButton(onClick = { onAction(McpManageAction.ConfirmPort) }) {
                 Text(stringResource(R.string.ok))
@@ -196,7 +402,7 @@ private fun McpManagePortCard(
 @Composable
 private fun McpManageModuleCard(
     state: McpManageUiState,
-    onAction: (McpManageAction) -> Unit
+    onAction: (McpManageAction) -> Unit,
 ) {
     // 展开状态是纯展示态：跨重组保留（rememberSaveable）即可，不必进 UiState 污染状态机
     var expandedIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
@@ -206,22 +412,22 @@ private fun McpManageModuleCard(
                 text = stringResource(R.string.mcp_tool_modules),
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
             )
             Text(
                 text = stringResource(
                     R.string.mcp_enabled_tool_count,
                     state.enabledToolCount,
-                    state.totalToolCount
+                    state.totalToolCount,
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         state.modules.forEach { module ->
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = AppDimens.manageRowSpacing),
-                thickness = AppDimens.dividerThickness
+                thickness = AppDimens.dividerThickness,
             )
             val expanded = module.id in expandedIds
             // 整行点击切换展开；开关自身消费点击事件，不会误触展开
@@ -231,24 +437,24 @@ private fun McpManageModuleCard(
                     .clickable {
                         expandedIds = if (expanded) expandedIds - module.id else expandedIds + module.id
                     },
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(module.titleRes),
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge
+                    style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(
                     text = "(${module.toolCount})",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.width(AppDimens.panelRowTrailingSpacing))
                 Switch(
                     checked = module.enabled,
                     onCheckedChange = {
                         onAction(McpManageAction.SetModuleEnabled(module.id, it))
-                    }
+                    },
                 )
             }
             if (expanded) {
@@ -260,7 +466,7 @@ private fun McpManageModuleCard(
                         .padding(top = AppDimens.manageRowSpacing),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -271,7 +477,7 @@ private fun McpManageModuleCard(
 @Composable
 private fun McpManageClientConfigCard(
     state: McpManageUiState,
-    onAction: (McpManageAction) -> Unit
+    onAction: (McpManageAction) -> Unit,
 ) {
     McpManageCard {
         McpManageCardTitle(stringResource(R.string.mcp_client_config_title))
@@ -279,14 +485,14 @@ private fun McpManageClientConfigCard(
             Text(
                 text = address,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(Modifier.height(AppDimens.manageRowSpacing))
         Button(
             onClick = { onAction(McpManageAction.CopyClientConfig) },
             modifier = Modifier.fillMaxWidth(),
-            enabled = state.canCopyConfig
+            enabled = state.canCopyConfig,
         ) {
             Icon(Icons.Default.ContentCopy, contentDescription = null)
             Spacer(Modifier.width(AppDimens.manageActionSpacing))
@@ -302,7 +508,7 @@ private fun McpManageNoteCard() {
         Text(
             text = stringResource(R.string.mcp_local_network_note),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -312,7 +518,7 @@ private fun McpManageCardTitle(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Medium
+        fontWeight = FontWeight.Medium,
     )
 }
 
@@ -321,13 +527,13 @@ private fun McpManageCardTitle(text: String) {
 private fun McpManageCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = pageCardContainerColor())
+        colors = CardDefaults.cardColors(containerColor = pageCardContainerColor()),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(AppDimens.manageCardPadding),
-            content = content
+            content = content,
         )
     }
 }
@@ -346,20 +552,26 @@ private fun McpManageScreenPreview() {
                         R.string.mcp_module_bookshelf,
                         51,
                         listOf("bookshelf_tag_list", "bookshelf_stats_get"),
-                        true
+                        true,
                     ),
                     McpManageModule(
                         "developer",
                         R.string.mcp_module_developer,
                         6,
                         listOf("debug_log_list", "debug_log_get", "debug_log_clear"),
-                        false
-                    )
+                        false,
+                    ),
                 ),
                 enabledToolCount = 51,
-                totalToolCount = 57
+                totalToolCount = 57,
+                keepAliveBall = true,
+                keepAlivePermissions = listOf(
+                    McpManagePermission(McpKeepAlivePermission.OVERLAY, true, true),
+                    McpManagePermission(McpKeepAlivePermission.NOTIFICATION, true, true),
+                    McpManagePermission(McpKeepAlivePermission.BATTERY, false, false),
+                ),
             ),
-            onAction = {}
+            onAction = {},
         )
     }
 }

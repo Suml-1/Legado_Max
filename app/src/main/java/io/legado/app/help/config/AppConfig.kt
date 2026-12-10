@@ -769,6 +769,15 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(PreferKey.mcpPort, value)
         }
 
+    /**
+     * MCP 后台保活悬浮球：开启后应用切到后台时由 [io.legado.app.service.McpService]
+     * 显示系统悬浮球，并保留前台服务不被任务移除流程停掉。
+     *
+     * 默认关闭——悬浮球是常驻的系统窗口，是否长期占用屏幕由用户决定。
+     */
+    val mcpKeepAliveBall: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.mcpKeepAliveBall, false)
+
     var webServiceAuthEnabled: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.webServiceAuthEnabled, false)
         set(value) {

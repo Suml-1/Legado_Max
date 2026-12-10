@@ -64,6 +64,15 @@ object LifecycleHelp : Application.ActivityLifecycleCallbacks {
 
     fun getCurrentActivity(): Activity? = currentActivityRef?.get()
 
+    /**
+     * App 当前是否有处于 started 状态的 Activity。
+     *
+     * 供服务侧判断前后台：`getCurrentActivity()` 的弱引用在 Activity 销毁后不会立刻清空，
+     * 应用退到后台时用它判断会把"已经不在屏幕上"误判成前台。
+     */
+    @Synchronized
+    fun isAppInForeground(): Boolean = startedActivityCount > 0
+
     fun getCurrentActivityName(): String? = getCurrentActivity()?.javaClass?.simpleName
 
     /**

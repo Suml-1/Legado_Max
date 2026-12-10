@@ -17,7 +17,17 @@ data class McpManageModule(
     val toolCount: Int,
     /** 展开行时展示的具体工具名（MCP 调用用的原始标识，不做本地化） */
     val toolNames: List<String>,
-    val enabled: Boolean
+    val enabled: Boolean,
+)
+
+/**
+ * 保活权限行：[granted] 是现查的真实状态，[required] 区分"缺了保活就失效"与"缺了只是体验差"。
+ * 名称与用途文案来自 [McpKeepAlivePermission]，页面不另存一份。
+ */
+data class McpManagePermission(
+    val permission: McpKeepAlivePermission,
+    val granted: Boolean,
+    val required: Boolean,
 )
 
 /**
@@ -38,11 +48,24 @@ data class McpManageUiState(
     val portError: Boolean = false,
     val modules: List<McpManageModule> = emptyList(),
     val enabledToolCount: Int = 0,
-    val totalToolCount: Int = 0
+    val totalToolCount: Int = 0,
+    /** 后台保活悬浮球开关（`PreferKey.mcpKeepAliveBall`） */
+    val keepAliveBall: Boolean = false,
+    /** 当前系统上需要关心的保活权限及其授予状态 */
+    val keepAlivePermissions: List<McpManagePermission> = emptyList(),
+    /** 开启开关后弹出的权限清单提醒弹窗 */
+    val keepAlivePermissionDialogVisible: Boolean = false,
 ) {
 
     /** 没有地址时复制配置只会得到一条无法使用的 JSON，因此按钮要禁用 */
     val canCopyConfig: Boolean get() = running && addresses.isNotEmpty()
+
+    /** 卡片上的"已授予 x/y"，只统计当前系统适用的项 */
+    val grantedPermissionCount: Int get() = keepAlivePermissions.count { it.granted }
+
+    /** 缺少且必需的权限项数；开启开关时据此决定是否弹提醒 */
+    val missingRequiredPermissionCount: Int
+        get() = keepAlivePermissions.count { it.required && !it.granted }
 
     companion object {
         /** 与 `AppConfig.mcpPort` 的默认值一致，仅用于首帧与预览 */
@@ -88,6 +111,21 @@ sealed interface McpManageAction {
 
     /** 复制 MCP 客户端配置片段 */
     data object CopyClientConfig : McpManageAction
+
+    /** 后台保活悬浮球开关：先写偏好，缺必需权限时随即弹出权限清单提醒 */
+    data class SetKeepAliveBall(val enabled: Boolean) : McpManageAction
+
+    /** 打开权限清单提醒弹窗（卡片内的「权限清单」入口） */
+    data object ShowPermissionDialog : McpManageAction
+
+    /** 关闭权限清单提醒弹窗 */
+    data object DismissPermissionDialog : McpManageAction
+
+    /** 申请单项保活权限 */
+    data class GrantPermission(val permission: McpKeepAlivePermission) : McpManageAction
+
+    /** 按清单顺序申请全部缺失的保活权限 */
+    data object GrantMissingPermissions : McpManageAction
 
     /** 顶栏帮助图标：查看 MCP 帮助文档 */
     data object ShowHelp : McpManageAction

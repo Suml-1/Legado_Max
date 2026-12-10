@@ -7,7 +7,9 @@
 
 ```
 ui/mcp/McpManageActivity            Compose 管理页（精准管理入口），只抛 McpManageAction
-ui/mcp/McpManageViewModel           读服务真实状态 + 偏好，写 mcpPort / mcpDisabledToolModules
+ui/mcp/McpManageViewModel           读服务真实状态 + 偏好，写 mcpPort / mcpDisabledToolModules / 保活开关
+ui/mcp/McpKeepAlivePermission       保活权限清单（悬浮窗/通知/电池优化/本地网络）的唯一来源
+ui/mcp/McpFloatingBallWindow        系统悬浮球（WindowManager 覆盖层），由 McpService 持有
 service/McpService                  前台服务，持有 McpHttpServer；NetworkChangedListener 跟随网络
 web/mcp/McpHttpServer               NanoHTTPD 壳：每个请求先 McpService.serve() 保活，再转 McpServer
 web/mcp/McpServer                   JSON-RPC 2.0 内核：framing/批量/错误码/initialize/tools/resources
@@ -39,6 +41,15 @@ data/repository/BookTagRepository   标签用例层（MCP 工具与标签管理�
   页面用 `EventBus` + `onResume` 双路对齐。
 - 每个请求到达时 `McpService.serve()` 只做保活（`onStartCommand` 对 `"serve"` 直接 Unit），
   **不会**重启服务器——否则运行中的 socket 会被掐断。
+- **后台保活悬浮球**（可选，`PreferKey.mcpKeepAliveBall`）：服务注册
+  `ActivityLifecycleCallbacks` 维护 started 计数，计数归零（App 整体退到后台）时在
+  WindowManager 上挂一个系统悬浮球，回到前台立即移除；点击悬浮球用 launcher intent 拉回 App。
+  保活本身只靠前台服务 + 通知，**不额外持锁**（与 WebService 一致的取舍）。
+  `onTaskRemoved` 在开关开启时不 `stopSelf`，划掉任务后服务与悬浮球都继续存在。
+- 悬浮球依赖四项权限，清单的唯一来源是 `McpKeepAlivePermission`：悬浮窗（必需，否则球画不出来）、
+  通知（必需，前台服务通知与停止入口）、电池优化白名单（建议，避免息屏/长后台被回收）、
+  本地网络（Android 17+ 必需，否则只有本机能连）。管理页开关打开即弹权限清单提醒，
+  「一键授权」按清单顺序逐个申请（权限框架一次只受理一个请求），缺项也可以稍后逐项补。
 
 ## 3. 工具清单与归属
 

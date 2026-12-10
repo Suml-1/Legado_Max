@@ -1,9 +1,12 @@
 package io.legado.app.service
 
+import android.app.Activity
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.legado.app.R
@@ -12,10 +15,12 @@ import io.legado.app.constant.AppConst
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.IntentAction
 import io.legado.app.constant.NotificationId
+import io.legado.app.help.LifecycleHelp
 import io.legado.app.help.config.AppConfig
 import io.legado.app.lib.permission.Permissions
 import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.receiver.NetworkChangedListener
+import io.legado.app.ui.mcp.McpFloatingBallWindow
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.postEvent
 import io.legado.app.utils.printOnDebug
@@ -33,10 +38,16 @@ import java.io.IOException
  * MCP 服务：结构与 [WebService] 保持一致（前台通知 + 网络变化监听 + EventBus 广播），
  * 但不带 wifi/wake lock，也不注册快捷开关——MCP 只在用户主动打开时短时使用，
  * 常驻锁会让耗电与 Web 服务叠加。
+ *
+ * 可选的「后台保活悬浮球」是唯一例外：开启后应用退到后台仍保留前台服务，并用系统悬浮球
+ * 作为回到 App 的入口。保活实现只用前台服务 + 电池优化白名单，不额外持锁。
  */
 class McpService : BaseService() {
 
     companion object {
+        /** 管理页改完开关后，让运行中的服务立即对齐悬浮球的显示状态 */
+        private const val ACTION_REFRESH_KEEP_ALIVE_BALL = "refreshKeepAliveBall"
+
         /**
          * 服务是否在运行。UI 一律以这里为状态真相而不是偏好里的开关值：
          * 进程被回收后偏好可能残留 true，而 isRun 随 Service 生命周期归零，
@@ -63,9 +74,51 @@ class McpService : BaseService() {
                 action = "serve"
             }
         }
+
+        /**
+         * 保活悬浮球开关变化后调用。服务没在运行时无需处理（下次启动会按偏好重新判断）。
+         */
+        fun refreshKeepAliveBall() {
+            if (!isRun) return
+            appCtx.startService<McpService> {
+                action = ACTION_REFRESH_KEEP_ALIVE_BALL
+            }
+        }
     }
 
     private var mcpHttpServer: McpHttpServer? = null
+
+    /** 系统悬浮球：应用整体退到后台时显示，回到前台即移除 */
+    private val keepAliveBall by lazy { McpFloatingBallWindow(this) }
+
+    /**
+     * 处于 started 状态的 Activity 数量。新 Activity 的 onStart 早于旧 Activity 的 onStop，
+     * 应用内切换页面时计数不会归零；归零只发生在整个 App 退到后台，因此用它判定前后台。
+     */
+    private var startedActivityCount = 0
+
+    private val activityLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
+
+        override fun onActivityStarted(activity: Activity) {
+            startedActivityCount++
+            syncKeepAliveBall()
+        }
+
+        override fun onActivityStopped(activity: Activity) {
+            startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
+            syncKeepAliveBall()
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+        override fun onActivityResumed(activity: Activity) = Unit
+
+        override fun onActivityPaused(activity: Activity) = Unit
+
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
 
     /**
      * 网络回调和启动流程可能在不同线程先后写通知文案，
@@ -88,6 +141,11 @@ class McpService : BaseService() {
             startForegroundNotification()
             postEvent(EventBus.MCP_SERVICE, hostAddress)
         }
+        // 服务可能在 Activity 已处于 started 状态时被拉起（用户在管理页打开开关），
+        // 此时生命周期回调不会再补发 onActivityStarted，用全局前后台状态初始化计数，
+        // 否则会误判为"在后台"而立刻弹出悬浮球。
+        startedActivityCount = if (LifecycleHelp.isAppInForeground()) 1 else 0
+        application.registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -100,20 +158,46 @@ class McpService : BaseService() {
             // 即便服务器在跑，upMcpServer() 也会先 stop 再 start，掐断正在处理的这条请求。
             // 只有默认启动分支（用户开关）才负责真正监听端口。
             "serve" -> Unit
-
+            ACTION_REFRESH_KEEP_ALIVE_BALL -> syncKeepAliveBall()
             else -> upMcpServer()
         }
         return super.onStartCommand(intent, flags, startId)
     }
 
+    /**
+     * 划掉最近任务时，保活开启则保留服务：MCP 仍可被局域网客户端访问，悬浮球就是入口。
+     * 未开启走基类默认行为（立即 stopSelf），与开关关闭时"用完即走"的语义一致。
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (AppConfig.mcpKeepAliveBall) {
+            syncKeepAliveBall()
+            return
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        application.unregisterActivityLifecycleCallbacks(activityLifecycleCallbacks)
+        keepAliveBall.hide()
         networkChangedListener.unRegister()
         isRun = false
         if (mcpHttpServer?.isAlive == true) {
             mcpHttpServer?.stop()
         }
         postEvent(EventBus.MCP_SERVICE, "")
+    }
+
+    /**
+     * 前后台切换后对齐悬浮球：只有"开关开启 + 服务在跑 + 无前台 Activity"才显示。
+     * 缺少悬浮窗权限时 [McpFloatingBallWindow.show] 会静默跳过，权限提醒由管理页负责。
+     */
+    private fun syncKeepAliveBall() {
+        if (AppConfig.mcpKeepAliveBall && isRun && startedActivityCount == 0) {
+            keepAliveBall.show()
+        } else {
+            keepAliveBall.hide()
+        }
     }
 
     private fun upMcpServer() {
@@ -147,6 +231,8 @@ class McpService : BaseService() {
             isRun = true
             postEvent(EventBus.MCP_SERVICE, hostAddress)
             startForegroundNotification()
+            // 服务可能是在 App 已在后台时被系统重建，这里补齐悬浮球
+            syncKeepAliveBall()
         } catch (e: IOException) {
             toastOnUi(e.localizedMessage ?: "")
             e.printOnDebug()
@@ -175,7 +261,7 @@ class McpService : BaseService() {
             addressList.map { address ->
                 getString(
                     R.string.mcp_service_url_format,
-                    getString(R.string.http_ip, address.hostAddress, getPort())
+                    getString(R.string.http_ip, address.hostAddress, getPort()),
                 )
             }
         } else {
@@ -234,12 +320,12 @@ class McpService : BaseService() {
             .setContentTitle(getString(R.string.mcp_service))
             .setContentText(notificationText)
             .setContentIntent(
-                servicePendingIntent<McpService>("copyHostAddress")
+                servicePendingIntent<McpService>("copyHostAddress"),
             )
         builder.addAction(
             R.drawable.ic_stop_black_24dp,
             getString(R.string.cancel),
-            servicePendingIntent<McpService>(IntentAction.stop)
+            servicePendingIntent<McpService>(IntentAction.stop),
         )
         val notification = builder.build()
         startForeground(NotificationId.McpService, notification)

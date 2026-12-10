@@ -12,6 +12,7 @@ import io.legado.app.R
 import io.legado.app.base.BaseComposeActivity
 import io.legado.app.constant.EventBus
 import io.legado.app.constant.PreferKey
+import io.legado.app.lib.permission.PermissionsCompat
 import io.legado.app.service.McpService
 import io.legado.app.ui.widget.dialog.TextDialog
 import io.legado.app.utils.observeEvent
@@ -81,10 +82,83 @@ class McpManageActivity : BaseComposeActivity() {
             is McpManageAction.SetModuleEnabled ->
                 viewModel.setModuleEnabled(action.moduleId, action.enabled)
 
+            is McpManageAction.SetKeepAliveBall -> setKeepAliveBall(action.enabled)
+
+            McpManageAction.ShowPermissionDialog -> viewModel.showPermissionDialog()
+
+            McpManageAction.DismissPermissionDialog -> viewModel.dismissPermissionDialog()
+
+            is McpManageAction.GrantPermission -> requestPermission(action.permission, null)
+
+            McpManageAction.GrantMissingPermissions -> grantMissingPermissions()
+
             McpManageAction.CopyClientConfig -> copyClientConfig()
 
             McpManageAction.ShowHelp -> showHelp()
         }
+    }
+
+    /**
+     * 保活开关：先写偏好并让运行中的服务立即对齐悬浮球，再决定是否弹权限提醒。
+     *
+     * 缺必需权限时 `viewModel.setKeepAliveBall` 已把弹窗置为可见，这里不再重复提示；
+     * 权限齐全时给一句"已开启"，避免用户以为点了没反应。
+     */
+    private fun setKeepAliveBall(enabled: Boolean) {
+        viewModel.setKeepAliveBall(enabled)
+        McpService.refreshKeepAliveBall()
+        if (enabled && viewModel.uiState.value.missingRequiredPermissionCount == 0) {
+            toastOnUi(R.string.mcp_keepalive_enabled)
+        }
+    }
+
+    /**
+     * 按清单顺序补齐权限。
+     *
+     * 权限框架一次只受理一个请求（`RequestManager` 串行），因此必须等上一个的回调再发下一个；
+     * 中途被拒绝也继续申请后面的项，最后统一汇报"是否已全部授予"。
+     */
+    private fun grantMissingPermissions() {
+        grantSequentially(viewModel.missingPermissions())
+    }
+
+    private fun grantSequentially(remaining: List<McpKeepAlivePermission>) {
+        val next = remaining.firstOrNull()
+        if (next == null) {
+            viewModel.onPermissionResult()
+            McpService.refreshKeepAliveBall()
+            if (viewModel.missingPermissions().isEmpty()) {
+                toastOnUi(R.string.mcp_keepalive_permission_all_granted)
+            }
+            return
+        }
+        requestPermission(next) { grantSequentially(remaining.drop(1)) }
+    }
+
+    /**
+     * 申请单项权限。悬浮窗/电池优化/通知走系统设置页，`PermissionsCompat` 会在返回后回调，
+     * 两种结果都刷新状态而不是回滚开关——用户可能只是想先看清单。
+     */
+    private fun requestPermission(
+        permission: McpKeepAlivePermission,
+        onFinished: (() -> Unit)?,
+    ) {
+        if (!permission.isApplicable()) {
+            onFinished?.invoke()
+            return
+        }
+        PermissionsCompat.Builder()
+            .addPermissions(permission.manifestPermission)
+            .rationale(permission.descRes)
+            .onGranted {
+                viewModel.onPermissionResult()
+                onFinished?.invoke()
+            }
+            .onDenied {
+                viewModel.onPermissionResult()
+                onFinished?.invoke()
+            }
+            .request()
     }
 
     /**

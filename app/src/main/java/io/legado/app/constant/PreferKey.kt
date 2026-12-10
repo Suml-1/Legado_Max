@@ -105,6 +105,9 @@ object PreferKey {
     const val mcpService = "mcpService"
     const val mcpPort = "mcpPort"
     const val mcpDisabledToolModules = "mcpDisabledToolModules"
+    const val mcpKeepAliveBall = "mcpKeepAliveBall" // MCP 后台保活悬浮球开关
+    const val mcpKeepAliveBallPosX = "mcpKeepAliveBallPosX" // 保活悬浮球位置 X（像素）
+    const val mcpKeepAliveBallPosY = "mcpKeepAliveBallPosY" // 保活悬浮球位置 Y（像素）
     const val webDavUrl = "web_dav_url"
     const val webDavAccount = "web_dav_account"
     const val webDavPassword = "web_dav_password"

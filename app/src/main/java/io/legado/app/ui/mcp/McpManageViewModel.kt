@@ -7,6 +7,7 @@ import io.legado.app.help.config.AppConfig
 import io.legado.app.service.McpService
 import io.legado.app.utils.NetworkUtils
 import io.legado.app.utils.getPrefStringSet
+import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.putPrefStringSet
 import io.legado.app.web.mcp.McpToolCatalog
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +79,36 @@ class McpManageViewModel : ViewModel() {
         refresh()
     }
 
+    /**
+     * 后台保活悬浮球开关。
+     *
+     * 开启时若缺少必需权限，立刻把权限清单弹窗置为可见——这是"主动提醒"的触发点；
+     * 用户选择稍后关闭弹窗也不回滚开关，卡片里的权限清单会持续显示缺口。
+     */
+    fun setKeepAliveBall(enabled: Boolean) {
+        appCtx.putPrefBoolean(PreferKey.mcpKeepAliveBall, enabled)
+        refresh()
+        if (enabled && uiState.value.missingRequiredPermissionCount > 0) {
+            showPermissionDialog()
+        }
+    }
+
+    fun showPermissionDialog() {
+        _uiState.update { it.copy(keepAlivePermissionDialogVisible = true) }
+    }
+
+    fun dismissPermissionDialog() {
+        _uiState.update { it.copy(keepAlivePermissionDialogVisible = false) }
+    }
+
+    /** 授权结果回来后重新现查状态，弹窗与卡片同步刷新 */
+    fun onPermissionResult() {
+        refresh()
+    }
+
+    /** 按清单顺序返回仍缺失的权限（含建议项）；Activity 据此逐个发起申请 */
+    fun missingPermissions(): List<McpKeepAlivePermission> = McpKeepAlivePermission.applicable().filter { !it.isGranted() }
+
     private fun buildState(current: McpManageUiState): McpManageUiState {
         val port = effectivePort()
         val disabled = disabledModuleIds()
@@ -88,7 +119,7 @@ class McpManageViewModel : ViewModel() {
                 toolCount = module.toolNames.size,
                 // 展开行展示用：MCP 调用用的原始工具名，排序保证每次展开顺序稳定
                 toolNames = module.toolNames.sorted(),
-                enabled = module.id !in disabled
+                enabled = module.id !in disabled,
             )
         }
         // 端口被提交或外部改动后草稿要跟随新端口；只是服务状态刷新时保留用户正在编辑的内容
@@ -102,7 +133,11 @@ class McpManageViewModel : ViewModel() {
             portError = current.portError && current.port == port,
             modules = modules,
             enabledToolCount = modules.filter { it.enabled }.sumOf { it.toolCount },
-            totalToolCount = modules.sumOf { it.toolCount }
+            totalToolCount = modules.sumOf { it.toolCount },
+            keepAliveBall = AppConfig.mcpKeepAliveBall,
+            keepAlivePermissions = McpKeepAlivePermission.applicable().map {
+                McpManagePermission(it, it.isGranted(), it.required)
+            },
         )
     }
 
@@ -122,15 +157,14 @@ class McpManageViewModel : ViewModel() {
                 add(
                     appCtx.getString(
                         R.string.mcp_service_url_format,
-                        appCtx.getString(R.string.http_ip, host, port)
-                    )
+                        appCtx.getString(R.string.http_ip, host, port),
+                    ),
                 )
             }
         }
     }.distinct()
 
-    private fun disabledModuleIds(): Set<String> =
-        appCtx.getPrefStringSet(PreferKey.mcpDisabledToolModules)?.toSet() ?: emptySet()
+    private fun disabledModuleIds(): Set<String> = appCtx.getPrefStringSet(PreferKey.mcpDisabledToolModules)?.toSet() ?: emptySet()
 
     /** 读取端与 `McpService.getPort()` 同规则：越界偏好值回退默认端口 */
     private fun effectivePort(): Int {
