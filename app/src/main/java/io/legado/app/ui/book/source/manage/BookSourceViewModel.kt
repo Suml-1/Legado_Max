@@ -149,7 +149,7 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
         searchKey: String?,
         isSortAscending: Boolean,
         sort: BookSourceSort,
-        success: (file: File, name: String) -> Unit
+        success: (file: File, name: String) -> Unit,
     ) {
         execute {
             val selection = adapter.selection
@@ -179,47 +179,51 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
     private fun getBookSources(
         searchKey: String?,
         isSortAscending: Boolean,
-        sort: BookSourceSort
-    ): List<BookSource> {
-        return when {
-            searchKey.isNullOrEmpty() -> {
-                appDb.bookSourceDao.all
-            }
+        sort: BookSourceSort,
+    ): List<BookSource> = when {
+        searchKey.isNullOrEmpty() -> {
+            appDb.bookSourceDao.all
+        }
 
-            searchKey == appCtx.getString(R.string.enabled) -> {
-                appDb.bookSourceDao.allEnabled
-            }
+        searchKey == appCtx.getString(R.string.enabled) -> {
+            appDb.bookSourceDao.allEnabled
+        }
 
-            searchKey == appCtx.getString(R.string.disabled) -> {
-                appDb.bookSourceDao.allDisabled
-            }
+        searchKey == appCtx.getString(R.string.disabled) -> {
+            appDb.bookSourceDao.allDisabled
+        }
 
-            searchKey == appCtx.getString(R.string.need_login) -> {
-                appDb.bookSourceDao.allLogin
-            }
+        searchKey == appCtx.getString(R.string.need_login) -> {
+            appDb.bookSourceDao.allLogin
+        }
 
-            searchKey == appCtx.getString(R.string.no_group) -> {
-                appDb.bookSourceDao.allNoGroup
-            }
+        searchKey == appCtx.getString(R.string.no_group) -> {
+            appDb.bookSourceDao.allNoGroup
+        }
 
-            searchKey == appCtx.getString(R.string.enabled_explore) -> {
-                appDb.bookSourceDao.allEnabledExplore
-            }
+        searchKey == appCtx.getString(R.string.enabled_explore) -> {
+            appDb.bookSourceDao.allEnabledExplore
+        }
 
-            searchKey == appCtx.getString(R.string.disabled_explore) -> {
-                appDb.bookSourceDao.allDisabledExplore
-            }
+        searchKey == appCtx.getString(R.string.disabled_explore) -> {
+            appDb.bookSourceDao.allDisabledExplore
+        }
 
-            searchKey.startsWith("group:") -> {
-                val key = searchKey.substringAfter("group:")
-                appDb.bookSourceDao.groupSearch(key)
-            }
+        searchKey == appCtx.getString(R.string.not_in_bookshelf) -> {
+            appDb.bookSourceDao.allNotInBookshelf
+        }
 
-            else -> {
-                appDb.bookSourceDao.search(searchKey)
-            }
-        }.let { data ->
-            if (isSortAscending) when (sort) {
+        searchKey.startsWith("group:") -> {
+            val key = searchKey.substringAfter("group:")
+            appDb.bookSourceDao.groupSearch(key)
+        }
+
+        else -> {
+            appDb.bookSourceDao.search(searchKey)
+        }
+    }.let { data ->
+        if (isSortAscending) {
+            when (sort) {
                 BookSourceSort.Weight -> data.sortedBy { it.weight }
                 BookSourceSort.Name -> data.sortedWith { o1, o2 ->
                     o1.bookSourceName.cnCompare(o2.bookSourceName)
@@ -238,7 +242,8 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
 
                 else -> data
             }
-            else when (sort) {
+        } else {
+            when (sort) {
                 BookSourceSort.Weight -> data.sortedByDescending { it.weight }
                 BookSourceSort.Name -> data.sortedWith { o1, o2 ->
                     o2.bookSourceName.cnCompare(o1.bookSourceName)
@@ -276,8 +281,9 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
             sources.forEach { source ->
                 source.bookSourceGroup?.splitNotBlank(",")?.toHashSet()?.let {
                     it.remove(oldGroup)
-                    if (!newGroup.isNullOrEmpty())
+                    if (!newGroup.isNullOrEmpty()) {
                         it.add(newGroup)
+                    }
                     source.bookSourceGroup = TextUtils.join(",", it)
                 }
             }
@@ -302,5 +308,4 @@ class BookSourceViewModel(application: Application) : BaseViewModel(application)
             SourceConfig.setBookSourceGroupOrder(groups)
         }
     }
-
 }
