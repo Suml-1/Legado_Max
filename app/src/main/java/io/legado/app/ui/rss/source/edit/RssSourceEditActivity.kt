@@ -604,6 +604,8 @@ class RssSourceEditActivity :
         }
         binding.recyclerView.layoutManager = gridLayoutManager
         binding.recyclerView.adapter = adapter
+        // 字段快速定位条：点击跳到对应规则、滚动反向高亮当前字段
+        binding.fieldNav.attachToRecyclerView(binding.recyclerView)
         adapter.onFocusedFieldRecycled = {
             // 焦点字段被列表回收：收起键盘，避免输入被静默写进看不见的字段或直接丢弃。
             // 此时窗口焦点可能仍指向已脱离的控件（token 失效），用 RecyclerView 的 token 收键盘
@@ -648,15 +650,17 @@ class RssSourceEditActivity :
 
     private fun setEditEntities(tabPosition: Int?) {
         // P4: 用增量更新替代 notifyDataSetChanged
-        swapEditEntities(
-            when (tabPosition) {
-                1 -> startEntities
-                2 -> listEntities
-                3 -> webViewEntities
-                else -> sourceEntities
-            }
-        )
+        val entities = when (tabPosition) {
+            1 -> startEntities
+            2 -> listEntities
+            3 -> webViewEntities
+            else -> sourceEntities
+        }
+        swapEditEntities(entities)
         binding.recyclerView.scrollToPosition(0)
+        binding.fieldNav.setLabels(
+            entities.map { it.hint.replace(Regex("[（(].+?[）)]"), "").trim() }
+        )
         window.decorView.rootView.clearFocus()
     }
 
