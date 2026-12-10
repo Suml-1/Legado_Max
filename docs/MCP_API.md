@@ -26,156 +26,156 @@
 
 | 工具 | 说明 |
 | --- | --- |
-| `legado_get_api_summary` | Return the native MCP tool and resource summary. |
-| `legado_ping` | Check whether the native Legado MCP service is enabled. |
+| `legado_get_api_summary` | 返回原生 MCP 的工具与资源摘要。 |
+| `legado_ping` | 检查原生 Legado MCP 服务是否已启用。 |
 
 ## 书源（9 个工具）
 
 | 工具 | 说明 |
 | --- | --- |
-| `book_search` | Search books across enabled Legado book sources. Returns compact result fields by default; pass include_detail=true only when intro/toc/source detail is needed for returned rows. |
-| `book_source_debug` | Debug a Legado book source and return collected debug logs. |
-| `book_source_delete` | Delete Legado book sources by bookSourceUrl. |
-| `book_source_explore_kinds_get` | Run BookSource.exploreKinds() in the app and return the parsed ExploreKind objects with the same render roles used by the Explore UI. |
-| `book_source_get` | Get one Legado book source by bookSourceUrl. |
-| `book_source_list` | List Legado book sources with basic identity fields only. Default is paged to avoid large tool results. |
-| `book_source_save` | Save or overwrite one Legado book source. |
-| `book_source_set_enabled` | Enable or disable Legado book sources by bookSourceUrl. |
-| `book_source_stats_get` | Return lightweight book source counts grouped by enabled state, source type, group, and capabilities. |
+| `book_search` | 在所有已启用的书源中搜索书籍。默认只返回精简结果字段；只有需要返回行的简介/目录/书源详情时才传 `include_detail=true`。 |
+| `book_source_debug` | 调试书源，返回收集到的调试日志。 |
+| `book_source_delete` | 按 bookSourceUrl 删除书源（可批量）。 |
+| `book_source_explore_kinds_get` | 在应用内运行 `BookSource.exploreKinds()`，返回解析出的发现分类；`render_role` 与发现页使用的渲染角色一致。 |
+| `book_source_get` | 按 bookSourceUrl 读取单个书源。 |
+| `book_source_list` | 列出书源，仅含身份字段；默认分页，避免单次结果过大。 |
+| `book_source_save` | 保存（覆盖）单个书源。 |
+| `book_source_set_enabled` | 按 bookSourceUrl 启用或停用书源。 |
+| `book_source_stats_get` | 返回轻量统计：按启用状态、源类型、分组与能力维度计数。 |
 
 ## 发现（4 个工具）
 
 | 工具 | 说明 |
 | --- | --- |
-| `explore_book_info` | Parse book details with the selected source without adding to the shelf. |
-| `explore_books` | Fetch one remote discovery page without adding books to the shelf. Use category_index from book_source_explore_kinds_get or an explicit explore_url. UI controls are not categories. |
-| `explore_source_list` | List discovery sources, independently of search enablement. |
-| `explore_source_set_enabled` | Enable/disable discovery only; leave search state unchanged. |
+| `explore_book_info` | 用指定书源解析书籍详情，不加入书架。 |
+| `explore_books` | 抓取一页远程发现数据，不把书籍加入书架。分类可用 `book_source_explore_kinds_get` 返回的 category_index，或直接传 explore_url；界面上的控件不算分类。 |
+| `explore_source_list` | 列出发现源，与搜索是否启用无关。 |
+| `explore_source_set_enabled` | 只启停发现入口，不改动搜索的启用状态。 |
 
 ## 订阅（27 个工具）
 
 | 工具 | 说明 |
 | --- | --- |
-| `rss_article_content_get` | Return feed description or parse the source's content rule. No read markers or cache writes. WebView-only pages return requires_ui rather than invented content. |
-| `rss_article_get` | Read one cached article or favorite by exact identity. |
-| `rss_article_list` | Read locally cached articles in one source/category, without network requests. |
-| `rss_articles_fetch` | Parse one remote category/search page without saving articles. Pass next_page_url as sort_url on the next call and increment page. PAGE rules may intentionally reuse the URL. |
-| `rss_read_record_delete` | Remove one exact history entry; no bulk history clear. |
-| `rss_read_record_get` | Read one subscription history entry. |
-| `rss_read_record_list` | Read subscription browsing history. |
-| `rss_read_record_save` | Explicitly mark an article read and save progress using the existing record model. |
-| `rss_rule_subscription_delete` | Delete one rule subscription; leave previously imported rules intact. |
-| `rss_rule_subscription_get` | Get a rule subscription by URL. |
-| `rss_rule_subscription_list` | List rule subscriptions (book sources=0, RSS sources=1, replacement rules=2). |
-| `rss_rule_subscription_refresh` | Run the existing rule subscription updater. Honors update interval unless force=true. silentUpdate may overwrite local rules; otherwise returns the pending import preview without applying it. |
-| `rss_rule_subscription_save` | Create/patch a rule subscription by URL. Does not fetch/import its remote contents or execute subscription scripts. |
-| `rss_source_categories` | Resolve native subscription categories. singleUrl sources open a web page, not an article list. |
-| `rss_source_debug` | Run the native subscription debugger. key accepts categoryName::URL, article URL or search keyword; omit for first category. source_override is a temporary patch, never saved. Fails if another native debugger is active. |
-| `rss_source_delete` | Delete selected sources through SourceHelp, including their cached articles and variables; retain favorites/history as the App does. |
-| `rss_source_export` | Export exact selected source definitions as JSON objects; no file writes. |
-| `rss_source_get` | Read a complete subscription source for editing/export. |
-| `rss_source_import` | Import 1..200 source objects atomically after validation. Existing identities default to skip; overwrite=true replaces their definitions while preserving customOrder. Returns skipped identities. |
-| `rss_source_list` | List subscription sources; full rules are opt-in. |
-| `rss_source_save` | Create or patch one subscription source. sourceUrl is immutable identity; omitted fields are preserved. Refreshes rule caches. |
-| `rss_source_set_enabled` | Enable/disable selected subscription sources. |
-| `rss_source_stats_get` | Count subscription sources and groups. |
-| `rss_star_delete` | Remove one favorite, preserving article cache/history. |
-| `rss_star_get` | Read one subscription favorite. |
-| `rss_star_list` | List subscription favorites. |
-| `rss_star_save` | Favorite an article or update its favorite group; preserve existing favorite time. |
+| `rss_article_content_get` | 返回订阅文章的描述，或按源的内容规则解析正文；不写已读标记、不写缓存。只能由 WebView 打开的页面返回 requires_ui，而不编造正文。 |
+| `rss_article_get` | 按精确标识读取一篇已缓存文章或收藏。 |
+| `rss_article_list` | 读取某个订阅源/分类下已缓存的文章，不发起网络请求。 |
+| `rss_articles_fetch` | 解析一页远程分类/搜索页，不保存文章。下次调用时把 next_page_url 作为 sort_url 传入并递增 page；PAGE 规则可能有意复用同一 URL。 |
+| `rss_read_record_delete` | 删除一条精确的阅读记录，不支持批量清空历史。 |
+| `rss_read_record_get` | 读取一条订阅阅读记录。 |
+| `rss_read_record_list` | 读取订阅浏览历史。 |
+| `rss_read_record_save` | 按现有记录模型显式标记文章已读并保存进度。 |
+| `rss_rule_subscription_delete` | 删除一条规则订阅；已导入的规则保持不变。 |
+| `rss_rule_subscription_get` | 按 URL 读取一条规则订阅。 |
+| `rss_rule_subscription_list` | 列出规则订阅（书源=0，RSS 源=1，替换规则=2）。 |
+| `rss_rule_subscription_refresh` | 运行现有的规则订阅更新器。除非 force=true，否则遵守更新间隔；silentUpdate 可能覆盖本地规则，未开启时只返回待导入预览、不实际应用。 |
+| `rss_rule_subscription_save` | 按 URL 新建或局部更新规则订阅；不抓取/导入其远程内容，也不执行订阅脚本。 |
+| `rss_source_categories` | 解析订阅源的原生分类。singleUrl 源打开的是网页，而不是文章列表。 |
+| `rss_source_debug` | 运行原生订阅调试器。key 接受 categoryName::URL、文章 URL 或搜索关键词，省略则取第一个分类。source_override 是临时补丁，不会保存。已有调试器运行时直接失败。 |
+| `rss_source_delete` | 通过 SourceHelp 删除选中的订阅源，连同其缓存文章与变量；收藏与历史按 App 既有规则保留。 |
+| `rss_source_export` | 把选中的订阅源导出为 JSON 对象，不写文件。 |
+| `rss_source_get` | 读取完整订阅源，用于编辑或导出。 |
+| `rss_source_import` | 校验后原子导入 1..200 个订阅源对象。已存在的标识默认跳过；overwrite=true 覆盖其定义并保留 customOrder。返回被跳过的标识。 |
+| `rss_source_list` | 列出订阅源；完整规则需显式请求。 |
+| `rss_source_save` | 新建或局部更新单个订阅源。sourceUrl 是不可变标识，省略的字段保持原值；写入后刷新规则缓存。 |
+| `rss_source_set_enabled` | 启用或停用选中的订阅源。 |
+| `rss_source_stats_get` | 统计订阅源数量与分组。 |
+| `rss_star_delete` | 删除一条收藏，保留文章缓存与历史。 |
+| `rss_star_get` | 读取一条订阅收藏。 |
+| `rss_star_list` | 列出订阅收藏。 |
+| `rss_star_save` | 收藏文章或修改其收藏分组；已有收藏的收藏时间保持不变。 |
 
 ## 书架（38 个工具）
 
 | 工具 | 说明 |
 | --- | --- |
-| `bookshelf_book_delete` | Delete bookshelf books by book_url. |
-| `bookshelf_book_get` | Get one bookshelf book by stable work_key, by name and author, or by current source-specific book_url. |
-| `bookshelf_book_group_update` | Batch add, remove, or replace custom bookshelf group membership for books. |
-| `bookshelf_book_list` | List bookshelf books with optional group and keyword filters. |
-| `bookshelf_book_sources_get` | List cached enabled source candidates for a book, usually produced by search/change-source flows. |
-| `bookshelf_book_upsert` | Create or replace one bookshelf book from a complete Book JSON object. Book.bookUrl is still required as the current source instance address; existing books are detected by bookUrl or by name+author. |
-| `bookshelf_bookmark_delete` | Delete bookmarks by primary time. |
-| `bookshelf_bookmark_get` | Get one bookmark by primary time. |
-| `bookshelf_bookmark_list` | List bookmarks globally or for one book. |
-| `bookshelf_bookmark_upsert` | Create or update one bookmark. Supplying work_key, name/author, or book_url fills bookName/bookAuthor when omitted. |
-| `bookshelf_cache_clear` | Clear cached chapter content and downloaded audio. Pass chapter_indexes/ranges/start/end to clear selected chapters, or clear_book=true to clear the whole book cache. |
-| `bookshelf_cache_download` | Start offline caching for selected chapters. Audio books download complete media; other books cache chapter content. This may perform network requests. Use chapter_indexes or ranges; ranges use start inclusive and end exclusive. |
-| `bookshelf_cache_status_get` | Return cached/local availability for a chapter range. Audio books report complete offline audio rather than saved resource URLs. |
-| `bookshelf_change_source_preview` | Preview cached source candidates for a book. This does not apply source changes. |
-| `bookshelf_chapter_content_get` | Read cached or local chapter content for one chapter. This never triggers network fetching. |
-| `bookshelf_chapter_list` | List chapters for one book. Default returns a paged compact list only; pass start/limit/end and include_detail=true only when full chapter fields are needed. This only reads local toc/cache state and never fetches remote content. |
-| `bookshelf_chapter_snippets_get` | Read head/tail snippets for selected cached or local chapters. This never triggers network fetching. |
-| `bookshelf_current_book_get` | Return the active reading book when available, otherwise the most recently read text book. |
-| `bookshelf_group_delete` | Delete custom bookshelf groups by id or name. Default only deletes empty groups. |
-| `bookshelf_group_get` | Get one bookshelf group by group_id or group_name. |
-| `bookshelf_group_list` | List bookshelf groups, including built-in group ids and current book counts. |
-| `bookshelf_group_upsert` | Create or update one custom bookshelf group. Built-in groups cannot be changed through MCP. |
-| `bookshelf_read_record_delete` | Delete all read record rows for one book name. |
-| `bookshelf_read_record_get` | Get read record aggregate and per-device rows by book name. |
-| `bookshelf_read_record_list` | List aggregated read records grouped by book name. |
-| `bookshelf_read_record_upsert` | Create or update one read record row. Defaults device_id to current device id. |
-| `bookshelf_replace_rule_delete` | Delete replacement rules by id. |
-| `bookshelf_replace_rule_draft_apply` | Enable or disable existing replacement rule draft records by id. This is a write operation. |
-| `bookshelf_replace_rule_draft_upsert` | Write replacement rule records in draft group. This persists data and is not a chat preview cache. When book_url is supplied and scope is omitted, the book name is used as scope. |
-| `bookshelf_replace_rule_get` | Get one replacement rule by id. |
-| `bookshelf_replace_rule_list` | List replace rules, optionally filtered by book scope, group, enabled state, or text scope. |
-| `bookshelf_replace_rule_rollback` | Delete replacement rule draft records by id. This is a write operation intended for rollback after explicit user request. |
-| `bookshelf_replace_rule_set_enabled` | Enable or disable replacement rules by id. |
-| `bookshelf_replace_rule_upsert` | Create or update replacement rules, optionally scoped to one book. |
-| `bookshelf_search` | Alias of book_search, kept under the bookshelf module namespace. |
-| `bookshelf_stats_get` | Return lightweight bookshelf book counts and group counts without listing books. |
-| `bookshelf_text_search` | Locate literal keywords inside one book's cached/local chapter text and return a compact chapter hit list. |
-| `bookshelf_text_window_get` | Read a cached/local text window across adjacent chapters for AI context. |
+| `bookshelf_book_delete` | 按 book_url 删除书架书籍。 |
+| `bookshelf_book_get` | 按稳定的 work_key、按书名+作者，或按当前源的 book_url 读取一本书。 |
+| `bookshelf_book_group_update` | 批量新增、移除或替换书籍的自定义书架分组归属。 |
+| `bookshelf_book_list` | 列出书架书籍，可按分组与关键词过滤。 |
+| `bookshelf_book_sources_get` | 列出某本书已缓存的可用书源候选，通常由搜索/换源流程产生。 |
+| `bookshelf_book_upsert` | 用完整的 Book JSON 新建或覆盖一本书。bookUrl 仍然必填，表示当前源实例地址；已存在的书按 bookUrl 或书名+作者匹配。 |
+| `bookshelf_bookmark_delete` | 按主键时间删除书签。 |
+| `bookshelf_bookmark_get` | 按主键时间读取一条书签。 |
+| `bookshelf_bookmark_list` | 列出书签，可全局，也可限定一本书。 |
+| `bookshelf_bookmark_upsert` | 新建或更新一条书签。提供 work_key、书名/作者或 book_url 时，未传的 bookName/bookAuthor 会自动补齐。 |
+| `bookshelf_cache_clear` | 清除已缓存的章节正文与已下载音频。传 chapter_indexes/ranges/start/end 只清指定章节，传 clear_book=true 清整本书缓存。 |
+| `bookshelf_cache_download` | 为指定章节启动离线缓存。音频书下载完整媒体，其它书缓存章节正文；可能发起网络请求。用 chapter_indexes 或 ranges 指定章节，ranges 为左闭右开。 |
+| `bookshelf_cache_status_get` | 返回一个章节区间的缓存/本地可用状态。音频书报告完整离线音频，而不是已保存的资源 URL。 |
+| `bookshelf_change_source_preview` | 预览某本书已缓存的换源候选，不实际执行换源。 |
+| `bookshelf_chapter_content_get` | 读取某一章的已缓存或本地正文，绝不触发网络抓取。 |
+| `bookshelf_chapter_list` | 列出某本书的目录。默认只返回分页的精简列表；需要完整章节字段时再传 start/limit/end 与 include_detail=true。只读本地目录/缓存，不抓取远程内容。 |
+| `bookshelf_chapter_snippets_get` | 读取选中章节的首尾片段（仅限缓存或本地章节），绝不触发网络抓取。 |
+| `bookshelf_current_book_get` | 返回正在阅读的书；没有则返回最近阅读的文本书。 |
+| `bookshelf_group_delete` | 按 id 或名称删除自定义书架分组；默认只删除空分组。 |
+| `bookshelf_group_get` | 按 group_id 或 group_name 读取一个书架分组。 |
+| `bookshelf_group_list` | 列出书架分组，含内置分组 id 与当前书籍数。 |
+| `bookshelf_group_upsert` | 新建或更新一个自定义书架分组。内置分组不能通过 MCP 修改。 |
+| `bookshelf_read_record_delete` | 按书名删除该书全部阅读记录行。 |
+| `bookshelf_read_record_get` | 按书名读取阅读记录汇总与按设备拆分的行。 |
+| `bookshelf_read_record_list` | 列出按书名汇总的阅读记录。 |
+| `bookshelf_read_record_upsert` | 新建或更新一条阅读记录行；device_id 默认取当前设备。 |
+| `bookshelf_replace_rule_delete` | 按 id 删除替换规则。 |
+| `bookshelf_replace_rule_draft_apply` | 按 id 启用或停用已有的替换规则草稿记录。属于写操作。 |
+| `bookshelf_replace_rule_draft_upsert` | 向草稿分组写入替换规则记录，会落库，不是对话预览缓存。传入 book_url 且未传 scope 时，以书名作为 scope。 |
+| `bookshelf_replace_rule_get` | 按 id 读取一条替换规则。 |
+| `bookshelf_replace_rule_list` | 列出替换规则，可按书籍 scope、分组、启用状态或文本 scope 过滤。 |
+| `bookshelf_replace_rule_rollback` | 按 id 删除替换规则草稿记录。属于写操作，仅在用户明确要求回滚后使用。 |
+| `bookshelf_replace_rule_set_enabled` | 按 id 启用或停用替换规则。 |
+| `bookshelf_replace_rule_upsert` | 新建或更新替换规则，可限定到某一本书。 |
+| `bookshelf_search` | book_search 的别名，保留在书架模块命名空间下。 |
+| `bookshelf_stats_get` | 返回轻量的书架书籍数与分组数，不列出具体书籍。 |
+| `bookshelf_text_search` | 在单本书的已缓存/本地章节正文中查找字面关键词，返回精简的命中章节列表。 |
+| `bookshelf_text_window_get` | 跨相邻章节读取一段已缓存/本地文本窗口，供 AI 作上下文。 |
 
 ## 书架-标签（13 个工具）
 
 | 工具 | 说明 |
 | --- | --- |
-| `bookshelf_book_tags_get` | Tags of one book: raw customTag, parsed custom tags and matched smart tags. |
-| `bookshelf_book_tags_update` | Write a book's custom tags. mode=add\|remove\|replace\|clear. New tags are registered |
-| `bookshelf_smart_tag_list` | List the 15 built-in smart tag rules with localized name/description, per-rule switch |
-| `bookshelf_smart_tag_set_enabled` | Switch the smart tag master switch (omit rule_id) or a single built-in rule. |
-| `bookshelf_tag_assign` | Bulk select/unselect one tag on up to 200 books. Books already in the target state |
-| `bookshelf_tag_create` | Append tags to a group's tag configuration. Does not touch books, so a tag can exist |
-| `bookshelf_tag_delete` | Delete a tag inside one group (books of that group + that group's configuration and |
-| `bookshelf_tag_get` | Detail of one tag: its configuration (visibility/order) and the books that match it, |
-| `bookshelf_tag_list` | List bookshelf tags per group. Tags come from group configuration, the books' |
-| `bookshelf_tag_rename` | Rename a tag globally: all books, all group configurations and all hidden sets. |
-| `bookshelf_tag_reorder` | Reorder a group's tags. Tags that are not listed keep their relative order and are |
-| `bookshelf_tag_stats_get` | Bookshelf tag overview: total tags, per-group counts, books without any tag, |
-| `bookshelf_tag_visibility_set` | Show or hide a tag in one group by maintaining its hidden set. |
+| `bookshelf_book_tags_get` | 一本书的标签：原始 customTag、解析出的自定义标签与命中的智能标签。 |
+| `bookshelf_book_tags_update` | 写入一本书的自定义标签。mode=add\|remove\|replace\|clear。新标签会注册进该书所属用户分组的标签配置。 |
+| `bookshelf_smart_tag_list` | 列出 15 条内置智能标签规则，含本地化名称/描述、单条规则开关与命中书籍数。 |
+| `bookshelf_smart_tag_set_enabled` | 切换智能标签总开关（省略 rule_id）或单条内置规则。 |
+| `bookshelf_tag_assign` | 对最多 200 本书批量选中/取消一个标签；已处于目标状态的书籍记为跳过。 |
+| `bookshelf_tag_create` | 向一个分组追加标签配置；不改动书籍，因此标签可以在没有匹配书籍时存在。 |
+| `bookshelf_tag_delete` | 删除一个分组内的标签，同时清理该分组下书籍的标签与分组配置。 |
+| `bookshelf_tag_get` | 一个标签的详情：其配置（可见性/顺序）与匹配该标签的书籍，分页返回。 |
+| `bookshelf_tag_list` | 按分组列出书架标签。标签来自分组配置、书籍自定义标签与（可选的）已启用智能标签。 |
+| `bookshelf_tag_rename` | 全局重命名标签：所有书籍、所有分组配置与所有隐藏集合一并更新。 |
+| `bookshelf_tag_reorder` | 调整一个分组的标签顺序；未列出的标签保持原来的相对顺序。 |
+| `bookshelf_tag_stats_get` | 书架标签总览：标签总数、按分组计数、无标签书籍、智能标签开关与孤儿分组配置。 |
+| `bookshelf_tag_visibility_set` | 通过维护隐藏集合，在一个分组内显示或隐藏某个标签。 |
 
 ## 设置与规则（16 个工具）
 
 | 工具 | 说明 |
 | --- | --- |
-| `settings_dict_rule_delete` | Delete dictionary rules by name. |
-| `settings_dict_rule_get` | Get one dictionary rule by name. |
-| `settings_dict_rule_list` | List dictionary lookup rules. Default returns compact summaries; pass include_detail=true for full URL/show rules on the returned page. |
-| `settings_dict_rule_set_enabled` | Enable or disable dictionary rules by name. |
-| `settings_dict_rule_upsert` | Create or update one dictionary rule. |
-| `settings_replace_rule_delete` | Delete replacement/purify rules by id. |
-| `settings_replace_rule_get` | Get one replacement/purify rule by id. |
-| `settings_replace_rule_list` | List global replacement/purify rules. Default returns compact summaries; pass include_detail=true for full pattern/replacement fields on the returned page. |
-| `settings_replace_rule_set_enabled` | Enable or disable replacement/purify rules by id. |
-| `settings_replace_rule_upsert` | Create or update one replacement/purify rule. |
-| `settings_rule_stats_get` | Return lightweight counts for TXT TOC, replacement/purify, and dictionary rules. |
-| `settings_txt_toc_rule_delete` | Delete TXT table-of-contents rules by id. |
-| `settings_txt_toc_rule_get` | Get one TXT table-of-contents rule by id. |
-| `settings_txt_toc_rule_list` | List TXT local-book table-of-contents rules. Default returns compact summaries; pass include_detail=true for full rule fields on the returned page. |
-| `settings_txt_toc_rule_set_enabled` | Enable or disable TXT table-of-contents rules by id. |
-| `settings_txt_toc_rule_upsert` | Create or update one TXT table-of-contents rule. |
+| `settings_dict_rule_delete` | 按名称删除字典规则。 |
+| `settings_dict_rule_get` | 按名称读取一条字典规则。 |
+| `settings_dict_rule_list` | 列出字典查词规则。默认返回精简摘要；传 include_detail=true 时返回当前页的完整 URL/显示规则。 |
+| `settings_dict_rule_set_enabled` | 按名称启用或停用字典规则。 |
+| `settings_dict_rule_upsert` | 新建或更新一条字典规则。 |
+| `settings_replace_rule_delete` | 按 id 删除替换净化规则。 |
+| `settings_replace_rule_get` | 按 id 读取一条替换净化规则。 |
+| `settings_replace_rule_list` | 列出全局替换净化规则。默认返回精简摘要；传 include_detail=true 时返回当前页的完整正则/替换字段。 |
+| `settings_replace_rule_set_enabled` | 按 id 启用或停用替换净化规则。 |
+| `settings_replace_rule_upsert` | 新建或更新一条替换净化规则。 |
+| `settings_rule_stats_get` | 返回 TXT 目录、替换净化与字典规则的轻量计数。 |
+| `settings_txt_toc_rule_delete` | 按 id 删除 TXT 目录规则。 |
+| `settings_txt_toc_rule_get` | 按 id 读取一条 TXT 目录规则。 |
+| `settings_txt_toc_rule_list` | 列出 TXT 本地书籍目录规则。默认返回精简摘要；传 include_detail=true 时返回当前页的完整规则字段。 |
+| `settings_txt_toc_rule_set_enabled` | 按 id 启用或停用 TXT 目录规则。 |
+| `settings_txt_toc_rule_upsert` | 新建或更新一条 TXT 目录规则。 |
 
 ## 开发调试（6 个工具）
 
 | 工具 | 说明 |
 | --- | --- |
-| `debug_log_clear` | Clear the in-memory app debug log window. |
-| `debug_log_get` | Get one in-memory app debug log detail by id. |
-| `debug_log_list` | List recent in-memory app debug logs as compact summaries. |
-| `network_log_clear` | Clear the in-memory network request window before reproducing an issue. |
-| `network_log_get` | Get one runtime network request detail by id. |
-| `network_log_list` | List recent runtime network requests as compact summaries. Response bodies are not recorded in this build. |
+| `debug_log_clear` | 清空内存中的 App 调试日志窗口。 |
+| `debug_log_get` | 按 id 读取一条内存中的 App 调试日志详情。 |
+| `debug_log_list` | 以精简摘要列出最近的内存 App 调试日志。 |
+| `network_log_clear` | 复现问题前清空内存中的网络请求窗口。 |
+| `network_log_get` | 按 id 读取一条运行时网络请求详情。 |
+| `network_log_list` | 以精简摘要列出最近的运行时网络请求；本构建不记录响应体。 |
 
 ## 语义约定（重要）
 
