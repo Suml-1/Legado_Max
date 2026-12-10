@@ -56,6 +56,7 @@ import io.legado.app.utils.shareWithQr
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.showHelp
 import io.legado.app.utils.startActivity
+import io.legado.app.utils.hideSoftInput
 import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +89,10 @@ class RssSourceEditActivity :
     // 进入编辑页时加载的订阅源引用。save() 成功后 viewModel.rssSource 会被替换为新对象，
     // 以此区分"本次会话确实保存过"与"未修改直接返回"，避免后者误触发调用方刷新。
     private var initialSource: RssSource? = null
+
+    // 最近聚焦的字段标识：字段随列表滚动被回收后焦点会丢失，
+    // 全屏编辑等入口需要按 key 回退到这个字段
+    private var lastFocusedFieldKey: String = ""
     private val selectDoc = registerForActivityResult(HandleFileContract()) {
         it.uri?.let { uri ->
             if (uri.isContentScheme()) {
@@ -280,10 +285,11 @@ class RssSourceEditActivity :
     }
     private fun onFullEditClicked() {
         val view = window.decorView.findFocus()
-        if (view is EditText) {
+        if (view is EditText && view.isAttachedToWindow) {
             val hint = findParentTextInputLayout(view)?.hint?.toString()
             val currentText = view.text.toString()
             val fieldKey = view.getTag(R.id.tag) as? String ?: ""
+            lastFocusedFieldKey = fieldKey
             val intent = Intent(this, CodeEditActivity::class.java).apply {
                 CodeEditLauncher.putText(this, currentText)
                 putExtra("title", hint)
@@ -296,6 +302,23 @@ class RssSourceEditActivity :
             textEditLauncher.launch(intent)
         }
         else {
+            // 焦点已随滚动丢失（字段被回收或滚出视口后清焦）：回退编辑最近聚焦的字段。
+            // 按 key 从实体列表取内容，不引用已回收复用的控件，避免读到别的字段的内容
+            if (lastFocusedFieldKey.isNotEmpty()) {
+                val allEntities = listOf(
+                    sourceEntities to "base",
+                    startEntities to "start",
+                    listEntities to "list",
+                    webViewEntities to "webView"
+                )
+                for ((entities, tabKey) in allEntities) {
+                    val entity = entities.find { it.key == lastFocusedFieldKey }
+                    if (entity != null) {
+                        openFullEdit(entity, tabKey)
+                        return
+                    }
+                }
+            }
             toastOnUi(R.string.please_focus_cursor_on_textbox)
         }
     }
@@ -317,7 +340,7 @@ class RssSourceEditActivity :
      * 打开指定字段的全屏编辑器（供列表内截断预览字段点击时调用）。
      * 传入 entity.value 全文，保存后通过 textEditLauncher 回传更新。
      */
-    private fun openFullEdit(editEntity: EditEntity) {
+    private fun openFullEdit(editEntity: EditEntity, tabKey: String = getCurrentTabKey()) {
         val intent = Intent(this, CodeEditActivity::class.java).apply {
             CodeEditLauncher.putText(this, editEntity.value ?: "")
             putExtra("title", editEntity.hint)
@@ -325,9 +348,30 @@ class RssSourceEditActivity :
             putExtra("sourceType", "rssSource")
             putExtra("sourceKey", getRssSource().sourceUrl)
             putExtra("fieldKey", editEntity.key)
-            putExtra("tabKey", getCurrentTabKey())
+            putExtra("tabKey", tabKey)
         }
         textEditLauncher.launch(intent)
+    }
+
+    /**
+     * 滚动停止后检查焦点字段是否已完全滚出可视区：是则清除焦点并收起键盘。
+     * 否则键盘保持弹出，输入要么被写进看不见的字段，要么在字段被回收后无处落地，
+     * 表现为"输入无效"；键盘收起后点击字段即可重新编辑。
+     */
+    private fun releaseFocusIfFieldScrolledAway() {
+        val focused = window.decorView.findFocus() as? EditText ?: return
+        if (binding.recyclerView.findContainingItemView(focused) == null) return
+        val fieldLocation = IntArray(2)
+        focused.getLocationOnScreen(fieldLocation)
+        val rvLocation = IntArray(2)
+        binding.recyclerView.getLocationOnScreen(rvLocation)
+        val rvTop = rvLocation[1] + binding.recyclerView.paddingTop
+        val rvBottom = rvLocation[1] + binding.recyclerView.height - binding.recyclerView.paddingBottom
+        val fullyOut = fieldLocation[1] + focused.height <= rvTop || fieldLocation[1] >= rvBottom
+        if (fullyOut) {
+            focused.clearFocus()
+            focused.hideSoftInput()
+        }
     }
 
     /**
@@ -560,11 +604,24 @@ class RssSourceEditActivity :
         }
         binding.recyclerView.layoutManager = gridLayoutManager
         binding.recyclerView.adapter = adapter
+        adapter.onFocusedFieldRecycled = {
+            // 焦点字段被列表回收：收起键盘，避免输入被静默写进看不见的字段或直接丢弃。
+            // 此时窗口焦点可能仍指向已脱离的控件（token 失效），用 RecyclerView 的 token 收键盘
+            binding.recyclerView.hideSoftInput()
+        }
         binding.recyclerView.viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
             if (newFocus is EditText) {
+                lastFocusedFieldKey = newFocus.getTag(R.id.tag) as? String ?: ""
                 newFocus.postDelayed({ sendText("") }, 120)
             }
         }
+        binding.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    releaseFocusIfFieldScrolledAway()
+                }
+            }
+        })
         binding.tabLayout.setBackgroundColor(backgroundColor)
         binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {

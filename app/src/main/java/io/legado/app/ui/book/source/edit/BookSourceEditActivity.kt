@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import io.legado.app.R
@@ -39,6 +40,7 @@ import io.legado.app.ui.book.source.debug.BookSourceDebugActivity
 import io.legado.app.ui.book.source.usedapi.SourceUsedApiActivity
 import io.legado.app.ui.code.CodeEditActivity
 import io.legado.app.utils.StartActivityContract
+import io.legado.app.utils.hideSoftInput
 import io.legado.app.ui.code.CodeEditLauncher
 import io.legado.app.ui.file.HandleFileContract
 import io.legado.app.ui.login.SourceLoginActivity
@@ -330,15 +332,7 @@ class BookSourceEditActivity :
         value: String? = null
     ) {
         val tabPosition = getTabPosition(tabKey)
-        val entities = when (tabKey) {
-            "base" -> sourceEntities
-            "search" -> searchEntities
-            "explore" -> exploreEntities
-            "info" -> infoEntities
-            "toc" -> tocEntities
-            "content" -> contentEntities
-            else -> null
-        } ?: return
+        val entities = entitiesForTab(tabKey) ?: return
 
         val entity = entities.find { it.key == fieldKey } ?: return
         value?.let { entity.value = it }
@@ -375,6 +369,18 @@ class BookSourceEditActivity :
             adapter.notifyItemRangeRemoved(newSize, oldSize - newSize)
         } else {
             adapter.notifyItemRangeChanged(0, newSize)
+        }
+    }
+
+    private fun entitiesForTab(tabKey: String): ArrayList<EditEntity>? {
+        return when (tabKey) {
+            "base" -> sourceEntities
+            "search" -> searchEntities
+            "explore" -> exploreEntities
+            "info" -> infoEntities
+            "toc" -> tocEntities
+            "content" -> contentEntities
+            else -> null
         }
     }
 
@@ -431,7 +437,7 @@ class BookSourceEditActivity :
      * 打开指定字段的全屏编辑器（供列表内截断预览字段点击时调用）。
      * 传入 entity.value 全文，保存后通过 textEditLauncher 回传更新。
      */
-    private fun openFullEdit(editEntity: EditEntity) {
+    private fun openFullEdit(editEntity: EditEntity, tabKey: String = getCurrentTabKey()) {
         val intent = Intent(this, CodeEditActivity::class.java).apply {
             CodeEditLauncher.putText(this, editEntity.value ?: "")
             putExtra("title", editEntity.hint)
@@ -439,7 +445,7 @@ class BookSourceEditActivity :
             putExtra("sourceType", "bookSource")
             putExtra("sourceKey", getSource().bookSourceUrl)
             putExtra("fieldKey", editEntity.key)
-            putExtra("tabKey", getCurrentTabKey())
+            putExtra("tabKey", tabKey)
         }
         textEditLauncher.launch(intent)
     }
@@ -471,7 +477,7 @@ class BookSourceEditActivity :
      */
     private fun onFullEditClicked() {
         val view = window.decorView.findFocus()
-        if (view is EditText) {
+        if (view is EditText && view.isAttachedToWindow) {
             lastFocusedEditText = view
             val hint = findParentTextInputLayout(view)?.hint?.toString()
             val currentText = view.text.toString()
@@ -491,7 +497,37 @@ class BookSourceEditActivity :
             textEditLauncher.launch(intent)
         }
         else {
+            // 焦点已随滚动丢失（字段被回收或滚出视口后清焦）：回退编辑最近聚焦的字段。
+            // 按 key 从实体列表取内容，不引用已回收复用的控件，避免读到别的字段的内容
+            if (lastFocusedFieldKey.isNotEmpty()) {
+                val entity = entitiesForTab(lastFocusedTabKey)?.find { it.key == lastFocusedFieldKey }
+                if (entity != null) {
+                    openFullEdit(entity, lastFocusedTabKey)
+                    return
+                }
+            }
             toastOnUi(R.string.please_focus_cursor_on_textbox)
+        }
+    }
+
+    /**
+     * 滚动停止后检查焦点字段是否已完全滚出可视区：是则清除焦点并收起键盘。
+     * 否则键盘保持弹出，输入要么被写进看不见的字段，要么在字段被回收后无处落地，
+     * 表现为"输入无效"；键盘收起后点击字段即可重新编辑。
+     */
+    private fun releaseFocusIfFieldScrolledAway() {
+        val focused = window.decorView.findFocus() as? EditText ?: return
+        if (binding.recyclerView.findContainingItemView(focused) == null) return
+        val fieldLocation = IntArray(2)
+        focused.getLocationOnScreen(fieldLocation)
+        val rvLocation = IntArray(2)
+        binding.recyclerView.getLocationOnScreen(rvLocation)
+        val rvTop = rvLocation[1] + binding.recyclerView.paddingTop
+        val rvBottom = rvLocation[1] + binding.recyclerView.height - binding.recyclerView.paddingBottom
+        val fullyOut = fieldLocation[1] + focused.height <= rvTop || fieldLocation[1] >= rvBottom
+        if (fullyOut) {
+            focused.clearFocus()
+            focused.hideSoftInput()
         }
     }
 
@@ -614,11 +650,28 @@ class BookSourceEditActivity :
             binding.recyclerView.layoutManager = NoChildScrollLinearLayoutManager(this)
         }
         binding.recyclerView.adapter = adapter
+        adapter.onFocusedFieldRecycled = {
+            // 焦点字段被列表回收：收起键盘，避免输入被静默写进看不见的字段或直接丢弃。
+            // 此时窗口焦点可能仍指向已脱离的控件（token 失效），用 RecyclerView 的 token 收键盘
+            binding.recyclerView.hideSoftInput()
+        }
         binding.recyclerView.viewTreeObserver.addOnGlobalFocusChangeListener { _, newFocus ->
             if (newFocus is EditText) {
+                // 记录最近聚焦的字段：字段随滚动被回收后焦点会丢失，
+                // 全屏编辑等入口需要按 key 回退到这个字段
+                lastFocusedEditText = newFocus
+                lastFocusedFieldKey = newFocus.getTag(R.id.tag) as? String ?: ""
+                lastFocusedTabKey = getCurrentTabKey()
                 newFocus.postDelayed({ sendText("") }, ReadConstants.EDIT_FOCUS_DELAY_MS)
             }
         }
+        binding.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    releaseFocusIfFieldScrolledAway()
+                }
+            }
+        })
         binding.tabLayout.setBackgroundColor(backgroundColor)
         binding.tabLayout.setSelectedTabIndicatorColor(accentColor)
         binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {

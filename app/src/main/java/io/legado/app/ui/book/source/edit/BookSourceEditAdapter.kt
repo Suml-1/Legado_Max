@@ -57,6 +57,12 @@ class BookSourceEditAdapter : RecyclerView.Adapter<BookSourceEditAdapter.MyViewH
      */
     var onRequestFullEdit: ((EditEntity) -> Unit)? = null
 
+    /**
+     * 焦点字段随列表滚动被回收时的回调，由 Activity 设置（收起键盘）。
+     * 不处理的话键盘仍指向已离开屏幕的控件，输入被静默写进看不见的字段或直接丢弃。
+     */
+    var onFocusedFieldRecycled: (() -> Unit)? = null
+
     private var attachedRecyclerView: RecyclerView? = null
     private val pendingHighlightPositions = mutableSetOf<Int>()
 
@@ -180,7 +186,13 @@ class BookSourceEditAdapter : RecyclerView.Adapter<BookSourceEditAdapter.MyViewH
                     }
 
                     override fun onViewDetachedFromWindow(v: View) {
-
+                        // 字段带着焦点被回收（用户滚动列表离开正在编辑的字段）：
+                        // 清掉焦点态并通知 Activity 收起键盘。否则键盘保持弹出但输入
+                        // 无处落地；回收复用后焦点态还会被带给下一个绑定到此控件的字段
+                        if (editText.isFocused) {
+                            editText.clearFocus()
+                            onFocusedFieldRecycled?.invoke()
+                        }
                     }
                 }
                 editText.addOnAttachStateChangeListener(listener)
