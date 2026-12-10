@@ -14,9 +14,6 @@ import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.backgroundColor
-import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.secondaryTextColor
 import io.legado.app.lib.theme.uiTypeface
 import io.legado.app.utils.dpToPx
 
@@ -164,16 +161,18 @@ class FieldNavBar @JvmOverloads constructor(
     }
 
     /**
-     * 未选中文字颜色，与首页排行榜 Tab 的 pageSecondaryTextColor 逻辑一致：
-     * 深色背景（相对亮度 < 0.18）时将次要文字色向主文字色提亮 32%，否则直接使用次要文字色。
+     * 未选中文字色：直接取当前主题的 textColorSecondary，随日间/夜间主题自动适配。
+     * 不要用 MaterialValueHelper 的 secondaryTextColor：它按 ThemeStore.primaryColor 的
+     * 明暗推断主题，壁纸类自定义主题的 primaryColor 为深色时会错取深色主题的文字色，
+     * 实测渲染成白色，浅色背景上几乎不可读。
      */
     private fun resolveUnselectedTextColor(): Int {
-        val background = context.backgroundColor
-        val secondary = context.secondaryTextColor
-        return if (ColorUtils.calculateLuminance(background) < 0.18) {
-            ColorUtils.blendARGB(secondary, context.primaryTextColor, 0.32f)
+        val typedValue = TypedValue()
+        context.theme.resolveAttribute(android.R.attr.textColorSecondary, typedValue, true)
+        return if (typedValue.resourceId != 0) {
+            androidx.core.content.ContextCompat.getColor(context, typedValue.resourceId)
         } else {
-            secondary
+            typedValue.data
         }
     }
 }
