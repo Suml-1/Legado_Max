@@ -38,15 +38,15 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
          * 与书源编辑共用同一开关：关闭（默认）时始终返回 false，超长字段直接显示全文；
          * 开关打开后才按字符数阈值截断，以避开超大文本排版卡顿。
          */
-        fun isPreview(entity: EditEntity): Boolean =
-            AppConfig.sourceEditTruncateLongText &&
-                (entity.value?.length ?: 0) > PREVIEW_MAX_CHARS
+        fun isPreview(entity: EditEntity): Boolean = AppConfig.sourceEditTruncateLongText &&
+            (entity.value?.length ?: 0) > PREVIEW_MAX_CHARS
     }
 
-    // P2: 当用户设置 maxLine >= 999（即不限行数）时，在列表中 clamp 为 30 行，
-    // 避免 TextView 对全文做 StaticLayout 排版导致 measure 极重。
-    // 用户需要查看/编辑完整内容时通过已有的"全屏编辑"入口。
-    val editEntityMaxLine = if (AppConfig.sourceEditMaxLine >= 999) 30 else AppConfig.sourceEditMaxLine
+    // 字段的显示行数上限完全按用户设置来：设置到最大值（不限行数）时字段展开全文，
+    // 由外层列表负责滚动，列表内不再出现"只有几行的规则也能内部滑动"的现象。
+    // （曾在此把 >=999 静默 clamp 成 30 行：设置看起来没生效，而且超 30 行的字段仍能内部滑动。
+    // 超大文本的排版成本由"源编辑长代码截断"开关兜底，那才是这类字段的正解。）
+    val editEntityMaxLine = AppConfig.sourceEditMaxLine
 
     var editEntities: ArrayList<EditEntity> = ArrayList()
         set(value) {
@@ -69,22 +69,20 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         return item.viewType
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        return when (viewType) {
-            EditEntity.ViewType.checkBox -> {
-                val binding = ItemSourceEditCheckBoxBinding
-                    .inflate(LayoutInflater.from(parent.context), parent, false)
-                CheckBoxViewHolder(binding)
-            }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder = when (viewType) {
+        EditEntity.ViewType.checkBox -> {
+            val binding = ItemSourceEditCheckBoxBinding
+                .inflate(LayoutInflater.from(parent.context), parent, false)
+            CheckBoxViewHolder(binding)
+        }
 
-            else -> {
-                val binding = ItemSourceEditBinding
-                    .inflate(LayoutInflater.from(parent.context), parent, false)
-                binding.editText.addLegadoPattern()
-                binding.editText.addJsonPattern()
-                binding.editText.addJsPattern()
-                EditTextViewHolder(binding)
-            }
+        else -> {
+            val binding = ItemSourceEditBinding
+                .inflate(LayoutInflater.from(parent.context), parent, false)
+            binding.editText.addLegadoPattern()
+            binding.editText.addJsonPattern()
+            binding.editText.addJsPattern()
+            EditTextViewHolder(binding)
         }
     }
 
@@ -104,18 +102,17 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         }
     }
 
-    override fun getItemCount(): Int {
-        return editEntities.size
-    }
+    override fun getItemCount(): Int = editEntities.size
 
-    inner class EditTextViewHolder(val binding: ItemSourceEditBinding) :
-        RecyclerView.ViewHolder(binding.root) {
+    inner class EditTextViewHolder(val binding: ItemSourceEditBinding) : RecyclerView.ViewHolder(binding.root) {
 
         // P1: 记录上次绑定的 key 与 value，用于判断是否需要跳过 setText
         private var lastBoundKey: String? = null
         private var lastBoundValue: String? = null
+
         // 记录上次绑定的预览态：截断开关翻转后同一字段要在"截断文本 ↔ 全文"间重设，不能沿用 unchanged 跳过
         private var lastBoundNeedPreview: Boolean? = null
+
         // 可编辑态的文字颜色（state list）与解析后的具体颜色。
         // 预览态会禁用控件，禁用态色板可能把文字压暗，这里回填可编辑态颜色，
         // 保证只读预览与其余字段观感一致（只是不能编辑，不是"坏掉了"）
@@ -162,7 +159,8 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             val stateChanged = lastBoundNeedPreview != null && lastBoundNeedPreview != needPreview
             lastBoundNeedPreview = needPreview
             val unchanged = !stateChanged &&
-                editEntity.key == lastBoundKey && fullValue == lastBoundValue
+                editEntity.key == lastBoundKey &&
+                fullValue == lastBoundValue
             lastBoundKey = editEntity.key
             lastBoundValue = fullValue
             textInputLayout.hint = editEntity.hint
@@ -186,7 +184,8 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     editText.setTextColor(editTextNormalColor)
                 }
                 textInputLayout.helperText = editText.context.getString(
-                    R.string.source_edit_preview_truncated, fullValue!!.length
+                    R.string.source_edit_preview_truncated,
+                    fullValue!!.length,
                 )
                 // 预览控件不消费触摸，整条 itemView 接管点击 → 全屏编辑
                 itemView.setOnClickListener { onRequestFullEdit?.invoke(editEntity) }
@@ -217,13 +216,11 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                         s: CharSequence,
                         start: Int,
                         count: Int,
-                        after: Int
+                        after: Int,
                     ) {
-
                     }
 
                     override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
-
                     }
 
                     override fun afterTextChanged(s: Editable?) {
@@ -246,13 +243,11 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     s: CharSequence,
                     start: Int,
                     count: Int,
-                    after: Int
+                    after: Int,
                 ) {
-
                 }
 
                 override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
-
                 }
 
                 override fun afterTextChanged(s: Editable?) {
@@ -265,8 +260,7 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         }
     }
 
-    class CheckBoxViewHolder(val binding: ItemSourceEditCheckBoxBinding) :
-        RecyclerView.ViewHolder(binding.root) {
+    class CheckBoxViewHolder(val binding: ItemSourceEditCheckBoxBinding) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(editEntity: EditEntity) = binding.run {
             checkBox.text = editEntity.hint
@@ -275,8 +269,5 @@ class RssSourceEditAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 editEntity.value = isChecked.toString()
             }
         }
-
     }
-
-
 }
