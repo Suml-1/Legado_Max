@@ -113,13 +113,13 @@ Most features here were not written from scratch but built on upstream and peer 
 
 ### 4.1 Project Lineage
 
-| Tier            | Project             | Link                                                                                                  | Notes                                                                |
-| --------------- | ------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Original        | Legado / 开源阅读   | [gedoor/legado](https://github.com/gedoor/legado)                                                     | Base framework, reading engine, rule engine, web service             |
-| Second tier     | Sigma (lyc edition) | [Luoyacheng/legado](https://github.com/Luoyacheng/legado) ／ [Gitee](https://gitee.com/lyc486/legado) | Direct upstream of this project                                      |
-| Third tier      | Legado Max          | [youfengknight/Legado_Max](https://github.com/youfengknight/Legado_Max)                               | Main Legado Max line                                                 |
-| This repository | Legado Max          | [Suml-1/Legado_Max](https://github.com/Suml-1/Legado_Max)                                             | Currently maintained repository                                      |
-| Sibling branch  | GEd520 branch       | [GEd520/legados](https://github.com/GEd520/legados)                                                   | Parallel Legado Max branch; some implementations compared against it |
+| Tier            | Project             | Link                                                                                                      | Notes                                                                |
+| --------------- | ------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Original        | Legado / 开源阅读   | [gedoor/legado](https://github.com/gedoor/legado)                                                         | Base framework, reading engine, rule engine, web service             |
+| Second tier     | Sigma (lyc edition) | [Luoyacheng/legado-E](https://github.com/Luoyacheng/legado-E) ／ [Gitee](https://gitee.com/lyc486/legado) | Direct upstream of this project                                      |
+| Third tier      | Legado Max          | [youfengknight/Legado_Max](https://github.com/youfengknight/Legado_Max)                                   | Main Legado Max line                                                 |
+| This repository | Legado Max          | [Suml-1/Legado_Max](https://github.com/Suml-1/Legado_Max)                                                 | Currently maintained repository                                      |
+| Sibling branch  | GEd520 branch       | [GEd520/legados](https://github.com/GEd520/legados)                                                       | Parallel Legado Max branch; some implementations compared against it |
 
 ### 4.2 Referenced Branches
 
@@ -138,6 +138,14 @@ Most features here were not written from scratch but built on upstream and peer 
 Thanks to the following open-source projects:
 
 `org.jsoup:jsoup`, `cn.wanghaomiao:JsoupXpath`, `com.jayway.jsonpath:json-path`, `com.github.gedoor:rhino-android`, `org.htmlunit:htmlunit-core-js` (the HtmlUnit fork of Rhino, Legado custom build), `com.squareup.okhttp3:okhttp`, `com.github.bumptech.glide:glide`, `androidx.media3`, `org.nanohttpd:nanohttpd`, `org.nanohttpd:nanohttpd-websocket`, `cn.bingoogolapple:bga-qrcode-zxing`, `com.jaredrummler:colorpicker`, `org.apache.commons:commons-text`, `io.noties.markwon:core`, `io.noties.markwon:image-glide`, `com.hankcs:hanlp`, `com.positiondev.epublib:epublib-core`, `com.github.Moriafly:LyricViewX`, `io.github.rosemoe:editor`.
+
+### 4.4 Contributors
+
+This repository is a fork, and GitHub does not render the Contributors card on fork repository pages, so the contributor wall is embedded here:
+
+[![Contributors](https://contrib.rocks/image?repo=Suml-1/Legado_Max)](https://github.com/Suml-1/Legado_Max/graphs/contributors)
+
+Avatars include authors of commit history inherited from upstream; the complete list and commit statistics are on the [contributors page](https://github.com/Suml-1/Legado_Max/graphs/contributors).
 
 ---
 

@@ -113,13 +113,13 @@
 
 ### 4.1 项目继承链
 
-| 层级     | 项目              | 地址                                                                                                  | 说明                                       |
-| -------- | ----------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| 原版     | Legado / 开源阅读 | [gedoor/legado](https://github.com/gedoor/legado)                                                     | 基础框架、阅读引擎、书源规则引擎、Web 服务 |
-| 二级上游 | Sigma（lyc 版）   | [Luoyacheng/legado](https://github.com/Luoyacheng/legado) ／ [Gitee](https://gitee.com/lyc486/legado) | 本项目的直接上游                           |
-| 三级上游 | Legado Max        | [youfengknight/Legado_Max](https://github.com/youfengknight/Legado_Max)                               | Max 版主干                                 |
-| 本仓库   | Legado Max        | [Suml-1/Legado_Max](https://github.com/Suml-1/Legado_Max)                                             | 当前维护的仓库                             |
-| 同源分支 | GEd520 分支       | [GEd520/legados](https://github.com/GEd520/legados)                                                   | Max 版并行分支，个别实现与优化可供对照     |
+| 层级     | 项目              | 地址                                                                                                      | 说明                                       |
+| -------- | ----------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 原版     | Legado / 开源阅读 | [gedoor/legado](https://github.com/gedoor/legado)                                                         | 基础框架、阅读引擎、书源规则引擎、Web 服务 |
+| 二级上游 | Sigma（lyc 版）   | [Luoyacheng/legado-E](https://github.com/Luoyacheng/legado-E) ／ [Gitee](https://gitee.com/lyc486/legado) | 本项目的直接上游                           |
+| 三级上游 | Legado Max        | [youfengknight/Legado_Max](https://github.com/youfengknight/Legado_Max)                                   | Max 版主干                                 |
+| 本仓库   | Legado Max        | [Suml-1/Legado_Max](https://github.com/Suml-1/Legado_Max)                                                 | 当前维护的仓库                             |
+| 同源分支 | GEd520 分支       | [GEd520/legados](https://github.com/GEd520/legados)                                                       | Max 版并行分支，个别实现与优化可供对照     |
 
 ### 4.2 参考与借鉴的分支
 
@@ -138,6 +138,14 @@
 感谢以下开源项目为本项目提供基础能力：
 
 `org.jsoup:jsoup`、`cn.wanghaomiao:JsoupXpath`、`com.jayway.jsonpath:json-path`、`com.github.gedoor:rhino-android`、`org.htmlunit:htmlunit-core-js`（Rhino 的 HtmlUnit 分支，Legado 定制构建）、`com.squareup.okhttp3:okhttp`、`com.github.bumptech.glide:glide`、`androidx.media3`、`org.nanohttpd:nanohttpd`、`org.nanohttpd:nanohttpd-websocket`、`cn.bingoogolapple:bga-qrcode-zxing`、`com.jaredrummler:colorpicker`、`org.apache.commons:commons-text`、`io.noties.markwon:core`、`io.noties.markwon:image-glide`、`com.hankcs:hanlp`、`com.positiondev.epublib:epublib-core`、`com.github.Moriafly:LyricViewX`、`io.github.rosemoe:editor`。
+
+### 4.4 贡献者
+
+本仓库是 fork，GitHub 不会在仓库首页展示 Contributors 卡片，因此在此列出贡献者墙：
+
+[![贡献者](https://contrib.rocks/image?repo=Suml-1/Legado_Max)](https://github.com/Suml-1/Legado_Max/graphs/contributors)
+
+头像包含从上游继承的历史提交作者；完整名单与提交统计见 [贡献者页面](https://github.com/Suml-1/Legado_Max/graphs/contributors)。
 
 ---
 
