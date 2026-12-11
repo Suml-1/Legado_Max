@@ -1,189 +1,332 @@
-# [English](English.md) [中文](README.md)
-
-![icon_android](https://gitee.com/lyc486/yuedu/raw/master/icon_android.png)
-<a href="https://jb.gg/OpenSourceSupport" target="_blank">
-<img width="24" height="24" src="https://resources.jetbrains.com/storage/products/company/brand/logos/jb_beam.svg?_gl=1*135yekd*_ga*OTY4Mjg4NDYzLjE2Mzk0NTE3MzQ.*_ga_9J976DJZ68*MTY2OTE2MzM5Ny4xMy4wLjE2NjkxNjMzOTcuNjAuMC4w&_ga=2.257292110.451256242.1669085120-968288463.1639451734" alt="idea"/>
-</a>
+# 阅读 Max · Legado Max
 
 <div align="center">
-<img width="125" height="125" src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="legado"/>
-<br>
-阅读
-<br>
-<a href="https://loyc.xyz/c/legado.html" target="_blank">软件介绍页</a>
-<br>
-阅读继承自阅读Sigma，在其基础上新增更多实用和强大功能。
+
+**简体中文** ｜ [English](English.md)
+
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Android%205.0%2B-3DDC84.svg)](#61-运行环境)
+[![Status](https://img.shields.io/badge/status-personal%20project-orange.svg)](#2-重要声明与免责条款)
+
+<img width="125" height="125" src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" alt="Legado Max"/>
+
+一个无广告、数据完全本地存储的 Android 开源电子书阅读器<br/>
+继承自 Legado 与 Sigma（lyc 版），并在此基础上补充大量实用功能与调试工具
+
+[软件介绍页](https://loyc.xyz/c/legado.html) ｜ [问题反馈](https://github.com/Suml-1/Legado_Max/issues) ｜ [更新日志](app/src/main/assets/web/help/md/updateLog.md)
+
 </div>
 
-## ⚠️ 重要声明
+---
 
-**关于本分支的说明**
+## 目录
 
-1. **开发背景**：本分支由开发者在 AI 编程工具的辅助下完成。
+- [1. 项目简介](#1-项目简介)
+- [2. 重要声明与免责条款](#2-重要声明与免责条款)
+- [3. 功能特色](#3-功能特色)
+- [4. 功能来源与致谢](#4-功能来源与致谢)
+- [5. 版本与安装包](#5-版本与安装包)
+- [6. 安装与使用](#6-安装与使用)
+- [7. 配置说明](#7-配置说明)
+- [8. 使用示例](#8-使用示例)
+- [9. 界面预览](#9-界面预览)
+- [10. 贡献指南](#10-贡献指南)
+- [11. 许可证](#11-许可证)
+- [12. 联系方式与社区](#12-联系方式与社区)
+- [13. 相关文档](#13-相关文档)
 
-2. **开发者资质**：开发者非计算机专业背景，未系统学习过 Kotlin、Java 等编程语言及计算机组成原理等基础学科。
+---
 
-3. **代码质量**：鉴于上述背景，代码在架构设计、规范性和性能优化方面可能存在不足，请知悉。
+## 1. 项目简介
 
-4. **使用须知**：
-   - 本项目为开发者个人自用阅读器，开源仅供学习与技术交流。
-   - 开发者不对任何用户的使用体验、数据安全或设备兼容性作任何形式的保证或承诺。
-   - 如您对代码质量有较高要求，或介意上述情况，建议谨慎评估后再决定是否使用。
+**阅读 Max（Legado Max）** 是一款面向 Android 平台的开源电子书阅读器，仓库名为 `legado_Max`。它的核心能力是"内容来源完全由用户自定义"：通过用户自行导入的书源规则抓取网页数据，配合订阅源、本地文件与在线朗读，把搜索、追更、排版、备份等环节组织成一套完整的阅读工作流。
 
-## 版本说明
+项目的主要特征：
 
-- 本项目基于 [lyc版](https://gitee.com/lyc486/legado) 持续开发，在此基础上有更多实用和强大功能
-- **appLegacy版**：包名 `io.legado.app`，与原版相同，可覆盖更新
-- **appMax版**：包名 `io.legado.app.yuedu`，共存包名，不会覆盖原版
-- **appS版**：包名 `io.legado.app.yuedu.a`，另一个共存包名
+- **完全由用户掌控内容来源**：软件本身不内置、不分发任何书籍内容，书源与订阅源由用户自行导入。
+- **无广告、无账号、数据本地化**：书架、阅读进度、书源、主题等数据全部保存在本机，可自行备份到本地或 WebDAV。
+- **规则驱动**：书源规则支持声明式选择器（CSS / XPath / JSONPath / 正则）与 JavaScript 脚本，覆盖搜索、发现、详情、目录、正文等环节。
+- **可扩展的对外能力**：内置 Web 服务（HTTP / WebSocket）、Web API、深链导入与 MCP 服务，便于外部工具或智能体接入。
+- **面向长期使用**：提供阅读记录、热力图日历、完全备份、缓存管理等数据维护能力。
 
-## 参与贡献 / 安全
+项目定位为**个人自用阅读器**，开源目的是学习与技术交流。请在使用前阅读下一节的声明。
 
-- 想提 PR / 了解开发环境与提交规范：见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-- 本工程规则、架构、构建命令的总纲（同时是给 AI 的项目契约）见 [CLAUDE.md](CLAUDE.md)，强制编码规范库见 [`docs/project-rules/`](docs/project-rules/README.md)。
+---
 
-# 覆盖安装注意事项 [![](https://img.shields.io/badge/-覆盖安装注意事项-F5F5F5.svg)](#覆盖安装注意事项-)
+## 2. 重要声明与免责条款
 
-> ⚠️ **重要提醒**：安装Max版前一定要备份！
+### 2.1 开发背景
+
+1. 本分支由开发者在 AI 编程工具的辅助下完成。
+2. 开发者非计算机专业背景，未系统学习过 Kotlin、Java 等编程语言及计算机组成原理等基础学科。
+3. 鉴于上述背景，代码在架构设计、规范性、性能优化与测试覆盖方面可能存在不足，请知悉。
+
+### 2.2 使用须知
+
+- 本项目为开发者个人自用阅读器，开源仅供学习与技术交流。
+- 开发者不对任何用户的使用体验、数据安全或设备兼容性作任何形式的保证或承诺。
+- 如对代码质量有较高要求，或介意上述情况，建议谨慎评估后再决定是否使用。
+
+### 2.3 内容来源与合规
+
+- 本软件是**阅读工具**，不提供、不托管、不分发任何书籍或资讯内容；所有内容均由用户通过自行导入的书源、订阅源或本地文件获取。
+- 书源规则、订阅源及其指向的站点由第三方或用户自行编写与维护，与开发者无关；请自行确认其合法性与可用性。
+- 请尊重著作权，支持正版；因使用本软件产生的任何法律责任由使用者自行承担。
+- 本项目按"现状"（AS IS）提供，不附带任何明示或默示担保，完整条款见 [GPL-3.0](LICENSE)。
+
+---
+
+## 3. 功能特色
+
+### 3.1 Max 版新增特色
+
+在继承上游全部功能的基础上，本分支新增或增强了以下能力：
+
+| 分类           | 功能                                                                                                                                                                                                                                                                                   |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 阅读体验增强   | 翻页速度自由调节；页眉页脚字体独立调节；波浪线 / 虚线下划线；向前向后预下载章节数调节；阅读记录四种视图与搜索                                                                                                                                                                          |
+| 调试与开发工具 | 集成调试工具台；代码编辑器增强（规则快速定位、代码编辑切换规则、全屏编辑）；TTS 源调试；字典与字重调试界面；调试日志悬浮球；书源检测新界面；帮助文档全局搜索；JS 规则报错行定位                                                                                                        |
+| 数据与记录管理 | 热力图日历；阅读记录与 URL 记录；完全备份与备份文件验证；缓存管理界面增强；书签搜索                                                                                                                                                                                                    |
+| 界面与主题     | HTML 封面模板引擎；应用主题管理（一键切换日 / 夜间主题，联动顶栏、底栏、封面图集）；顶栏管理（样式 / 壁纸 / 圆角 / 标签配色）；底栏管理（布局模式 / 效果 / 自定义图标）；段评气泡管理（SVG 模板 / 日夜间配色）；封面图集；主题置顶与主题批量操作；发现页 `useWeb` 展示；帮助文档选择器 |
+| 功能扩展       | `@webjs` 规则类型；智能导入；自动更新；JavaScript 增强函数与 JS Packages 使用指南                                                                                                                                                                                                      |
+
+### 3.2 继承自上游的基础功能
+
+1. 自定义书源：自行设置规则抓取网页数据，规则简单易懂，应用内提供规则说明。
+2. 列表书架与网格书架自由切换。
+3. 书源规则支持搜索与发现，找书、看书流程全部可自定义。
+4. 订阅内容：可订阅想看的任意内容。
+5. 替换净化：去除广告、替换正文内容。
+6. 本地 TXT / EPUB 阅读，支持手动浏览与智能扫描。
+7. 高度自定义的阅读界面：字体、颜色、背景、行距、段距、加粗、简繁转换等。
+8. 多种翻页模式：覆盖、仿真、滑动、滚动等。
+9. 在线朗读（TTS）与定时朗读。
+10. 深色模式、墨水屏模式与 Web 服务支持。
+11. 备份到本地或 WebDAV 服务器。
+12. 软件开源、持续优化、无广告。
+
+---
+
+## 4. 功能来源与致谢
+
+本项目的绝大多数功能并非从零实现，而是站在上游与同类分支的基础上完成。以下来源**均在此明确致谢**，相关代码与设计思路的版权归原作者及贡献者所有。
+
+### 4.1 项目继承链
+
+| 层级     | 项目              | 地址                                                                                                  | 说明                                       |
+| -------- | ----------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 原版     | Legado / 开源阅读 | [gedoor/legado](https://github.com/gedoor/legado)                                                     | 基础框架、阅读引擎、书源规则引擎、Web 服务 |
+| 二级上游 | Sigma（lyc 版）   | [Luoyacheng/legado](https://github.com/Luoyacheng/legado) ／ [Gitee](https://gitee.com/lyc486/legado) | 本项目的直接上游                           |
+| 三级上游 | Legado Max        | [youfengknight/Legado_Max](https://github.com/youfengknight/Legado_Max)                               | Max 版主干                                 |
+| 本仓库   | Legado Max        | [Suml-1/Legado_Max](https://github.com/Suml-1/Legado_Max)                                             | 当前维护的仓库                             |
+| 同源分支 | GEd520 分支       | [GEd520/legados](https://github.com/GEd520/legados)                                                   | Max 版并行分支，个别实现与优化可供对照     |
+
+### 4.2 参考与借鉴的分支
+
+| 来源项目        | 地址                                                                  | 本项目参考或借鉴的内容                                                                |
+| --------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Legado NG       | [joestar817/legado_NG](https://github.com/joestar817/legado_NG)       | JavaScript 引擎与 JS 书源相关改动，包括 JS 书源运行时能力与登录界面 v2                |
+| LegadoT         | [skybbk1001/legadoT](https://github.com/skybbk1001/legadoT)           | 定时任务管理；Rhino 引擎的增强报错渲染（错误行与列定位）                              |
+| Legado with MD3 | [HapeLee/legado-with-MD3](https://github.com/HapeLee/legado-with-MD3) | 首页功能形态；应用主题包格式的兼容导入；九宫格 / 段评气泡的行末与行首预留做法         |
+| archive 分支    | [rimvoid/legado](https://github.com/rimvoid/legado)                   | 主界面 Compose 化重构（书架、发现、订阅、我的）；首屏与流畅度优化手法；主题包导入兼容 |
+| Legado R        | [refgd/legado](https://github.com/refgd/legado)                       | 音视频离线缓存的参考实现                                                              |
+
+> 说明：上述项目与本仓库多数**没有共同提交历史**，借鉴多为功能意图、交互设计与算法思路，具体实现按本仓库的主题体系与工程规范重写；少数确有代码移植的改动会在更新日志中注明来源。
+
+### 4.3 开源依赖
+
+感谢以下开源项目为本项目提供基础能力：
+
+`org.jsoup:jsoup`、`cn.wanghaomiao:JsoupXpath`、`com.jayway.jsonpath:json-path`、`com.github.gedoor:rhino-android`、`org.htmlunit:htmlunit-core-js`（Rhino 的 HtmlUnit 分支，Legado 定制构建）、`com.squareup.okhttp3:okhttp`、`com.github.bumptech.glide:glide`、`androidx.media3`、`org.nanohttpd:nanohttpd`、`org.nanohttpd:nanohttpd-websocket`、`cn.bingoogolapple:bga-qrcode-zxing`、`com.jaredrummler:colorpicker`、`org.apache.commons:commons-text`、`io.noties.markwon:core`、`io.noties.markwon:image-glide`、`com.hankcs:hanlp`、`com.positiondev.epublib:epublib-core`、`com.github.Moriafly:LyricViewX`、`io.github.rosemoe:editor`。
+
+---
+
+## 5. 版本与安装包
+
+同一份源码会构建出三个 product flavor，**包名不同、可共存**。安装前请确认自己下载的是哪一版：
+
+| Flavor      | 包名                    | 说明                                 |
+| ----------- | ----------------------- | ------------------------------------ |
+| `appLegacy` | `io.legado.app`         | 与原版同包名，可覆盖安装原版         |
+| `appMax`    | `io.legado.app.yuedu`   | **主开发目标**，与原版共存，互不覆盖 |
+| `appS`      | `io.legado.app.yuedu.a` | 另一个共存包名                       |
+
+- 官方发布包覆盖 `appMax`（Debug / Release）、`appS`（Release）、`appLegacy`（Release）。
+- Debug 包会追加包名后缀与版本后缀，与 Release 包可同时安装，便于对比测试。
+
+---
+
+## 6. 安装与使用
+
+> 本节只说明**适用范围与前提条件**，具体操作路径以应用内帮助文档为准。
+
+### 6.1 运行环境
+
+| 项目     | 要求                                                                           |
+| -------- | ------------------------------------------------------------------------------ |
+| 操作系统 | Android 5.0（API 23）及以上；建议 Android 8.0 及以上以获得完整的通知与后台能力 |
+| 架构     | 主流 ARM / ARM64 设备                                                          |
+| 网络     | 使用在线书源、订阅源、WebDAV 备份时需要网络；不支持网络的站点无法解析          |
+| 存储     | 导入本地书籍、缓存章节与音视频、备份数据时需要可用存储空间                     |
+| 可选组件 | 在线朗读依赖系统 TTS 引擎；如效果不佳可自行更换第三方 TTS 引擎                 |
+
+### 6.2 获取安装包
+
+- **正式发布包**：从本仓库的 Releases 页面下载，按上一节的包名选择所需 flavor；Gitee 镜像同步发布。
+- **自行构建**：构建环境、flavor 选择与验证命令见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [`docs/project-rules/build-commands.md`](docs/project-rules/build-commands.md)。
+- 安装包请只从上述可信来源获取；第三方二次打包的版本可能被篡改。
+
+### 6.3 首次使用须知
+
+- 软件**不提供任何书籍内容**。首次使用需要自行导入书源、订阅源，或添加本地 TXT / EPUB 文件。
+- 书源是最核心的概念：它决定能搜到什么、能读到什么。建议先阅读应用内的帮助文档与规则说明，再导入第三方书源。
+- 书源、订阅源等规则由第三方编写，可用性会随目标站点改版而变化，属正常现象。
+- 升级、换机、卸载前**务必先做备份**；恢复入口同时支持本地文件与 WebDAV。
+
+### 6.4 覆盖安装与数据迁移
+
+> ⚠️ **重要提醒**：安装 Max 版之前一定要先备份。
 
 <details>
 <summary>从其他版本覆盖安装需要注意的事项</summary>
 
-**1. MD3版本书架分组兼容性问题**
+**1. MD3 版本书架分组兼容性问题**
 
-从MD3版本备份的书架分组在Max版本中无法正常显示。虽然在"分组管理"界面可以看到这些分组，但在其他界面无法显示。这是因为MD3版本自行修改了分组相关的备份数据格式，导致其他版本的阅读无法正常加载这些分组数据。
+从 MD3 版本备份的书架分组在 Max 版本中可能无法正常显示：在"分组管理"界面可以看到分组，但其他界面不显示。原因是 MD3 版本修改了分组相关的备份数据格式，其他版本的阅读无法正常加载。
 
-**2. 跨很多的版本升级可能导致数据丢失**
+**2. 跨越多版本升级可能导致数据丢失**
 
-从lyc版本（包括Sigma和Plus版）直接安装最新的Max版可能会出现书架和其他数据全部丢失的情况。这是因为Max版最近更新幅度非常大，跨越了太多版本，数据格式可能存在兼容性问题。
+从 lyc 版本（含 Sigma、Plus 版）直接安装最新 Max 版，可能出现书架与其他数据全部丢失的情况——Max 版近期更新幅度较大、跨越版本较多，数据格式存在兼容性风险。此时 WebDAV 恢复与本地恢复都可能无法正常工作。
 
-⚠️ 此时使用WebDAV恢复和本地恢复都无法正常工作！
+**处理建议**
 
-**解决方案**：
-
-- 将软件完全卸载后重新安装
-- 再进行数据恢复操作，此时即可正常恢复
+- 卸载旧版本后重新安装，再执行数据恢复。
+- 日常升级前先导出一份备份，并保留多个历史备份点。
 
 </details>
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+---
 
-[![](https://img.shields.io/badge/-Contents:-696969.svg)](#contents) [![](https://img.shields.io/badge/-Max特色-F5F5F5.svg)](#Max版特色功能-) [![](https://img.shields.io/badge/-Function-F5F5F5.svg)](#Function-主要功能-) [![](https://img.shields.io/badge/-Community-F5F5F5.svg)](#Community-交流社区-) [![](https://img.shields.io/badge/-API-F5F5F5.svg)](#API-) [![](https://img.shields.io/badge/-Other-F5F5F5.svg)](#Other-其他-) [![](https://img.shields.io/badge/-Grateful-F5F5F5.svg)](#Grateful-感谢-) [![](https://img.shields.io/badge/-Interface-F5F5F5.svg)](#Interface-界面-) [![](https://img.shields.io/badge/-覆盖安装注意事项-F5F5F5.svg)](#覆盖安装注意事项-)
+## 7. 配置说明
 
-# Max版特色功能 [![](https://img.shields.io/badge/-Max特色-F5F5F5.svg)](#Max版特色功能-)
+本节说明软件中需要用户理解与维护的配置项及其边界，具体字段与取值以应用内界面和应用内帮助文档为准。
 
-阅读Max在继承原版所有功能的基础上，新增以下特色功能：
+### 7.1 内容来源配置
 
-📖 **阅读体验增强** — 翻页速度自由调节 · 页眉页脚字体独立调节 · 波浪线/虚线下划线 <br>
-🔧 **调试与开发工具** — 集成调试工具台 · 代码编辑器增强 · TTS源调试 · 字典/字重调试界面 · 调试日志悬浮球 · 书源检测新界面 · 代码编辑切换规则 · 查询规则快速跳转 · 帮助文档全局搜索 · 书签搜索<br>
-📊 **数据与记录管理** — 阅读记录四种视图 · 热力图日历 · URL记录 · 完全备份支持 · 缓存管理界面增强 · 阅读记录搜索<br>
-🎨 **UI/UX优化** — HTML封面模板引擎 · 主题批量操作 · 应用主题管理（一键切换日/夜间主题+顶栏+底栏+封面图集） · 底栏管理（布局模式/效果/自定义图标） · 顶栏管理（样式/壁纸/圆角/标签配色） · 段评气泡管理（SVG模板/日夜间配色） · 封面图集 · 帮助文档选择器 · 帮助文档全局搜索 · 发现页useWeb展示 · 主题置顶功能 · 备份文件验证 · 备份文件验证<br>
-🚀 **功能扩展增强** — @webjs规则类型 · 智能导入 · 自动更新 · JavaScript增强函数 · 向前向后预下载调节 · JS Packages使用指南
+- **书源**：支持声明式规则（CSS 选择器、XPath、JSONPath、正则表达式）与 JavaScript 脚本两种形态，覆盖搜索、发现、详情、目录、正文、图片等环节；支持单文件 JS 书源与 `@webjs` 规则类型。
+- **订阅源**：用于订阅资讯、专栏等非书籍内容，可按分类浏览并支持定时刷新。
+- **本地文件**：支持 TXT 与 EPUB；TXT 可配置编码与目录规则，EPUB 支持目录与内嵌样式。
+- **替换净化规则**：对正文做正则替换，可用于去广告、修排版、统一标点。
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+### 7.2 阅读与排版
 
-# Function-主要功能 [![](https://img.shields.io/badge/-Function-F5F5F5.svg)](#Function-主要功能-)
+- 字体、字号、字重、行距、段距、缩进、背景与翻页动画均可独立配置。
+- 页眉与页脚支持独立字体设置，以及波浪线、虚线下划线等装饰。
+- 章节预下载数量可分别设置向前与向后范围，用于平衡流量与阅读连贯性。
+- 朗读（TTS）支持在线朗读引擎配置、定时关闭与音频播放控制。
 
-[English](English.md)
+### 7.3 界面与主题
 
-<details><summary>中文</summary>
-1.自定义书源，自己设置规则，抓取网页数据，规则简单易懂，软件内有规则说明。<br>
-2.列表书架，网格书架自由切换。<br>
-3.书源规则支持搜索及发现，所有找书看书功能全部自定义，找书更方便。<br>
-4.订阅内容,可以订阅想看的任何内容,看你想看<br>
-5.支持替换净化，去除广告替换内容很方便。<br>
-6.支持本地TXT、EPUB阅读，手动浏览，智能扫描。<br>
-7.支持高度自定义阅读界面，切换字体、颜色、背景、行距、段距、加粗、简繁转换等。<br>
-8.支持多种翻页模式，覆盖、仿真、滑动、滚动等。<br>
-9.缺失的功能全部加上<br>
-10.软件开源，持续优化，无广告。
-</details>
+- **应用主题**：把阅读排版、顶栏、底栏、封面图集等子配置打包为一个可导出 / 导入的主题包，支持一键切换日间与夜间主题；可兼容导入 MAX、archive、MD3 等格式的主题包。
+- **顶栏管理**：样式、壁纸、圆角、标签配色等；文字与图标颜色按底色逐层合成后自动取深色或浅色。
+- **底栏管理**：布局模式、切换效果、自定义图标。
+- **段评气泡管理**：SVG 模板与日夜间配色。
+- **外观模式**：深色模式与墨水屏模式；墨水屏模式仅做去彩色处理，保留用户配置的透明顶栏与底栏玻璃效果。
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+### 7.4 数据备份与同步
 
-# Community-交流社区 [![](https://img.shields.io/badge/-Community-F5F5F5.svg)](#Community-交流社区-)
+- 支持本地备份与 WebDAV 备份，可备份书源、订阅源、书架、阅读进度、阅读排版、主题等数据。
+- 提供完全备份（包含更多附属数据）与备份文件校验，用于确认备份完整可用。
+- 恢复前建议先确认当前数据已另行留存；跨大版本恢复存在兼容性风险，详见 [6.4 覆盖安装与数据迁移](#64-覆盖安装与数据迁移)。
 
-#### Discord
+### 7.5 对外服务
 
-[![Discord](https://img.shields.io/discord/560731361414086666?color=%235865f2&label=Discord)](https://discord.gg/VtUfRyzRXn)
+| 能力     | 说明                                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web 服务 | 内置 HTTP / WebSocket 服务，提供网页版书架与源编辑前端；需在设置中手动启用，默认端口为 1234                                                          |
+| Web API  | 提供 `Web 方式` 与 `Content Provider 方式` 两类接口，详见 [api.md](api.md)                                                                           |
+| 深链导入 | 支持通过 `legado://import/{path}?src={url}` 形式的链接一键导入书源、订阅源、替换规则、目录规则、朗读引擎、主题、阅读排版、字典规则，或直接添加到书架 |
+| MCP 服务 | 以 Model Context Protocol 暴露书源、书架、订阅、设置与调试等能力，详见 [docs/MCP_API.md](docs/MCP_API.md)                                            |
 
-#### Other
+> Web 服务与 MCP 服务会开放本机访问端口，请在可信网络环境中启用，并注意不要在公网暴露。
 
-https://www.yuque.com/legado/wiki/community
+### 7.6 调试与开发
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+- 集成调试工具台：集中查看日志、执行规则调试、检查网络请求。
+- 书源调试：规则执行报错时输出出错行及上下文源码，并定位到具体行与列。
+- TTS 源调试、字典与字重调试界面，用于排查朗读与字体渲染问题。
+- 调试日志悬浮球可在任意界面查看实时日志。
 
-# API [![](https://img.shields.io/badge/-API-F5F5F5.svg)](#API-)
+---
 
-- 阅读3.0 提供了2种方式的API：`Web方式`和`Content Provider方式`。您可以在[这里](api.md)根据需要自行调用。
-- 可通过url唤起阅读进行一键导入,url格式: legado://import/{path}?src={url}
-- path类型: bookSource,rssSource,replaceRule,textTocRule,httpTTS,theme,readConfig,dictRule,[addToBookshelf](/app/src/main/java/io/legado/app/ui/association/AddToBookshelfDialog.kt)
-- path类型解释: 书源,订阅源,替换规则,本地txt小说目录规则,在线朗读引擎,主题,阅读排版,添加到书架
+## 8. 使用示例
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+以下仅说明本软件可以支撑的典型场景，**不构成操作教程**；具体操作路径请以应用内帮助文档为准。
 
-# Other-其他 [![](https://img.shields.io/badge/-Other-F5F5F5.svg)](#Other-其他-)
+| 使用场景       | 说明                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| 追更连载小说   | 导入书源后搜索目标书籍并加入书架，依靠目录更新与预下载跟进新章节，用阅读记录与热力图回顾阅读节奏 |
+| 自建订阅聚合   | 添加订阅源，按分类浏览资讯与专栏，按需设置刷新频率                                               |
+| 本地书库阅读   | 导入 TXT / EPUB 文件，利用智能扫描建立目录，再按偏好调整排版与翻页方式                           |
+| 多设备数据同步 | 通过 WebDAV 备份与恢复，在换机或多设备间迁移书架、书源、阅读进度与排版设置                       |
+| 外部工具联动   | 通过 Web API、深链或 MCP 服务，用脚本或智能体管理书源、书架与阅读状态                            |
+| 个性化外观定制 | 使用应用主题一键切换日夜外观，并分别调整顶栏、底栏、段评气泡与封面图集                           |
 
-##### 免责声明
+---
 
-https://gedoor.github.io/Disclaimer
+## 9. 界面预览
 
-##### 阅读3.0
+仓库不内置截图资源。界面演示、最新截图与版本说明请见 [软件介绍页](https://loyc.xyz/c/legado.html) 与 Releases 页面；应用内的帮助文档中也包含各功能页面的说明。
 
-- [书源规则](https://mgz0227.github.io/The-tutorial-of-Legado/)
-- [更新日志](/app/src/main/assets/updateLog.md)
-- [帮助文档](/app/src/main/assets/web/help/md/appHelp.md)
-- [web端书架](https://github.com/gedoor/legado_web_bookshelf)
-- [web端源编辑](https://github.com/gedoor/legado_web_source_editor)
+---
 
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+## 10. 贡献指南
 
-# Grateful-感谢 [![](https://img.shields.io/badge/-Grateful-F5F5F5.svg)](#Grateful-感谢-)
+欢迎提交 Issue 与 Pull Request。完整流程、环境要求与规范阈值见 [CONTRIBUTING.md](CONTRIBUTING.md)，以下为要点：
 
-> - org.jsoup:jsoup
-> - cn.wanghaomiao:JsoupXpath
-> - com.jayway.jsonpath:json-path
-> - com.github.gedoor:rhino-android
-> - org.htmlunit:htmlunit-core-js（Rhino 的 HtmlUnit 分支，Legado 定制构建）
-> - com.squareup.okhttp3:okhttp
-> - com.github.bumptech.glide:glide
-> - org.nanohttpd:nanohttpd
-> - org.nanohttpd:nanohttpd-websocket
-> - cn.bingoogolapple:bga-qrcode-zxing
-> - com.jaredrummler:colorpicker
-> - org.apache.commons:commons-text
-> - io.noties.markwon:core
-> - io.noties.markwon:image-glide
-> - com.hankcs:hanlp
-> - com.positiondev.epublib:epublib-core
-> - com.github.Moriafly:LyricViewX
-> - io.github.rosemoe:editor
-> <a href="#readme">
+- **先讨论再动手**：新功能类改动建议先开 Issue 对齐方向，避免方向不一致后白做；Bug 报告请使用 Issue 模板。
+- **遵守工程红线**：[CLAUDE.md](CLAUDE.md) 是本项目的工程契约（架构、构建命令、编码约定），强制编码规范位于 [`docs/project-rules/`](docs/project-rules/README.md)。
+- **本地验证**：提交前跑通单元测试与 Lint（顺序为先测试后 Lint）；CI 中 Lint 通过是"完成"的一部分。
+- **文案多语言**：用户可见文案需同步简体中文、繁体中文（台湾）、繁体中文（香港）、英文四种语言。
+- **提交信息**：遵循 Conventional Commits 中文适配格式，可通过交互式命令生成。
+- **代码评审**：按"是否符合项目编码规范"与"是否符合需求"两个维度独立评审。
+- **管理预期**：这是个人维护的志愿项目，评审与合并没有保证时限，急用可自行 fork 维护。
 
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
+---
 
-</a>
+## 11. 许可证
 
-# Interface-界面 [![](https://img.shields.io/badge/-Interface-F5F5F5.svg)](#Interface-界面-)
+本项目以 **GNU General Public License v3.0（GPL-3.0）** 授权，完整条款见 [LICENSE](LICENSE)。
 
-<figure class="third">
-    <img src="https://gitee.com/raw/master/static/1.png" width="270">
-    <img src="https://gitee.com/raw/master/static/2.png" width="270">
-    <img src="https://gitee.com/raw/master/static/3.png" width="270">
-    <img src="https://gitee.com/raw/master/static/4.png" width="270">
-</figure>
-<a href="#readme">
-    <img src="https://img.shields.io/badge/-返回顶部-orange.svg" alt="#" align="right">
-</a>
+- 你可以自由使用、修改、分发本项目，但分发修改版时必须以相同许可证开源，并提供对应源代码。
+- 本项目按"现状"提供，不附带任何担保；作者不对使用后果承担责任。
+- 上游 Legado、Sigma 及相关参考分支的版权归其原作者与贡献者所有，本项目的致谢不代表任何形式的权利转让。
+
+---
+
+## 12. 联系方式与社区
+
+| 渠道          | 地址                                                                       | 用途                                           |
+| ------------- | -------------------------------------------------------------------------- | ---------------------------------------------- |
+| GitHub Issues | [Suml-1/Legado_Max/issues](https://github.com/Suml-1/Legado_Max/issues)    | **首选反馈渠道**：Bug 报告、功能请求、使用疑问 |
+| Discord       | [加入服务器](https://discord.gg/VtUfRyzRXn)                                | 实时交流（沿用上游 Legado 社区）               |
+| Telegram      | [群组](https://t.me/yueduguanfang) ／ [频道](https://t.me/legado_channels) | 上游 Legado 社区渠道                           |
+| 语雀社区      | [legado/wiki/community](https://www.yuque.com/legado/wiki/community)       | 上游社区汇总与文档                             |
+| 软件介绍页    | [loyc.xyz/c/legado.html](https://loyc.xyz/c/legado.html)                   | 功能介绍与下载指引                             |
+
+> 反馈 Bug 时请说明版本号、包名（Legado / Max / S）、系统版本与复现步骤；涉及书源的请提供书源名称与相关规则片段。
+
+---
+
+## 13. 相关文档
+
+| 文档       | 路径                                                         | 说明                                                 |
+| ---------- | ------------------------------------------------------------ | ---------------------------------------------------- |
+| 贡献指南   | [CONTRIBUTING.md](CONTRIBUTING.md)                           | 开发环境、编码规范、提交流程                         |
+| 工程契约   | [CLAUDE.md](CLAUDE.md)                                       | 架构说明、构建命令、代码约定（同时作为 AI 协作契约） |
+| 强制规范库 | [docs/project-rules/](docs/project-rules/README.md)          | 协程、数据层、API 兼容、事件总线、Compose 等红线规范 |
+| 架构说明   | [docs/architecture/](docs/architecture/README.md)            | 各模块的长期设计说明与验证方法论                     |
+| Web API    | [api.md](api.md)                                             | Web 方式与 Content Provider 方式接口说明             |
+| MCP 接口   | [docs/MCP_API.md](docs/MCP_API.md)                           | MCP 服务的工具清单与语义约定                         |
+| 更新日志   | [updateLog.md](app/src/main/assets/web/help/md/updateLog.md) | 版本变更记录                                         |
+| 应用内帮助 | [appHelp.md](app/src/main/assets/web/help/md/appHelp.md)     | 面向使用者的功能说明                                 |
