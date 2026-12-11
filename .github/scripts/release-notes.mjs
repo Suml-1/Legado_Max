@@ -242,8 +242,14 @@ function ensureContributor(contributors, { login, name, url }) {
   return contributor;
 }
 
+/**
+ * 贡献者昵称：用裸 `@login` 而不是 `[@login](url)`。
+ * GitHub 只把裸 @提及 认作 mention，并在 Release 正文末尾自动生成 Contributors 头像列表
+ * （点击头像直达该用户主页），这是内置行为、没有开关；markdown 链接不会被识别。
+ * 映射不到 GitHub 账号的协作贡献者没有 mention 可写，只显示名字。
+ */
 function contributorLabel(contributor) {
-  if (contributor.login) return `[@${contributor.login}](${contributor.url})`;
+  if (contributor.login) return `@${contributor.login}`;
   if (contributor.url) return `[${contributor.name}](${contributor.url})`;
   return contributor.name;
 }
