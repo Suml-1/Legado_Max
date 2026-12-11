@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +37,6 @@ import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.windowSize
 import splitties.systemservices.windowManager
-import kotlin.math.roundToInt
 
 /**
  * 可输入数值的 Compose 对话框。
@@ -63,7 +61,7 @@ class InputNumberDialog(
     private val context: Context,
     private val maxValue: Int = Int.MAX_VALUE,
     private val minValue: Int = 0,
-    private val step: Int = 1
+    private val step: Int = 1,
 ) {
     private var title: String = ""
     private var value: Int = minValue
@@ -107,16 +105,16 @@ class InputNumberDialog(
                             onConfirm = {
                                 callBack?.invoke(it)
                                 dialog.dismiss()
-                            }
+                            },
                         )
                     }
                 }
-            }
+            },
         )
         dialog.setOnShowListener {
             val width = minOf(
                 (context.windowManager.windowSize.widthPixels * 0.92f).toInt(),
-                420.dpToPx()
+                420.dpToPx(),
             )
             dialog.window?.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
         }
@@ -132,50 +130,72 @@ private fun InputNumberDialogContent(
     initialValue: Int,
     step: Int,
     onCancel: () -> Unit,
-    onConfirm: (Int) -> Unit
+    onConfirm: (Int) -> Unit,
 ) {
-    var currentValue by remember {
+    // 输入框文本是唯一可编辑状态，编辑过程中不再回写归一化后的数值。
+    // 旧实现把 inputText 用 remember(currentValue) 绑定：每敲一个数字就 coerceIn 一次，
+    // key 变化会重建 inputText，打字被中途改写（如输入 20 先成 2 → 被夹到 10 → 再补 0 变成 100），
+    // 最终保存出与输入不符的值（20 存成 200/1000 之类），用户看到的就是"设置没生效"。
+    var inputText by remember {
+        mutableStateOf(initialValue.coerceIn(minValue, maxValue).toString())
+    }
+    // 最近一次合法值：输入框为空或暂时超出范围时，供 ± 按钮与确认回退
+    var lastValidValue by remember {
         mutableIntStateOf(initialValue.coerceIn(minValue, maxValue))
     }
-    var inputText by remember(currentValue) {
-        mutableStateOf(currentValue.toString())
+
+    // 解析并夹到合法区间；空串/非数字/超出 Int 范围（如多敲了几位）都返回 null，
+    // 交给调用方回退到最近合法值，避免脏输入把设置写成 0
+    fun parseInRange(text: String): Int? = text.toLongOrNull()
+        ?.coerceIn(minValue.toLong(), maxValue.toLong())
+        ?.toInt()
+
+    fun updateInput(text: String) {
+        val filtered = text.filterIndexed { index, c ->
+            c.isDigit() || (c == '-' && minValue < 0 && index == 0)
+        }
+        inputText = filtered
+        parseInRange(filtered)?.let { lastValidValue = it }
     }
+
+    fun stepBy(delta: Int) {
+        val next = (lastValidValue.toLong() + delta)
+            .coerceIn(minValue.toLong(), maxValue.toLong())
+            .toInt()
+        lastValidValue = next
+        inputText = next.toString()
+    }
+
+    // 确认时取输入框当前值（空/非法时回退到最近合法值），再夹到合法区间
+    val confirmValue = parseInRange(inputText) ?: lastValidValue
 
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onCancel,
         title = {
             Text(
                 text = title,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
         },
         text = {
             androidx.compose.foundation.layout.Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // 减号按钮
                     StepButton(
                         text = "−",
-                        enabled = currentValue > minValue,
-                        onClick = {
-                            currentValue = (currentValue - step).coerceAtLeast(minValue)
-                            inputText = currentValue.toString()
-                        }
+                        enabled = lastValidValue > minValue,
+                        onClick = { stepBy(-step) },
                     )
                     // 输入框
                     OutlinedTextField(
                         value = inputText,
-                        onValueChange = { input ->
-                            inputText = input
-                            input.toIntOrNull()?.let { parsed ->
-                                currentValue = parsed.coerceIn(minValue, maxValue)
-                            }
-                        },
+                        onValueChange = { updateInput(it) },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
@@ -183,22 +203,19 @@ private fun InputNumberDialogContent(
                                 KeyboardType.Number
                             } else {
                                 KeyboardType.Number
-                            }
+                            },
                         ),
                         textStyle = androidx.compose.material3.LocalTextStyle.current.copy(
                             fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center
-                        )
+                            textAlign = TextAlign.Center,
+                        ),
                     )
                     // 加号按钮
                     StepButton(
                         text = "+",
-                        enabled = currentValue < maxValue,
-                        onClick = {
-                            currentValue = (currentValue + step).coerceAtMost(maxValue)
-                            inputText = currentValue.toString()
-                        }
+                        enabled = lastValidValue < maxValue,
+                        onClick = { stepBy(step) },
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -207,13 +224,13 @@ private fun InputNumberDialogContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                onConfirm(currentValue)
+                onConfirm(confirmValue)
             }) {
                 Text(stringResource(R.string.ok))
             }
@@ -222,7 +239,7 @@ private fun InputNumberDialogContent(
             TextButton(onClick = onCancel) {
                 Text(stringResource(R.string.cancel))
             }
-        }
+        },
     )
 }
 
@@ -230,17 +247,17 @@ private fun InputNumberDialogContent(
 private fun StepButton(
     text: String,
     enabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.width(48.dp)
+        modifier = Modifier.width(48.dp),
     ) {
         Text(
             text = text,
             fontSize = 24.sp,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
