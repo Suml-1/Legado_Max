@@ -21,13 +21,13 @@ object ImageUtils {
         src: String, bytes: ByteArray, isCover: Boolean,
         source: BaseSource?, book: Book? = null
     ): ByteArray? {
-        // data URL 里的字节是书源规则自己内联好的成品图片（常见做法：JS 里下载并解密后 base64 成 data URL），
-        // 再套一次解密规则会二次解密把图片打坏（Ac_fun 源就是异或两次导致正文图片全部解不出来）。
-        if (src.startsWith("data:", ignoreCase = true)) return bytes
         val ruleJs = getRuleJs(source, isCover)
         if (ruleJs.isNullOrBlank()) return bytes
+        // data URL 里通常已是书源规则自己内联好的成品图片（常见做法：JS 里下载并解密后 base64 成 data URL），
+        // 再套一次解密规则会二次解密把图片打坏（Ac_fun 源就是异或两次导致正文图片全部解不出来）。
+        if (src.startsWith("data:", ignoreCase = true) && isImageBytes(bytes)) return bytes
         //解密库hutool.crypto ByteArray|InputStream -> ByteArray
-        return kotlin.runCatching {
+        val decoded = kotlin.runCatching {
             source?.evalJS(ruleJs) {
                 put("book", book)
                 put("result", bytes)
@@ -36,31 +36,71 @@ object ImageUtils {
         }.onFailure {
             AppLog.putDebug("${src}解密错误", it)
         }.getOrNull()
+        // 解出来不是图片、原始字节反而是图片：说明这份数据不需要再解（或规则失效），回退原始字节
+        if (decoded == null) return if (isImageBytes(bytes)) bytes else null
+        if (!isImageBytes(decoded) && isImageBytes(bytes)) return bytes
+        return decoded
     }
 
     fun decode(
         src: String, inputStream: InputStream, isCover: Boolean,
         source: BaseSource?, book: Book? = null
     ): InputStream? {
-        // 同 ByteArray 版本：data URL 已是成品字节，不再二次解密
-        if (src.startsWith("data:", ignoreCase = true)) return inputStream
         val ruleJs = getRuleJs(source, isCover)
         if (ruleJs.isNullOrBlank()) return inputStream
+        // 需要对比解密前后的字节，先整段读出；解密规则本身也是整段读取，不额外增加峰值
+        val original = inputStream.readBytes()
+        if (src.startsWith("data:", ignoreCase = true) && isImageBytes(original)) {
+            return ByteArrayInputStream(original)
+        }
         //解密库hutool.crypto ByteArray|InputStream -> ByteArray
-        return kotlin.runCatching {
-            val bytes = source?.evalJS(ruleJs) {
+        val decoded = kotlin.runCatching {
+            source?.evalJS(ruleJs) {
                 put("book", book)
-                put("result", inputStream)
+                put("result", ByteArrayInputStream(original))
                 put("src", src)
             } as ByteArray
-            ByteArrayInputStream(bytes)
         }.onFailure {
             AppLog.putDebug("${src}解密错误", it)
         }.getOrNull()
+        if (decoded == null) return if (isImageBytes(original)) ByteArrayInputStream(original) else null
+        if (!isImageBytes(decoded) && isImageBytes(original)) return ByteArrayInputStream(original)
+        return ByteArrayInputStream(decoded)
     }
 
     fun skipDecode(source: BaseSource?, isCover: Boolean): Boolean {
         return getRuleJs(source, isCover).isNullOrBlank()
+    }
+
+    /**
+     * 按文件头判断字节是否已经是可识别的图片。
+     *
+     * 只做格式签名判断（不解码像素），用于区分「书源已内联成品图片」与「仍需按规则解密的数据」。
+     */
+    internal fun isImageBytes(bytes: ByteArray): Boolean {
+        if (bytes.size < 4) return false
+        fun at(index: Int) = bytes[index].toInt() and 0xFF
+        // JPEG
+        if (at(0) == 0xFF && at(1) == 0xD8 && at(2) == 0xFF) return true
+        // PNG
+        if (at(0) == 0x89 && at(1) == 0x50 && at(2) == 0x4E && at(3) == 0x47) return true
+        // GIF87a / GIF89a
+        if (at(0) == 'G'.code && at(1) == 'I'.code && at(2) == 'F'.code && at(3) == '8'.code) return true
+        // BMP
+        if (at(0) == 'B'.code && at(1) == 'M'.code) return true
+        if (bytes.size >= 12) {
+            // WebP: RIFF....WEBP
+            if (at(0) == 'R'.code && at(1) == 'I'.code && at(2) == 'F'.code && at(3) == 'F'.code &&
+                at(8) == 'W'.code && at(9) == 'E'.code && at(10) == 'B'.code && at(11) == 'P'.code
+            ) return true
+            // HEIF / AVIF: 4 字节长度 + ftyp
+            if (at(4) == 'f'.code && at(5) == 't'.code && at(6) == 'y'.code && at(7) == 'p'.code) return true
+        }
+        // SVG / XML 文本
+        val head = String(bytes, 0, minOf(bytes.size, 512), Charsets.UTF_8)
+            .trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        return head.startsWith("<svg", ignoreCase = true) ||
+            head.startsWith("<?xml", ignoreCase = true)
     }
 
     private fun getRuleJs(
