@@ -21,6 +21,9 @@ object ImageUtils {
         src: String, bytes: ByteArray, isCover: Boolean,
         source: BaseSource?, book: Book? = null
     ): ByteArray? {
+        // data URL 里的字节是书源规则自己内联好的成品图片（常见做法：JS 里下载并解密后 base64 成 data URL），
+        // 再套一次解密规则会二次解密把图片打坏（Ac_fun 源就是异或两次导致正文图片全部解不出来）。
+        if (src.startsWith("data:", ignoreCase = true)) return bytes
         val ruleJs = getRuleJs(source, isCover)
         if (ruleJs.isNullOrBlank()) return bytes
         //解密库hutool.crypto ByteArray|InputStream -> ByteArray
@@ -39,6 +42,8 @@ object ImageUtils {
         src: String, inputStream: InputStream, isCover: Boolean,
         source: BaseSource?, book: Book? = null
     ): InputStream? {
+        // 同 ByteArray 版本：data URL 已是成品字节，不再二次解密
+        if (src.startsWith("data:", ignoreCase = true)) return inputStream
         val ruleJs = getRuleJs(source, isCover)
         if (ruleJs.isNullOrBlank()) return inputStream
         //解密库hutool.crypto ByteArray|InputStream -> ByteArray
