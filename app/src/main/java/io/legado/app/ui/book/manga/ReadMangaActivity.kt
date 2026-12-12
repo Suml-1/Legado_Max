@@ -175,8 +175,6 @@ class ReadMangaActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         upLayoutInDisplayCutoutMode()
         super.onCreate(savedInstanceState)
-        MangaPerf.reset()
-        MangaPerf.mark("activity-create")
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
@@ -298,7 +296,6 @@ class ReadMangaActivity :
                 ratiosBookUrl = bookUrl
             }
             mAdapter.submitList(list) {
-                MangaPerf.mark("content-submitted", "size=${list.size} pos=$pos curFinish=$curFinish")
                 if (curFinish) {
                     prefetchFirstScreen(pos)
                 }

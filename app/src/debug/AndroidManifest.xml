@@ -6,8 +6,7 @@
   其余导出页均为免点击验证目标（extra 形态见各条注释；方法论见 docs/architecture/adb免点击验证数据驱动功能.md）。
   release 构建不含本文件，以下页面保持默认未导出状态，对外不可启动。
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
         <activity
@@ -45,12 +44,6 @@
         <activity
             android:name=".ui.association.OpenUrlConfirmActivity"
             android:exported="true" />
-        <!-- extra："bookUrl"；漫画阅读页图片加载耗时（冷/热缓存）验证。
-             主清单显式声明 exported=false，这里必须 tools:replace 才能覆盖。 -->
-        <activity
-            android:name=".ui.book.manga.ReadMangaActivity"
-            android:exported="true"
-            tools:replace="android:exported" />
     </application>
 
 </manifest>

@@ -28,10 +28,8 @@ import io.legado.app.help.book.isLocal
 import io.legado.app.help.glide.progress.ProgressManager
 import io.legado.app.model.BookCover
 import io.legado.app.model.ReadManga
-import io.legado.app.ui.book.manga.MangaPerf
 import io.legado.app.ui.book.manga.MangaRatios
 import io.legado.app.utils.printOnDebug
-import java.util.Locale
 
 open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Context) : RecyclerView.ViewHolder(binding.root) {
 
@@ -61,7 +59,6 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         isHorizontal: Boolean,
         transformation: Transformation<Bitmap>?,
     ) {
-        MangaPerf.mark("bind", "key=${MangaPerf.key(imageUrl)}")
         mFlProgress.isVisible = true
         mLoading.isVisible = true
         mRetry?.isGone = true
@@ -98,10 +95,6 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
             this.height = height
         }
         itemView.minimumHeight = 0
-        MangaPerf.mark(
-            "place",
-            "key=${MangaPerf.key(url)} h=$height ratio=${String.format(Locale.US, "%.3f", ratio)}",
-        )
     }
 
     // 统一的 Glide 图片加载入口，支持文件路径和网络 URL 两种来源
@@ -116,8 +109,6 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                 return
             }
         }
-        val loadAt = MangaPerf.now()
-        val key = MangaPerf.key((mImage.tag as? String) ?: uri)
         // 快照当前书：迟到的回调可能已经在另一本书里，比例不能记错账
         val bookUrl = ReadManga.book?.bookUrl
         BookCover.loadManga(
@@ -132,10 +123,6 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                 target: Target<Drawable>,
                 isFirstResource: Boolean,
             ): Boolean {
-                MangaPerf.mark(
-                    "fail",
-                    "key=$key cost=${MangaPerf.now() - loadAt}ms uri=${uri.take(60)}",
-                )
                 // 解码失败说明缓存文件本身是坏的（错误页/半截文件/未解密）：删掉让它下次重下，
                 // 否则「文件存在即有效」会让这一页永远打不开
                 ReadManga.book?.let { book ->
@@ -160,11 +147,6 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                 dataSource: DataSource,
                 isFirstResource: Boolean,
             ): Boolean {
-                MangaPerf.mark(
-                    "ready",
-                    "key=$key cost=${MangaPerf.now() - loadAt}ms source=$dataSource " +
-                        "fromFile=${!uri.startsWith("http")}",
-                )
                 mFlProgress.isGone = true
                 // 解码后的尺寸就是页面真实比例，记下来供后续绑定时占位
                 MangaRatios.put(uri, bookUrl, resource.intrinsicWidth, resource.intrinsicHeight)
