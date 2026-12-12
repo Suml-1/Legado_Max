@@ -27,7 +27,9 @@ import io.legado.app.help.glide.progress.ProgressManager
 import io.legado.app.model.BookCover
 import io.legado.app.model.ReadManga
 import io.legado.app.ui.book.manga.MangaPerf
+import io.legado.app.ui.book.manga.MangaRatios
 import io.legado.app.utils.printOnDebug
+import java.util.Locale
 
 open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Context) : RecyclerView.ViewHolder(binding.root) {
 
@@ -55,7 +57,6 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
     fun loadImageWithRetry(
         imageUrl: String,
         isHorizontal: Boolean,
-        isLastImage: Boolean,
         transformation: Transformation<Bitmap>?,
     ) {
         MangaPerf.mark("bind", "key=${MangaPerf.key(imageUrl)}")
@@ -70,12 +71,35 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         }
         try {
             mImage.tag = imageUrl
+            if (!isHorizontal) {
+                // 绑定时就按已知比例把高度占好，图到了不再触发列表跳动
+                applyPageHeight(imageUrl)
+            }
             // 网络书与本地书走同一入口：网络图的下载/解密与书籍图片缓存读写都在 fetcher 里完成，
             // 这里不再预先下载到文件再加载（那会让预加载写下的缓存完全用不上）。
-            loadImageFromUri(imageUrl, isHorizontal, isLastImage, transformation)
+            loadImageFromUri(imageUrl, isHorizontal, transformation)
         } catch (e: Exception) {
             e.printOnDebug()
         }
+    }
+
+    /**
+     * 按页面宽高比设置条目高度。
+     *
+     * 比例来自已解码过的同一张图；没读过时用本书已读页的平均值，
+     * 比一律占满一屏高更接近真实，也让 RecyclerView 的预取窗口算得准。
+     */
+    private fun applyPageHeight(url: String) {
+        val ratio = MangaRatios.get(url) ?: MangaRatios.bookRatio(ReadManga.book?.bookUrl)
+        val height = (context.resources.displayMetrics.widthPixels * ratio).toInt()
+        itemView.updateLayoutParams<ViewGroup.LayoutParams> {
+            this.height = height
+        }
+        itemView.minimumHeight = 0
+        MangaPerf.mark(
+            "place",
+            "key=${MangaPerf.key(url)} h=$height ratio=${String.format(Locale.US, "%.3f", ratio)}",
+        )
     }
 
     // 统一的 Glide 图片加载入口，支持文件路径和网络 URL 两种来源
@@ -83,7 +107,6 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
     private fun loadImageFromUri(
         uri: String,
         isHorizontal: Boolean,
-        isLastImage: Boolean,
         transformation: Transformation<Bitmap>?,
     ) {
         if (context is Activity) {
@@ -132,10 +155,10 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                         "fromFile=${!uri.startsWith("http")}",
                 )
                 mFlProgress.isGone = true
+                // 解码后的尺寸就是页面真实比例，记下来供后续绑定时占位
+                MangaRatios.put(uri, ReadManga.book?.bookUrl, resource.intrinsicWidth, resource.intrinsicHeight)
                 if (!isHorizontal) {
-                    itemView.updateLayoutParams<ViewGroup.LayoutParams> {
-                        height = ViewGroup.LayoutParams.WRAP_CONTENT
-                    }
+                    applyPageHeight(uri)
                     mImage.updateLayoutParams<FrameLayout.LayoutParams> {
                         gravity = Gravity.NO_GRAVITY
                     }

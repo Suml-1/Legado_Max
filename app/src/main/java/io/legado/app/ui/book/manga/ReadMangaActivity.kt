@@ -17,10 +17,8 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
+import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.bumptech.glide.integration.recyclerview.RecyclerViewPreloader
-import com.bumptech.glide.request.target.Target.SIZE_ORIGINAL
-import com.bumptech.glide.util.FixedPreloadSizeProvider
 import io.legado.app.BuildConfig
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -102,20 +100,19 @@ class ReadMangaActivity :
         MangaAdapter(this)
     }
 
-    private val mSizeProvider by lazy {
-        FixedPreloadSizeProvider<Any>(resources.displayMetrics.widthPixels, SIZE_ORIGINAL)
-    }
-
     private val mPagerSnapHelper: PagerSnapHelper by lazy {
         PagerSnapHelper()
+    }
+
+    /** 图片预取：直接写书籍图片缓存，与页面显示共用同一份数据 */
+    private val mImagePrefetcher by lazy {
+        MangaImagePrefetcher(lifecycleScope)
     }
 
     private lateinit var mMangaFooterConfig: MangaFooterConfig
     private val mLabelBuilder by lazy { StringBuilder() }
 
     private var mMenu: Menu? = null
-
-    private var mRecyclerViewPreloader: RecyclerViewPreloader<Any>? = null
 
     private val networkChangedListener by lazy {
         NetworkChangedListener(this)
@@ -224,9 +221,15 @@ class ReadMangaActivity :
             itemAnimator = null
             layoutManager = mLayoutManager
             setHasFixedSize(true)
+            // 多留几页在 ViewHolder 缓存里，配合图片内存缓存，回看时不必重新绑定+解码
+            setItemViewCacheSize(4)
             setDisableClickScroll(AppConfig.disableClickScroll)
             setDisableMangaScale(AppConfig.disableMangaScale)
-            setRecyclerViewPreloader(AppConfig.mangaPreDownloadNum)
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    prefetchByScroll(if (mAdapter.isHorizontal) dx >= 0 else dy >= 0)
+                }
+            })
             setPreScrollListener { _, _, _, position ->
                 if (mAdapter.isNotEmpty()) {
                     val item = mAdapter.getItem(position)
@@ -284,6 +287,9 @@ class ReadMangaActivity :
             val nextFinish = data.nextFinish
             mAdapter.submitList(list) {
                 MangaPerf.mark("content-submitted", "size=${list.size} pos=$pos curFinish=$curFinish")
+                if (curFinish) {
+                    prefetchFirstScreen(pos)
+                }
                 if (loadingViewVisible && curFinish) {
                     binding.infobar.isVisible = true
                     upInfoBar(list[pos])
@@ -425,11 +431,8 @@ class ReadMangaActivity :
 
     override fun onDestroy() {
         ReadManga.unregister(this)
-        // 关闭页面时停止预加载监听，避免销毁后滚动/预加载回调继续访问 Activity。
-        mRecyclerViewPreloader?.let {
-            binding.recyclerView.removeOnScrollListener(it)
-            mRecyclerViewPreloader = null
-        }
+        // 退出页面时停止预取，避免销毁后仍在下图
+        mImagePrefetcher.clear()
         binding.recyclerView.adapter = null
         super.onDestroy()
     }
@@ -543,7 +546,8 @@ class ReadMangaActivity :
                 ) {
                     AppConfig.mangaPreDownloadNum = it
                     item.title = getString(R.string.pre_download_m, it)
-                    setRecyclerViewPreloader(it)
+                    // 新数量在下一次滚动/换章时生效，正在跑的预取先停掉
+                    mImagePrefetcher.clear()
                 }
             }
 
@@ -804,19 +808,30 @@ class ReadMangaActivity :
         return super.dispatchKeyEvent(event)
     }
 
-    // 设置RecyclerView的预加载器
-    private fun setRecyclerViewPreloader(maxPreload: Int) {
-        if (mRecyclerViewPreloader != null) {
-            binding.recyclerView.removeOnScrollListener(mRecyclerViewPreloader!!)
+    // 按滚动方向预取后续/前序页面
+    private fun prefetchByScroll(forward: Boolean) {
+        if (mAdapter.isEmpty()) return
+        val count = AppConfig.mangaPreDownloadNum.coerceAtLeast(1)
+        val first = mLayoutManager.findFirstVisibleItemPosition()
+        val last = mLayoutManager.findLastVisibleItemPosition()
+        if (first < 0 || last < 0) return
+        val positions = if (forward) {
+            (last + 1)..(last + count)
+        } else {
+            (first - 1) downTo (first - count)
         }
-        mRecyclerViewPreloader = RecyclerViewPreloader(
-            // 预加载不需要 Activity 生命周期，避免退出页面后 Glide 拒绝启动请求。
-            Glide.with(applicationContext),
-            mAdapter,
-            mSizeProvider,
-            maxPreload,
-        )
-        binding.recyclerView.addOnScrollListener(mRecyclerViewPreloader!!)
+        mImagePrefetcher.prefetch(mAdapter.getItems(), positions)
+    }
+
+    /**
+     * 首屏预热：章节内容一就绪就开始下当前页附近的图。
+     *
+     * 不这么做的话，首图要等 RecyclerView 绑定（含布局）之后才开始下载，
+     * 前面几百毫秒的启动时间被白白浪费。
+     */
+    private fun prefetchFirstScreen(pos: Int) {
+        val count = AppConfig.mangaPreDownloadNum.coerceIn(1, 5)
+        mImagePrefetcher.prefetch(mAdapter.getItems(), pos until (pos + count))
     }
 
     // 设置是否启用水平滚动
@@ -1023,7 +1038,7 @@ class ReadMangaActivity :
     }
 
     override fun onMangaPreloadChanged() {
-        setRecyclerViewPreloader(AppConfig.mangaPreDownloadNum)
+        mImagePrefetcher.clear()
         mMenu?.findItem(R.id.menu_pre_manga_number)?.title =
             getString(R.string.pre_download_m, AppConfig.mangaPreDownloadNum)
     }

@@ -10,6 +10,7 @@ import com.bumptech.glide.util.ContentLengthInputStream
 import com.script.rhino.runScriptWithContext
 import io.legado.app.data.entities.BaseSource
 import io.legado.app.exception.NoStackTraceException
+import io.legado.app.help.book.BookHelp
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.http.addHeaders
 import io.legado.app.help.http.okHttpClient
@@ -80,14 +81,6 @@ class OkHttpStreamFetcher(
 
         /** 单张图片下载的最长等待时间：等同一文件的下载落盘 */
         private const val WAIT_DOWNLOAD_MS = 10_000L
-
-        /**
-         * 同一缓存文件的进行中下载。
-         *
-         * 预加载与页面显示可能同时请求同一张图（绑定瞬间那几页），后到的请求在文件落盘后直接读本地，
-         * 否则同一张图会被下载两次——这正是「预加载形同虚设」之外的另一半浪费。
-         */
-        private val cacheDownloads = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
     }
 
     override fun loadData(priority: Priority, callback: DataFetcher.DataCallback<in InputStream>) {
@@ -129,11 +122,9 @@ class OkHttpStreamFetcher(
      */
     private fun registerOrAwaitDownload(): CompletableDeferred<Unit>? {
         val path = cachePath ?: return null
-        val mine = CompletableDeferred<Unit>()
-        val other = cacheDownloads.putIfAbsent(path, mine)
+        val other = BookHelp.registerImageDownload(File(path))
         if (other == null) {
             ownsDownload = true
-            return null
         }
         return other
     }
@@ -207,27 +198,14 @@ class OkHttpStreamFetcher(
         val path = cachePath ?: return
         if (!ownsDownload) return
         ownsDownload = false
-        cacheDownloads.remove(path)?.complete(Unit)
+        BookHelp.finishImageDownload(File(path))
     }
 
-    /**
-     * 把下载（含解密）后的字节写入书籍图片缓存。
-     *
-     * 先写 .tmp 再改名：图片缓存同时被文本模式与离线缓存服务写入，
-     * 直接覆盖会出现「读到写了一半的图片」。
-     */
+    /** 把下载（含解密）后的字节原子写入书籍图片缓存（与文本模式、离线缓存共用同一入口） */
     private fun writeBookCache(bytes: ByteArray) {
         val path = cachePath ?: return
         runCatching {
-            val target = File(path)
-            if (target.length() > 0) return
-            target.parentFile?.mkdirs()
-            val temp = File("$path.tmp")
-            temp.writeBytes(bytes)
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
-                temp.delete()
-            }
+            BookHelp.writeImageFile(File(path), bytes)
         }.onFailure { it.printOnDebug() }
         finishDownload()
     }

@@ -33,6 +33,7 @@ import io.legado.app.utils.isContentScheme
 import io.legado.app.utils.onEachParallel
 import io.legado.app.utils.postEvent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import splitties.init.appCtx
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -61,6 +63,12 @@ object BookHelp {
     private const val cacheImageFolderName = "images"
     private const val cacheEpubFolderName = "epub"
     private val downloadImages = ConcurrentHashMap<String, Mutex>()
+
+    /** 图片文件 → 进行中下载的完成信号（阅读页与离线缓存共用，避免同一张图下载两次） */
+    private val imageDownloads = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+
+    /** 等同一张图下载落盘的最长时间 */
+    private const val IMAGE_DOWNLOAD_WAIT_MS = 15_000L
 
     val cachePath = FileUtils.getPath(downloadDir, cacheFolderName)
 
@@ -251,7 +259,8 @@ object BookHelp {
         src: String,
         chapter: BookChapter? = null,
     ) {
-        if (isImageExist(book, src)) {
+        val target = getImage(book, src)
+        if (target.length() > 0) {
             return
         }
         val mutex = synchronized(this) {
@@ -259,32 +268,46 @@ object BookHelp {
         }
         mutex.lock()
         try {
-            if (isImageExist(book, src)) {
+            if (target.length() > 0) {
                 return
             }
-            val analyzeUrl = AnalyzeUrl(
-                src,
-                source = bookSource,
-                coroutineContext = currentCoroutineContext(),
-            )
-            val bytes = analyzeUrl.getByteArrayAwait()
-            // 某些图片被加密，需要进一步解密
-            runScriptWithContext {
-                ImageUtils.decode(
-                    src,
-                    bytes,
-                    isCover = false,
-                    bookSource,
-                    book,
-                )
-            }?.let {
-                if (!checkImage(it)) {
-                    // 如果部分图片失效，每次进入正文都会花很长时间再次获取图片数据
-                    // 所以无论如何都要将数据写入到文件里
-                    // throw NoStackTraceException("数据异常")
-                    AppLog.put("${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常")
+            // 阅读页（Glide fetcher）与离线缓存可能正在下同一张图：等它落盘，别重复下载
+            val downloading = registerImageDownload(target)
+            if (downloading != null) {
+                withTimeoutOrNull(IMAGE_DOWNLOAD_WAIT_MS) { downloading.await() }
+                if (target.length() > 0) {
+                    return
                 }
-                writeImage(book, src, it)
+            }
+            try {
+                val analyzeUrl = AnalyzeUrl(
+                    src,
+                    source = bookSource,
+                    coroutineContext = currentCoroutineContext(),
+                )
+                val bytes = analyzeUrl.getByteArrayAwait()
+                // 某些图片被加密，需要进一步解密
+                runScriptWithContext {
+                    ImageUtils.decode(
+                        src,
+                        bytes,
+                        isCover = false,
+                        bookSource,
+                        book,
+                    )
+                }?.let {
+                    if (!checkImage(it)) {
+                        // 如果部分图片失效，每次进入正文都会花很长时间再次获取图片数据
+                        // 所以无论如何都要将数据写入到文件里
+                        // throw NoStackTraceException("数据异常")
+                        AppLog.put("${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常")
+                    }
+                    writeImage(book, src, it)
+                }
+            } finally {
+                if (downloading == null) {
+                    finishImageDownload(target)
+                }
             }
         } catch (e: Throwable) {
             if (e is CancellationException) {
@@ -309,9 +332,44 @@ object BookHelp {
         "${MD5Utils.md5Encode16(src)}.${getImageSuffix(src)}",
     )
 
+    /**
+     * 原子写入书籍图片缓存。
+     *
+     * 先写 .tmp 再改名：阅读页、文本模式与离线缓存服务会并发写同一批文件，
+     * 直接覆盖会让并发读取方读到半截图片（解码失败、显示重试）。
+     * 已有内容时不覆盖，避免把好图换成坏图。
+     */
+    @Synchronized
+    fun writeImageFile(target: File, bytes: ByteArray): Boolean {
+        if (target.length() > 0) {
+            return false
+        }
+        target.parentFile?.mkdirs()
+        val temp = File("${target.absolutePath}.tmp")
+        temp.writeBytes(bytes)
+        if (!temp.renameTo(target)) {
+            temp.copyTo(target, overwrite = true)
+            temp.delete()
+        }
+        return true
+    }
+
     @Synchronized
     fun writeImage(book: Book, src: String, bytes: ByteArray) {
-        getImage(book, src).createFileIfNotExist().writeBytes(bytes)
+        writeImageFile(getImage(book, src), bytes)
+    }
+
+    /**
+     * 登记自己为这张图的下载方。
+     *
+     * @return null 表示由自己下载（结束后必须调用 [finishImageDownload]）；
+     *         非 null 表示别人正在下载，应等待该信号后重新检查文件。
+     */
+    fun registerImageDownload(target: File): CompletableDeferred<Unit>? = imageDownloads.putIfAbsent(target.absolutePath, CompletableDeferred())
+
+    /** 下载结束（成功或失败）时唤醒等待同一图片的请求 */
+    fun finishImageDownload(target: File) {
+        imageDownloads.remove(target.absolutePath)?.complete(Unit)
     }
 
     @Synchronized

@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.manga
 
+import android.annotation.SuppressLint
 import android.os.SystemClock
 import android.util.Log
 import io.legado.app.BuildConfig
@@ -24,6 +25,7 @@ internal object MangaPerf {
 
     fun now(): Long = SystemClock.elapsedRealtime()
 
+    @SuppressLint("LogNotTimber")
     fun mark(event: String, detail: String = "") {
         if (!BuildConfig.DEBUG) return
         val since = if (startAt == 0L) -1L else now() - startAt

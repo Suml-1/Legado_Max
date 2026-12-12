@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import androidx.annotation.Keep
-import com.bumptech.glide.Glide
 import com.bumptech.glide.RequestBuilder
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.Transformation
@@ -41,7 +40,6 @@ import io.legado.app.utils.getPrefString
 import io.legado.app.utils.isAbsUrl
 import kotlinx.coroutines.currentCoroutineContext
 import splitties.init.appCtx
-import java.io.File
 import androidx.core.graphics.drawable.toDrawable
 
 /**
@@ -220,9 +218,10 @@ object BookCover {
         return ImageLoader.load(appCtx, path)
             .apply(options)
             .override(context.resources.displayMetrics.widthPixels, SIZE_ORIGINAL)
-            // 图片已由 fetcher 落到书籍缓存目录，Glide 磁盘缓存留着只会多存一份转码副本
+            // 图片已由 fetcher 落到书籍缓存目录，Glide 磁盘缓存留着只会多存一份转码副本；
+            // 但内存缓存要开：回看上一页时不必重新解码
             .diskCacheStrategy(DiskCacheStrategy.NONE)
-            .skipMemoryCache(true).let {
+            .let {
                 if (transformation != null) {
                     it.transform(transformation)
                 } else {
@@ -232,42 +231,10 @@ object BookCover {
     }
 
     /**
-     * 预加载漫画图片
-     *
-     * 把图片下载到书籍缓存目录（fetcher 负责落盘），不进行解码显示，
-     * 用于提前加载后续页面以提升阅读体验
-     *
-     * @param context 上下文
-     * @param path 图片路径或URL
-     * @param loadOnlyWifi 是否仅在WiFi下加载
-     * @param sourceOrigin 源来源标识
-     * @return Glide请求构建器，返回缓存文件
-     */
-    fun preloadManga(
-        context: Context,
-        path: String?,
-        loadOnlyWifi: Boolean = false,
-        sourceOrigin: String? = null,
-    ): RequestBuilder<File?> {
-        var options = RequestOptions().set(OkHttpModelLoader.loadOnlyWifiOption, loadOnlyWifi)
-            .set(OkHttpModelLoader.mangaOption, true)
-        if (sourceOrigin != null) {
-            options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
-        }
-        options = mangaCacheOptions(options, path, sourceOrigin)
-        // 预加载不依赖界面生命周期，避免 Activity 销毁后 RecyclerViewPreloader 继续触发 Glide.with(activity)。
-        return Glide.with(appCtx)
-            .downloadOnly()
-            .apply(options)
-            .diskCacheStrategy(DiskCacheStrategy.DATA)
-            .load(path)
-    }
-
-    /**
      * 把书籍图片缓存路径挂到请求上。
      *
      * 只对当前正在读的这本书生效：路径由 [BookHelp.getImage] 算出，fetcher 据此读写同一份文件，
-     * 使「预加载」与「页面显示」共用缓存，避免同一张图下载两次。
+     * 使「预取」与「页面显示」共用缓存，避免同一张图下载两次。
      */
     private fun mangaCacheOptions(
         options: RequestOptions,
