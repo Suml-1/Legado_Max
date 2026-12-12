@@ -23,29 +23,19 @@ import com.bumptech.glide.load.Transformation
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
-import io.legado.app.help.book.BookHelp
-import io.legado.app.help.book.isLocal
 import io.legado.app.help.glide.progress.ProgressManager
 import io.legado.app.model.BookCover
-import io.legado.app.model.ImageProvider
 import io.legado.app.model.ReadManga
+import io.legado.app.ui.book.manga.MangaPerf
 import io.legado.app.utils.printOnDebug
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
-open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Context) :
-    RecyclerView.ViewHolder(binding.root) {
+open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Context) : RecyclerView.ViewHolder(binding.root) {
 
     protected lateinit var mLoading: ProgressBar
     protected lateinit var mImage: AppCompatImageView
     protected lateinit var mProgress: TextView
     protected lateinit var mFlProgress: FrameLayout
     protected var mRetry: Button? = null
-
-    // 图片下载到 BookHelp 缓存的协程任务，ViewHolder 回收时需取消
-    var imageLoadJob: Job? = null
 
     fun initComponent(
         loading: ProgressBar,
@@ -66,8 +56,9 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         imageUrl: String,
         isHorizontal: Boolean,
         isLastImage: Boolean,
-        transformation: Transformation<Bitmap>?
+        transformation: Transformation<Bitmap>?,
     ) {
+        MangaPerf.mark("bind", "key=${MangaPerf.key(imageUrl)}")
         mFlProgress.isVisible = true
         mLoading.isVisible = true
         mRetry?.isGone = true
@@ -79,36 +70,9 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         }
         try {
             mImage.tag = imageUrl
-            val book = ReadManga.book
-            if (book != null && !book.isLocal) {
-                // 优先从 BookHelp 文件缓存加载，与文本模式 (ReadBook) 共享同一份图片缓存
-                val vFile = BookHelp.getImage(book, imageUrl)
-                if (vFile.exists()) {
-                    // 缓存命中，直接从本地文件加载
-                    loadImageFromUri(vFile.absolutePath, isHorizontal, isLastImage, transformation)
-                } else {
-                    // 缓存未命中，先下载到 BookHelp 缓存再加载，确保切换文本模式时无需重新下载
-                    imageLoadJob?.cancel()
-                    imageLoadJob = CoroutineScope(Dispatchers.Main).launch {
-                        if (context is Activity && (context.isDestroyed || context.isFinishing)) {
-                            return@launch
-                        }
-                        ImageProvider.cacheImage(book, imageUrl, ReadManga.bookSource)
-                        if (context is Activity && (context.isDestroyed || context.isFinishing)) {
-                            return@launch
-                        }
-                        val cachedFile = BookHelp.getImage(book, imageUrl)
-                        if (cachedFile.exists()) {
-                            loadImageFromUri(cachedFile.absolutePath, isHorizontal, isLastImage, transformation)
-                        } else {
-                            loadImageFromUri(imageUrl, isHorizontal, isLastImage, transformation)
-                        }
-                    }
-                }
-            } else {
-                // 本地书籍直接从原始路径加载
-                loadImageFromUri(imageUrl, isHorizontal, isLastImage, transformation)
-            }
+            // 网络书与本地书走同一入口：网络图的下载/解密与书籍图片缓存读写都在 fetcher 里完成，
+            // 这里不再预先下载到文件再加载（那会让预加载写下的缓存完全用不上）。
+            loadImageFromUri(imageUrl, isHorizontal, isLastImage, transformation)
         } catch (e: Exception) {
             e.printOnDebug()
         }
@@ -120,18 +84,20 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         uri: String,
         isHorizontal: Boolean,
         isLastImage: Boolean,
-        transformation: Transformation<Bitmap>?
+        transformation: Transformation<Bitmap>?,
     ) {
         if (context is Activity) {
             if (context.isDestroyed || context.isFinishing) {
                 return
             }
         }
+        val loadAt = MangaPerf.now()
+        val key = MangaPerf.key((mImage.tag as? String) ?: uri)
         BookCover.loadManga(
             context,
             uri,
             sourceOrigin = ReadManga.book?.origin,
-            transformation = transformation
+            transformation = transformation,
         ).addListener(object : RequestListener<Drawable> {
             override fun onLoadFailed(
                 e: GlideException?,
@@ -139,6 +105,10 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                 target: Target<Drawable>,
                 isFirstResource: Boolean,
             ): Boolean {
+                MangaPerf.mark(
+                    "fail",
+                    "key=$key cost=${MangaPerf.now() - loadAt}ms uri=${uri.take(60)}",
+                )
                 mFlProgress.isVisible = true
                 mLoading.isGone = true
                 mRetry?.isVisible = true
@@ -156,6 +126,11 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                 dataSource: DataSource,
                 isFirstResource: Boolean,
             ): Boolean {
+                MangaPerf.mark(
+                    "ready",
+                    "key=$key cost=${MangaPerf.now() - loadAt}ms source=$dataSource " +
+                        "fromFile=${!uri.startsWith("http")}",
+                )
                 mFlProgress.isGone = true
                 if (!isHorizontal) {
                     itemView.updateLayoutParams<ViewGroup.LayoutParams> {

@@ -85,9 +85,14 @@ import kotlinx.coroutines.withContext
 import java.text.DecimalFormat
 import kotlin.math.ceil
 
-class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewModel>(),
-    ReadManga.Callback, ChangeBookSourceDialog.CallBack, MangaMenu.CallBack,
-    MangaColorFilterDialog.Callback, ScrollTimer.ScrollCallback, MangaEpaperDialog.Callback,
+class ReadMangaActivity :
+    VMBaseActivity<ActivityMangaBinding, ReadMangaViewModel>(),
+    ReadManga.Callback,
+    ChangeBookSourceDialog.CallBack,
+    MangaMenu.CallBack,
+    MangaColorFilterDialog.Callback,
+    ScrollTimer.ScrollCallback,
+    MangaEpaperDialog.Callback,
     MangaQuickSettingDialog.Callback {
 
     private val mLayoutManager by lazy {
@@ -137,7 +142,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         }
     }
 
-    //打开目录返回选择章节返回结果
+    // 打开目录返回选择章节返回结果
     private val tocActivity = registerForActivityResult(TocActivityResult()) {
         it?.let {
             viewModel.openChapter(it[0] as Int, it[1] as Int)
@@ -167,6 +172,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     override fun onCreate(savedInstanceState: Bundle?) {
         upLayoutInDisplayCutoutMode()
         super.onCreate(savedInstanceState)
+        MangaPerf.reset()
+        MangaPerf.mark("activity-create")
     }
 
     override fun onActivityCreated(savedInstanceState: Bundle?) {
@@ -276,6 +283,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             val curFinish = data.curFinish
             val nextFinish = data.nextFinish
             mAdapter.submitList(list) {
+                MangaPerf.mark("content-submitted", "size=${list.size} pos=$pos curFinish=$curFinish")
                 if (loadingViewVisible && curFinish) {
                     binding.infobar.isVisible = true
                     upInfoBar(list[pos])
@@ -284,7 +292,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                     loadMoreView.visible()
                     binding.mangaMenu.upBookView()
                     binding.mangaMenu.upSeekBar(
-                        ReadManga.durChapterPos, ReadManga.curMangaChapter!!.imageCount
+                        ReadManga.durChapterPos,
+                        ReadManga.curMangaChapter!!.imageCount,
                     )
                 }
 
@@ -324,14 +333,14 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                 if (!hidePageNumberLabel) {
                     mLabelBuilder.append(getString(R.string.manga_check_page_number))
                 }
-                mLabelBuilder.append("${chapterPos + 1}/${imageCount}").append(" ")
+                mLabelBuilder.append("${chapterPos + 1}/$imageCount").append(" ")
             }
 
             if (!hideChapter) {
                 if (!hideChapterLabel) {
                     mLabelBuilder.append(getString(R.string.manga_check_chapter))
                 }
-                mLabelBuilder.append("${chapterIndex + 1}/${chapterSize}").append(" ")
+                mLabelBuilder.append("${chapterIndex + 1}/$chapterSize").append(" ")
             }
 
             if (!hideProgressRatio) {
@@ -346,7 +355,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                     var percent =
                         df.format(
                             chapterIndex * 1.0f / chapterSize + 1.0f /
-                                    chapterSize * (chapterPos + 1) / imageCount.toDouble()
+                                chapterSize * (chapterPos + 1) / imageCount.toDouble(),
                         )
                     if (percent == "100.0%" && (chapterIndex + 1 != chapterSize || chapterPos + 1 != imageCount)) {
                         percent = "99.9%"
@@ -357,7 +366,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             }
         }
         binding.infobar.update(
-            if (mLabelBuilder.isEmpty()) "" else mLabelBuilder.toString()
+            if (mLabelBuilder.isEmpty()) "" else mLabelBuilder.toString(),
         )
     }
 
@@ -530,7 +539,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                 showNumberPickerDialog(
                     0,
                     getString(R.string.pre_download),
-                    AppConfig.mangaPreDownloadNum
+                    AppConfig.mangaPreDownloadNum,
                 ) {
                     AppConfig.mangaPreDownloadNum = it
                     item.title = getString(R.string.pre_download_m, it)
@@ -556,8 +565,9 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
             R.id.menu_manga_auto_page_speed -> {
                 showNumberPickerDialog(
-                    1, getString(R.string.setting_manga_auto_page_speed),
-                    AppConfig.mangaAutoPageSpeed
+                    1,
+                    getString(R.string.setting_manga_auto_page_speed),
+                    AppConfig.mangaAutoPageSpeed,
                 ) {
                     AppConfig.mangaAutoPageSpeed = it
                     item.title = getString(R.string.manga_auto_page_speed, it)
@@ -774,7 +784,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             mScrollTimer.isEnabledPage = !menuIsVisible
         }
     }
-    //处理按键事件
+
+    // 处理按键事件
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val keyCode = event.keyCode
         val action = event.action
@@ -792,18 +803,23 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         }
         return super.dispatchKeyEvent(event)
     }
-    //设置RecyclerView的预加载器
+
+    // 设置RecyclerView的预加载器
     private fun setRecyclerViewPreloader(maxPreload: Int) {
         if (mRecyclerViewPreloader != null) {
             binding.recyclerView.removeOnScrollListener(mRecyclerViewPreloader!!)
         }
         mRecyclerViewPreloader = RecyclerViewPreloader(
             // 预加载不需要 Activity 生命周期，避免退出页面后 Glide 拒绝启动请求。
-            Glide.with(applicationContext), mAdapter, mSizeProvider, maxPreload
+            Glide.with(applicationContext),
+            mAdapter,
+            mSizeProvider,
+            maxPreload,
         )
         binding.recyclerView.addOnScrollListener(mRecyclerViewPreloader!!)
     }
-    //设置是否启用水平滚动
+
+    // 设置是否启用水平滚动
     private fun setHorizontalScroll(enable: Boolean) {
         mAdapter.isHorizontal = enable
         if (enable) {
@@ -822,7 +838,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             mLayoutManager.orientation = LinearLayoutManager.VERTICAL
         }
     }
-    //更新菜单视图
+
+    // 更新菜单视图
     @SuppressLint("StringFormatMatches")
     private fun upMenu(menu: Menu) {
         this.mMenu = menu
@@ -835,7 +852,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         menu.findItem(R.id.menu_enable_auto_page).isChecked = enableAutoScrollPage
         menu.findItem(R.id.menu_enable_auto_scroll).isChecked = enableAutoScroll
         menu.findItem(R.id.menu_manga_auto_page_speed).isVisible =
-            enableAutoScrollPage || enableAutoScroll
+            enableAutoScrollPage ||
+            enableAutoScroll
         menu.findItem(R.id.menu_enable_horizontal_scroll).isChecked =
             AppConfig.enableMangaHorizontalScroll
         menu.findItem(R.id.menu_epaper_manga).isChecked = AppConfig.enableMangaEInk
