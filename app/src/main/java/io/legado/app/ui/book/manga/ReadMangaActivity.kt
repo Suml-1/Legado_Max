@@ -119,6 +119,12 @@ class ReadMangaActivity :
     }
 
     private var justInitData: Boolean = false
+
+    /** 上次的首个可见项位置，用于判断阅读方向（对日漫右开也成立） */
+    private var lastFirstVisibleItem = -1
+
+    /** 页面比例缓存当前归属的书 */
+    private var ratiosBookUrl: String? = null
     private var syncDialog: AlertDialog? = null
     private val mScrollTimer by lazy {
         ScrollTimer(this, binding.recyclerView, lifecycleScope).apply {
@@ -227,7 +233,7 @@ class ReadMangaActivity :
             setDisableMangaScale(AppConfig.disableMangaScale)
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    prefetchByScroll(if (mAdapter.isHorizontal) dx >= 0 else dy >= 0)
+                    prefetchByScroll()
                 }
             })
             setPreScrollListener { _, _, _, position ->
@@ -285,6 +291,12 @@ class ReadMangaActivity :
             val list = data.items
             val curFinish = data.curFinish
             val nextFinish = data.nextFinish
+            val bookUrl = ReadManga.book?.bookUrl
+            if (bookUrl != null && bookUrl != ratiosBookUrl) {
+                // 换书后旧书的页面比例不再有意义，清掉避免脏数据参与平均
+                MangaRatios.clear()
+                ratiosBookUrl = bookUrl
+            }
             mAdapter.submitList(list) {
                 MangaPerf.mark("content-submitted", "size=${list.size} pos=$pos curFinish=$curFinish")
                 if (curFinish) {
@@ -808,13 +820,20 @@ class ReadMangaActivity :
         return super.dispatchKeyEvent(event)
     }
 
-    // 按滚动方向预取后续/前序页面
-    private fun prefetchByScroll(forward: Boolean) {
+    /**
+     * 按阅读方向预取后面/前面的页面。
+     *
+     * 方向用「首个可见项位置相对上次的增减」判断，而不是 dx/dy 的正负：
+     * 日漫从右往左翻（reverseLayout）时 dx 的符号与非日漫相反，按 dx 判方向会把预取打到已读的一侧。
+     */
+    private fun prefetchByScroll() {
         if (mAdapter.isEmpty()) return
-        val count = AppConfig.mangaPreDownloadNum.coerceAtLeast(1)
         val first = mLayoutManager.findFirstVisibleItemPosition()
         val last = mLayoutManager.findLastVisibleItemPosition()
         if (first < 0 || last < 0) return
+        val forward = lastFirstVisibleItem < 0 || first >= lastFirstVisibleItem
+        lastFirstVisibleItem = first
+        val count = AppConfig.mangaPreDownloadNum.coerceAtLeast(1)
         val positions = if (forward) {
             (last + 1)..(last + count)
         } else {
@@ -830,7 +849,9 @@ class ReadMangaActivity :
      * 前面几百毫秒的启动时间被白白浪费。
      */
     private fun prefetchFirstScreen(pos: Int) {
+        // 首屏最多预热 5 张：再多也只是把流量花在用户可能不会看的页上
         val count = AppConfig.mangaPreDownloadNum.coerceIn(1, 5)
+        lastFirstVisibleItem = pos
         mImagePrefetcher.prefetch(mAdapter.getItems(), pos until (pos + count))
     }
 

@@ -13,8 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -26,7 +25,7 @@ import kotlinx.coroutines.sync.withPermit
  * 而页面显示读的是书籍图片缓存文件，两边互不命中，预取等于白下。
  * 这里直接走 [ImageProvider.cacheImage]，与阅读页读到的是同一份数据。
  *
- * 只做「往后多下几页」这一件事：真正的显示优先级仍由 RecyclerView 的绑定顺序决定。
+ * 用队列而不是「每次滚动取消重来」：滚动按帧回调，反复取消会把已经下到大半的请求全部丢掉。
  */
 class MangaImagePrefetcher(
     private val scope: CoroutineScope,
@@ -34,13 +33,14 @@ class MangaImagePrefetcher(
 ) {
 
     private val semaphore = Semaphore(concurrency)
-    private var job: Job? = null
-    private var lastUrls: List<String> = emptyList()
+    private val pending = LinkedHashSet<String>()
+    private val lock = Any()
+    private var worker: Job? = null
 
     /**
      * 预取给定位置区间内的图片，位置顺序即优先级（越靠前越先下）。
      *
-     * 已在缓存里的页会跳过；目标集合没变化时不重复发起。
+     * 已在队列里的页不会重复入队；已落盘的页在出队时跳过。
      */
     fun prefetch(items: List<Any>, positions: IntProgression) {
         val book = ReadManga.book ?: return
@@ -51,21 +51,42 @@ class MangaImagePrefetcher(
         if (urls.isEmpty()) {
             return
         }
-        val missing = urls.filter { BookHelp.getImage(book, it).length() <= 0 }
-        if (missing.isEmpty() && urls == lastUrls) {
+        synchronized(lock) {
+            urls.forEach { url ->
+                if (pending.size < MAX_PENDING) {
+                    pending.add(url)
+                }
+            }
+        }
+        restartWorkerIfNeeded()
+    }
+
+    /** 停止预取（退出阅读页、切书、改配置时调用） */
+    fun clear() {
+        worker?.cancel()
+        worker = null
+        synchronized(lock) { pending.clear() }
+    }
+
+    private fun restartWorkerIfNeeded() {
+        val current = worker
+        if (current != null && current.isActive) {
             return
         }
-        lastUrls = urls
-        job?.cancel()
-        job = scope.launch(IO) {
-            seedRatios(book, urls)
-            if (missing.isEmpty()) {
-                return@launch
+        worker = scope.launch(IO) { drain() }
+    }
+
+    private suspend fun drain() {
+        val book = ReadManga.book ?: return
+        val source = ReadManga.bookSource
+        seedRatios(book)
+        while (true) {
+            val url = synchronized(lock) { pending.firstOrNull()?.also { pending.remove(it) } }
+                ?: return
+            if (BookHelp.getImage(book, url).length() > 0) {
+                continue
             }
-            val source = ReadManga.bookSource
-            missing.map { url ->
-                async { semaphore.withPermit { download(book, url, source) } }
-            }.awaitAll()
+            semaphore.withPermit { download(book, url, source) }
         }
     }
 
@@ -74,7 +95,8 @@ class MangaImagePrefetcher(
      *
      * 这样下一页绑定（甚至是下次进入本书）时就能直接占好高度，不会等图片解码后才撑开。
      */
-    private fun seedRatios(book: Book, urls: List<String>) {
+    private fun seedRatios(book: Book) {
+        val urls = synchronized(lock) { pending.toList() }
         val options = BitmapFactory.Options()
         options.inJustDecodeBounds = true
         urls.forEach { url ->
@@ -88,13 +110,6 @@ class MangaImagePrefetcher(
         }
     }
 
-    /** 停止预取（退出阅读页、切书、改配置时调用） */
-    fun clear() {
-        job?.cancel()
-        job = null
-        lastUrls = emptyList()
-    }
-
     private suspend fun download(book: Book, url: String, source: BookSource?) {
         try {
             ImageProvider.cacheImage(book, url, source)
@@ -103,5 +118,10 @@ class MangaImagePrefetcher(
         } catch (e: Exception) {
             e.printOnDebug()
         }
+    }
+
+    companion object {
+        /** 待预取队列上限，防止一路滑到底把整章都排进来 */
+        private const val MAX_PENDING = 24
     }
 }

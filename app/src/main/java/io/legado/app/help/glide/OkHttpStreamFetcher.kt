@@ -1,5 +1,6 @@
 package io.legado.app.help.glide
 
+import android.graphics.BitmapFactory
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.HttpException
@@ -96,10 +97,21 @@ class OkHttpStreamFetcher(
         if (other != null) {
             Coroutine.async(coroutineScope, executeContext = IO) {
                 withTimeoutOrNull(WAIT_DOWNLOAD_MS) { other.await() }
-                val ready = readBookCache()
-                if (ready != null) {
-                    deliverBookCache(ready)
-                } else if (!isCancelled) {
+                readBookCache()?.let {
+                    deliverBookCache(it)
+                    return@async
+                }
+                if (isCancelled) return@async
+                // 醒来后必须重新登记：owner 可能已被取消，直接下会让所有等待者一起发请求
+                val retry = registerOrAwaitDownload()
+                if (retry != null) {
+                    withTimeoutOrNull(WAIT_DOWNLOAD_MS) { retry.await() }
+                    readBookCache()?.let {
+                        deliverBookCache(it)
+                        return@async
+                    }
+                }
+                if (!isCancelled) {
                     startNetworkRequest()
                 }
             }
@@ -110,6 +122,10 @@ class OkHttpStreamFetcher(
 
     /** 把书籍缓存文件作为数据源交给 Glide */
     private fun deliverBookCache(input: InputStream) {
+        if (isCancelled) {
+            runCatching { input.close() }
+            return
+        }
         fromBookCache = true
         stream = input
         callback?.onDataReady(input)
@@ -133,11 +149,13 @@ class OkHttpStreamFetcher(
     private fun startNetworkRequest() {
         val callback = callback ?: return
         if (failUrl.contains(url.toStringUrl())) {
+            finishDownload()
             callback.onLoadFailed(NoStackTraceException("跳过加载失败的图片"))
             return
         }
         val loadOnlyWifi = options.get(OkHttpModelLoader.loadOnlyWifiOption) ?: false
         if (loadOnlyWifi && !appCtx.isWifiConnect) {
+            finishDownload()
             callback.onLoadFailed(NoStackTraceException("只在wifi加载图片"))
             return
         }
@@ -210,6 +228,24 @@ class OkHttpStreamFetcher(
         finishDownload()
     }
 
+    /**
+     * 判断字节是否真的是图片。
+     *
+     * 不能用 [ImageUtils.isImageBytes]：它把 `<?xml` 开头也当成图片，而 CDN/OSS 的错误页正是这个开头；
+     * 错误页一旦落进共享缓存，页面会永久显示坏图。
+     */
+    private fun isImageBytes(bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return false
+        val options = BitmapFactory.Options()
+        options.inJustDecodeBounds = true
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+        if (options.outWidth > 0 && options.outHeight > 0) return true
+        // BitmapFactory 解不出的 svg，按文本头判断
+        val head = String(bytes, 0, minOf(bytes.size, 256), Charsets.UTF_8)
+            .trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+        return head.startsWith("<svg", ignoreCase = true)
+    }
+
     override fun onFailure(call: Call, e: IOException) {
         finishDownload()
         callback?.onLoadFailed(e)
@@ -242,12 +278,14 @@ class OkHttpStreamFetcher(
                 }.onFailure {
                     it.printOnDebug()
                 }.getOrNull()
-                if (bytes != null) {
-                    writeBookCache(bytes)
+                // 只有确实是图片才落盘：错误页 / 拦截页写进共享缓存会变成永久坏图
+                val valid = bytes != null && isImageBytes(bytes)
+                if (valid) {
+                    writeBookCache(bytes!!)
                 } else {
                     finishDownload()
                 }
-                onStreamReady(bytes?.inputStream())
+                onStreamReady(if (valid) bytes!!.inputStream() else null)
             }
             return
         }

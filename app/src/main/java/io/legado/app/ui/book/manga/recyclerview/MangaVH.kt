@@ -23,6 +23,8 @@ import com.bumptech.glide.load.Transformation
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
+import io.legado.app.help.book.BookHelp
+import io.legado.app.help.book.isLocal
 import io.legado.app.help.glide.progress.ProgressManager
 import io.legado.app.model.BookCover
 import io.legado.app.model.ReadManga
@@ -116,6 +118,8 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
         }
         val loadAt = MangaPerf.now()
         val key = MangaPerf.key((mImage.tag as? String) ?: uri)
+        // 快照当前书：迟到的回调可能已经在另一本书里，比例不能记错账
+        val bookUrl = ReadManga.book?.bookUrl
         BookCover.loadManga(
             context,
             uri,
@@ -132,6 +136,13 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                     "fail",
                     "key=$key cost=${MangaPerf.now() - loadAt}ms uri=${uri.take(60)}",
                 )
+                // 解码失败说明缓存文件本身是坏的（错误页/半截文件/未解密）：删掉让它下次重下，
+                // 否则「文件存在即有效」会让这一页永远打不开
+                ReadManga.book?.let { book ->
+                    if (!book.isLocal) {
+                        BookHelp.getImage(book, uri).takeIf { it.length() > 0 }?.delete()
+                    }
+                }
                 mFlProgress.isVisible = true
                 mLoading.isGone = true
                 mRetry?.isVisible = true
@@ -156,7 +167,7 @@ open class MangaVH<VB : ViewBinding>(val binding: VB, private val context: Conte
                 )
                 mFlProgress.isGone = true
                 // 解码后的尺寸就是页面真实比例，记下来供后续绑定时占位
-                MangaRatios.put(uri, ReadManga.book?.bookUrl, resource.intrinsicWidth, resource.intrinsicHeight)
+                MangaRatios.put(uri, bookUrl, resource.intrinsicWidth, resource.intrinsicHeight)
                 if (!isHorizontal) {
                     applyPageHeight(uri)
                     mImage.updateLayoutParams<FrameLayout.LayoutParams> {
