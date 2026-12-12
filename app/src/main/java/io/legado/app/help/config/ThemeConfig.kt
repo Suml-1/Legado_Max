@@ -499,8 +499,45 @@ object ThemeConfig {
     }
 
     suspend fun delConfig(index: Int) {
-        configList.removeAt(index)
+        val removed = configList.removeAt(index)
         save()
+        deleteOrphanBgImage(removed)
+    }
+
+    /**
+     * 删除主题后清理其专属背景图文件，避免主题删了图片还占空间。
+     *
+     * 清理边界（按保守原则逐层拦截）：
+     * - 只清理应用自管理的背景图目录（backgroundImage / backgroundImageNight）内的拷贝，
+     *   用户从外部选择的原路径（如相册）不属于主题资源，一律不动；
+     * - 仍被其它主题引用、或正被当前阅读偏好（bgImage / bgImageN）引用的文件保留；
+     * - URL 背景图按「无任何主题引用该 URL」清理其按 URL 名落盘的本地缓存。
+     */
+    private fun deleteOrphanBgImage(config: Config) {
+        val rawPath = config.backgroundImgPath ?: return
+        val prefKey = if (config.isNightTheme) PreferKey.bgImageN else PreferKey.bgImage
+        if (rawPath.startsWith("http", true)) {
+            if (configList.none { it.backgroundImgPath == rawPath } &&
+                appCtx.getPrefString(prefKey) != rawPath
+            ) {
+                FileUtils.delete(FileUtils.getPath(appCtx.externalFiles, prefKey, getUrlToFile(rawPath)))
+            }
+            return
+        }
+        val file = File(rawPath)
+        if (!file.isFile) return
+        val managedDirs = listOf(
+            appCtx.externalFiles.getFile(PreferKey.bgImage),
+            appCtx.externalFiles.getFile(PreferKey.bgImageN),
+        )
+        val inManagedDir = managedDirs.any {
+            file.absolutePath.startsWith(it.absolutePath + File.separator)
+        }
+        if (!inManagedDir) return
+        if (configList.any { it.backgroundImgPath == rawPath }) return
+        val prefKeys = listOf(PreferKey.bgImage, PreferKey.bgImageN)
+        if (prefKeys.any { appCtx.getPrefString(it) == rawPath }) return
+        FileUtils.delete(rawPath)
     }
 
     suspend fun toTopConfigs(positions: List<Int>) {
