@@ -299,8 +299,11 @@ object BookHelp {
                 if (decoded != null) {
                     if (checkImage(decoded)) {
                         writeImage(book, src, decoded)
+                    } else if (!book.isImage) {
+                        // 文本模式沿用旧策略：坏数据也写盘，下次打开直接快速失败，不再重复下载
+                        writeImage(book, src, decoded)
                     } else {
-                        // 错误页 / 拦截页不能落到共享缓存：写进去就是一张永久坏图
+                        // 漫画图片缓存会被阅读页当作有效数据直接解码，坏数据进去就是一张永久坏图
                         AppLog.put("${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常")
                     }
                 }
