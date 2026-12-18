@@ -2245,11 +2245,11 @@
 
     <!-- 快取管理：書籍/音訊/影片/漫畫快取 -->
     <string name="cache_manage_title">快取管理</string>
-    <string name="cache_manage_summary">統一管理書籍、音訊、影片、漫畫的離線快取</string>
+    <string name="cache_manage_summary">統一管理書籍、音訊、影片、圖片的離線快取</string>
     <string name="cache_manage_books">書籍</string>
     <string name="cache_manage_audio">音訊</string>
     <string name="cache_manage_video">影片</string>
-    <string name="cache_manage_manga">漫畫</string>
+    <string name="cache_manage_manga">圖片</string>
     <string name="cache_manage_stats">統計</string>
     <string name="cache_manage_empty">暫無%1$s快取</string>
     <string name="cache_manage_cached_count_with_size">已快取 %1$d/%2$d · %3$s</string>

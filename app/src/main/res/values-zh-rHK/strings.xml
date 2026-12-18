@@ -2188,11 +2188,11 @@
 
     <!-- 緩存管理：書籍/音頻/視頻/漫畫緩存 -->
     <string name="cache_manage_title">緩存管理</string>
-    <string name="cache_manage_summary">統一管理書籍、音頻、視頻、漫畫的離線緩存</string>
+    <string name="cache_manage_summary">統一管理書籍、音頻、視頻、圖片的離線緩存</string>
     <string name="cache_manage_books">書籍</string>
     <string name="cache_manage_audio">音頻</string>
     <string name="cache_manage_video">視頻</string>
-    <string name="cache_manage_manga">漫畫</string>
+    <string name="cache_manage_manga">圖片</string>
     <string name="cache_manage_stats">統計</string>
     <string name="cache_manage_empty">暫無%1$s緩存</string>
     <string name="cache_manage_cached_count_with_size">已緩存 %1$d/%2$d · %3$s</string>
