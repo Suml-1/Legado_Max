@@ -2693,11 +2693,11 @@
 
     <!-- 缓存管理：书籍/音频/视频/漫画缓存 -->
     <string name="cache_manage_title">缓存管理</string>
-    <string name="cache_manage_summary">统一管理书籍、音频、视频、漫画的离线缓存</string>
+    <string name="cache_manage_summary">统一管理书籍、音频、视频、图片的离线缓存</string>
     <string name="cache_manage_books">书籍</string>
     <string name="cache_manage_audio">音频</string>
     <string name="cache_manage_video">视频</string>
-    <string name="cache_manage_manga">漫画</string>
+    <string name="cache_manage_manga">图片</string>
     <string name="cache_manage_stats">统计</string>
     <string name="cache_manage_empty">暂无%1$s缓存</string>
     <string name="cache_manage_cached_count_with_size">已缓存 %1$d/%2$d · %3$s</string>

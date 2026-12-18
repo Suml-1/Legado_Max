@@ -2709,11 +2709,11 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
 
     <!-- Cache manage: book/audio/video/manga caches -->
     <string name="cache_manage_title">Cache manager</string>
-    <string name="cache_manage_summary">Manage book, audio, video and manga caches in one place</string>
+    <string name="cache_manage_summary">Manage book, audio, video and image caches in one place</string>
     <string name="cache_manage_books">Books</string>
     <string name="cache_manage_audio">Audio</string>
     <string name="cache_manage_video">Video</string>
-    <string name="cache_manage_manga">Manga</string>
+    <string name="cache_manage_manga">Image</string>
     <string name="cache_manage_stats">Stats</string>
     <string name="cache_manage_empty">No %1$s cache</string>
     <string name="cache_manage_cached_count_with_size">Cached %1$d/%2$d · %3$s</string>
