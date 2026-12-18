@@ -740,6 +740,14 @@
     <string name="export_selection">Export selected</string>
     <string name="export">Export</string>
     <string name="load_toc">Load chapters</string>
+    <string name="change_source_migrate_dialog_title">Migrate cached chapters</string>
+    <string name="change_source_migrate_summary">%1$d chapters of this book are cached. Choose how to handle the cache, then tap OK to change source.</string>
+    <string name="change_source_migrate_none">Do not migrate</string>
+    <string name="change_source_migrate_none_desc">Keep the cache under the old source; those chapters must be downloaded again.</string>
+    <string name="change_source_migrate_index">Migrate by chapter order</string>
+    <string name="change_source_migrate_index_desc">Pair chapters by their position, ignoring titles. Works when both sources list the same chapters in the same order; extra or missing chapters at the start will shift the match.</string>
+    <string name="change_source_migrate_title">Migrate by chapter title</string>
+    <string name="change_source_migrate_title_desc">Pair chapters by title, ignoring differences like \"Chapter 1\" vs \"第1章\". Chapters whose titles do not match are left unmigrated, so this is the safest choice.</string>
     <string name="load_info">Load book detail</string>
     <string name="tts">TTS</string>
     <string name="web_dav_pw">WebDav password</string>
@@ -1020,6 +1028,7 @@
     <string name="disabled">Disabled</string>
     <string name="enabled_explore">Discovery Enabled</string>
     <string name="disabled_explore">Discovery Disabled</string>
+    <string name="not_in_bookshelf">Not in Bookshelf</string>
     <string name="starting_download">Starting download</string>
     <string name="already_in_download">This book is already in Download list</string>
     <string name="click_to_open">Click to open</string>
@@ -2089,6 +2098,15 @@
     <string name="rr_heatmap_sun">Sun</string>
     <string name="rr_heatmap_year_month">%1$d/%2$d</string>
     <string name="rr_heatmap_date_format">M/d E</string>
+    <string name="rr_heatmap_period_day">Day</string>
+    <string name="rr_heatmap_period_week">Week</string>
+    <string name="rr_heatmap_period_month">Month</string>
+    <string name="rr_heatmap_period_year">Year</string>
+    <string name="rr_heatmap_year">%1$d</string>
+    <string name="rr_heatmap_short_date_format">M/d</string>
+    <string name="rr_heatmap_date_range">%1$s - %2$s</string>
+    <string name="rr_heatmap_prev_period">Previous period</string>
+    <string name="rr_heatmap_next_period">Next period</string>
 
     <!-- Date Format -->
     <string name="rr_date_format_md">M/d</string>
@@ -2183,6 +2201,19 @@
     <string name="quick_jump_back_b">Rewind %d minutes</string>
     <string name="quick_jump_forward_b">Forward %d minutes</string>
     <string name="quick_jump_forward_a">Forward %d minutes</string>
+    <!-- Video player quick settings panel and fullscreen controls -->
+    <string name="video_danmaku">Danmaku</string>
+    <string name="video_aspect_ratio">Aspect ratio</string>
+    <string name="video_aspect_default">Auto</string>
+    <string name="video_aspect_16_9">16:9</string>
+    <string name="video_aspect_4_3">4:3</string>
+    <string name="video_aspect_fill">Fill</string>
+    <string name="video_size">Video size</string>
+    <string name="video_reset_screen">Reset screen</string>
+    <string name="video_rotate_screen">Rotate screen</string>
+    <string name="prev_episode">Previous episode</string>
+    <string name="video_paused">Paused</string>
+    <string name="video_playing">Playing</string>
     <string name="explore_block_rule">Block Rules</string>
     <string name="explore_block_rule_config">Block Rules</string>
     <string name="explore_block_rule_add">Add block rule</string>
@@ -2797,4 +2828,56 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="auto_task_book_update_title">%1$s updated</string>
     <string name="auto_task_book_update_content">New chapters: %1$d  Latest: %2$s</string>
     <string name="auto_task_book_update_content_count">New chapters: %1$d</string>
+
+    <!-- MCP service -->
+    <string name="mcp_manage">MCP service</string>
+    <string name="mcp_manage_desc">Manage the MCP service, port and tool modules</string>
+    <string name="mcp_service">MCP service</string>
+    <string name="mcp_service_desc">Exposes book sources, bookshelf and settings to MCP clients. For development and debugging only.</string>
+    <string name="mcp_service_url_format">%s/mcp</string>
+    <string name="mcp_port_title">Port</string>
+    <string name="mcp_port_summary">Current port %s</string>
+    <string name="mcp_port_invalid">Port must be 1024-65530 and must not conflict with the web service port</string>
+    <string name="mcp_status_running">Running</string>
+    <string name="mcp_status_stopped">Stopped</string>
+    <string name="mcp_tool_modules">Tool modules</string>
+    <string name="mcp_enabled_tool_count">%1$d/%2$d tools enabled</string>
+    <string name="mcp_copy_config">Copy MCP config</string>
+    <string name="mcp_copy_config_done">MCP config copied</string>
+    <string name="mcp_client_config_title">Client config</string>
+    <string name="mcp_local_network_note">For development and debugging only. Once enabled, any device on the same local network can access it. When disabled, no port is listened on and no foreground service runs.</string>
+    <string name="mcp_module_general">General</string>
+    <string name="mcp_module_book_source">Book sources</string>
+    <string name="mcp_module_explore">Explore</string>
+    <string name="mcp_module_rss">Subscriptions</string>
+    <string name="mcp_module_bookshelf">Bookshelf</string>
+    <string name="mcp_module_settings">Settings and rules</string>
+    <string name="mcp_module_developer">Developer</string>
+    <string name="mcp_keepalive_ball_title">Keep-alive floating ball</string>
+    <string name="mcp_keepalive_ball_desc">Shows a floating ball when the app moves to the background, so the MCP service keeps running. Tap it to return to the app.</string>
+    <string name="mcp_keepalive_ball_accessibility">MCP keep-alive ball, tap to return to the app</string>
+    <string name="mcp_keepalive_enabled">Keep-alive enabled</string>
+    <string name="mcp_keepalive_permission_title">Required permissions</string>
+    <string name="mcp_keepalive_permission_count">%1$d/%2$d granted</string>
+    <string name="mcp_keepalive_permission_check">Review</string>
+    <string name="mcp_keepalive_missing_warning">Required permissions are missing: the ball may stay hidden and the system may stop the service.</string>
+    <string name="mcp_keepalive_dialog_title">Permissions for keep-alive</string>
+    <string name="mcp_keepalive_dialog_message">Keep-alive needs the permissions below. Grant them in order, or add the missing ones later from this page.</string>
+    <string name="mcp_keepalive_grant_all">Grant all</string>
+    <string name="mcp_keepalive_later">Later</string>
+    <string name="mcp_keepalive_permission_all_granted">All keep-alive permissions granted</string>
+    <string name="mcp_permission_title_format">%1$s (%2$s)</string>
+    <string name="mcp_permission_required">Required</string>
+    <string name="mcp_permission_optional">Recommended</string>
+    <string name="mcp_permission_granted">Granted</string>
+    <string name="mcp_permission_missing">Not granted</string>
+    <string name="mcp_permission_grant">Grant</string>
+    <string name="mcp_perm_overlay_title">Display over other apps</string>
+    <string name="mcp_perm_overlay_desc">Draws the ball above other apps so it stays visible and tappable after the app goes to the background.</string>
+    <string name="mcp_perm_notification_title">Notifications</string>
+    <string name="mcp_perm_notification_desc">Keeps the foreground service notification visible; it shows the access address and the stop button.</string>
+    <string name="mcp_perm_battery_title">Ignore battery optimization</string>
+    <string name="mcp_perm_battery_desc">Stops the system from killing the service while the screen is off or the app stays in the background for a long time.</string>
+    <string name="mcp_perm_local_network_title">Local network access</string>
+    <string name="mcp_perm_local_network_desc">Android 17 and above: lets other devices on the same network reach the MCP service. Without it only this device can connect.</string>
 </resources>

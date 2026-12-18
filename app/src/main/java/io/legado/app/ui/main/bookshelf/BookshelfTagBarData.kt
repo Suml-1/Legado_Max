@@ -4,11 +4,10 @@ import android.content.Context
 import androidx.collection.LruCache
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import io.legado.app.constant.BookType
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
-import io.legado.app.data.dao.BookTagInfo
 import io.legado.app.data.entities.BookGroup
+import io.legado.app.help.book.BookGroupScope
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.book.BookTagManagement
 import io.legado.app.help.book.BookTagMatcher
@@ -63,7 +62,7 @@ internal suspend fun loadBookshelfTagBarData(
  * 总开关）+ 该分组的标签/隐藏标签偏好 + 用户分组位掩码」有关，这些都能用廉价值表达，
  * 不必真的把全表标签算一遍。
  *
- * 位掩码只为「网络未分组 / 本地未分组」参与判定（见 [filterBookshelfTagInfosByGroup]），
+ * 位掩码只为「网络未分组 / 本地未分组」参与判定（见 [BookGroupScope.filterTagInfosByGroup]），
  * 其余分组传 0 以避免多余的分组表查询；这两个分组读一次小表也很便宜。
  */
 private fun tagBarCacheKey(groupId: Long): String {
@@ -80,9 +79,7 @@ private fun tagBarCacheKey(groupId: Long): String {
 }
 
 /** 用户分组位掩码（正 groupId 的并集），"未分组"判定与标签栏缓存键共用 */
-private fun userGroupMask(): Long = appDb.bookGroupDao.all
-    .filter { it.groupId > 0 }
-    .fold(0L) { acc, group -> acc or group.groupId }
+private fun userGroupMask(): Long = BookGroupScope.userGroupMask(appDb.bookGroupDao.all)
 
 private fun computeBookshelfTagBarData(
     context: Context,
@@ -90,7 +87,13 @@ private fun computeBookshelfTagBarData(
 ): Pair<List<String>, Map<String, Int>> {
     val configured = AppConfig.bookshelfGroupTags[groupId].orEmpty()
     val hidden = AppConfig.bookshelfHiddenTags[groupId].orEmpty()
-    val groupBooks = filterBookshelfTagInfosByGroup(appDb.bookDao.allTagInfos, groupId)
+    // 位掩码只影响 -4/-5，其他分组传 0，避免每次都多查一遍分组表
+    val needMask = groupId == BookGroup.IdNetNone || groupId == BookGroup.IdLocalNone
+    val groupBooks = BookGroupScope.filterTagInfosByGroup(
+        appDb.bookDao.allTagInfos,
+        groupId,
+        if (needMask) userGroupMask() else 0L,
+    )
     // 每本书的标签只解析一次，后续合并标签与统计数量复用
     val parsedTags = groupBooks.map { BookTagHelper.parseSet(it.customTag) }
     val existing = parsedTags.flatten()
@@ -193,43 +196,4 @@ internal fun List<String>.restoreTagSelection(tag: String?): Int {
     if (exact >= 0) return exact
     val ignoreCase = indexOfFirst { it.equals(tag, ignoreCase = true) }
     return if (ignoreCase >= 0) ignoreCase else 0
-}
-
-/**
- * 按分组筛选书籍标签信息，逻辑与 [BookshelfTagManageViewModel.booksInGroup] 一致。
- * 默认分组（负数 ID）基于 [BookType] 筛选，用户分组（正数 ID）基于 group 位掩码筛选。
- */
-internal fun filterBookshelfTagInfosByGroup(
-    books: List<BookTagInfo>,
-    groupId: Long,
-): List<BookTagInfo> = when (groupId) {
-    BookGroup.IdAll -> books
-    BookGroup.IdLocal -> books.filter { it.type and BookType.local > 0 }
-    BookGroup.IdAudio -> books.filter { it.type and BookType.audio > 0 }
-    BookGroup.IdVideo -> books.filter { it.type and BookType.video > 0 }
-    BookGroup.IdError -> books.filter { it.type and BookType.updateError > 0 }
-    else -> {
-        val userGroupMask = userGroupMask()
-        when (groupId) {
-            BookGroup.IdNetNone -> books.filter {
-                it.type and BookType.audio == 0 &&
-                    it.type and BookType.video == 0 &&
-                    it.type and BookType.local == 0 &&
-                    (it.group and userGroupMask) == 0L
-            }
-
-            BookGroup.IdLocalNone -> books.filter {
-                it.type and BookType.audio == 0 &&
-                    it.type and BookType.video == 0 &&
-                    it.type and BookType.local > 0 &&
-                    (it.group and userGroupMask) == 0L
-            }
-
-            else -> if (groupId > 0) {
-                books.filter { it.group and groupId > 0 }
-            } else {
-                emptyList()
-            }
-        }
-    }
 }

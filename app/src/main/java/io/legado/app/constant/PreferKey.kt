@@ -100,6 +100,14 @@ object PreferKey {
     const val webPort = "webPort"
     const val keepLight = "keep_light"
     const val webService = "webService"
+
+    // MCP 服务（独立于 Web 服务的端口与开关）
+    const val mcpService = "mcpService"
+    const val mcpPort = "mcpPort"
+    const val mcpDisabledToolModules = "mcpDisabledToolModules"
+    const val mcpKeepAliveBall = "mcpKeepAliveBall" // MCP 后台保活悬浮球开关
+    const val mcpKeepAliveBallPosX = "mcpKeepAliveBallPosX" // 保活悬浮球位置 X（像素）
+    const val mcpKeepAliveBallPosY = "mcpKeepAliveBallPosY" // 保活悬浮球位置 Y（像素）
     const val webDavUrl = "web_dav_url"
     const val webDavAccount = "web_dav_account"
     const val webDavPassword = "web_dav_password"
@@ -114,6 +122,7 @@ object PreferKey {
     const val changeSourceLoadInfo = "changeSourceLoadInfo"
     const val changeSourceLoadWordCount = "changeSourceLoadWordCount"
     const val changeSourceShowScore = "changeSourceShowScore"
+    const val changeSourceMigrateMode = "changeSourceMigrateMode"
     const val chineseConverterType = "chineseConverterType"
     const val launcherIcon = "launcherIcon"
     const val textSelectAble = "selectText"

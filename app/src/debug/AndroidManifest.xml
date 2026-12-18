@@ -32,6 +32,10 @@
         <activity
             android:name=".ui.book.source.usedapi.SourceUsedApiActivity"
             android:exported="true" />
+        <!-- extra："sourceUrl"（书源地址，run-as 注库后可直启编辑页做免点击验证） -->
+        <activity
+            android:name=".ui.book.source.edit.BookSourceEditActivity"
+            android:exported="true" />
         <!-- 无参直起 -->
         <activity
             android:name=".ui.module.ModuleStatusActivity"

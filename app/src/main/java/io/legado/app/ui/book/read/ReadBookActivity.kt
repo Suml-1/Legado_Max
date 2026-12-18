@@ -3,6 +3,7 @@ package io.legado.app.ui.book.read
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Gravity
@@ -14,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.get
@@ -118,6 +120,7 @@ import io.legado.app.utils.applyTint
 import io.legado.app.utils.argbHexString
 import io.legado.app.utils.buildMainHandler
 import io.legado.app.utils.dismissDialogFragment
+import io.legado.app.utils.fullScreen
 import io.legado.app.utils.getPrefBoolean
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.iconItemOnLongClick
@@ -363,20 +366,56 @@ class ReadBookActivity :
         super.onWindowFocusChanged(hasFocus)
         upSystemUiVisibility()
         if (hasFocus) {
+            binding.readView.upStatusBar()
             binding.readMenu.upBrightnessState()
         } else if (!menuLayoutIsVisible) {
             ReadBook.cancelPreDownloadTask()
         }
     }
 
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            setupSystemBar()
+            syncMultiWindowSystemBars(isInMultiWindowMode)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        syncMultiWindowSystemBars(isInMultiWindowMode)
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         upSystemUiVisibility()
         binding.readView.upStatusBar()
+        postUpStatusBar()
         // 横竖屏切换时提前清除缓存的预加载章节，防止后续章节切换使用旧容器尺寸的排版数据
         // ReadView.onSizeChanged 也会触发相同逻辑，此处作为兜底保障时序更早执行
         ReadBook.prevTextChapter = null
         ReadBook.nextTextChapter = null
+    }
+
+    private fun syncMultiWindowSystemBars(isInMultiWindowMode: Boolean) {
+        if (!isInMultiWindowMode && fullScreen) {
+            fullScreen()
+        }
+        upSystemUiVisibility(isInMultiWindowMode, !menuLayoutIsVisible, bottomDialog > 0)
+        upNavigationBarColor()
+        binding.readView.upStatusBar(isInMultiWindowMode)
+        postUpStatusBar()
+    }
+
+    private fun postUpStatusBar() {
+        // 厂商小窗展开动画结束前 WindowInsets 可能仍停留在小窗尺寸，下一帧再同步一次
+        binding.readView.post {
+            if (!isFinishing && !isDestroyed) {
+                binding.readView.upStatusBar()
+            }
+        }
     }
 
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
@@ -416,6 +455,7 @@ class ReadBookActivity :
             }
         }
         upSystemUiVisibility()
+        binding.readView.upStatusBar()
         registerReceiver(timeBatteryReceiver, timeBatteryReceiver.filter)
         binding.readView.upTime()
         // 粘性广播经 LiveEventBus 传递初始电量在部分机型上不可靠，直接查一次系统电量，

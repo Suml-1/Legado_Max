@@ -264,7 +264,8 @@ class ExportBookService : BaseService() {
                             subDirs = arrayOf(
                                 imageBookDir,
                                 "images",
-                                it.chapterTitle.toImageChapterDir(it.chapterIndex),
+                                // chapter.index 是 0 起的排序序号，目录前缀按人读的 1 起编号
+                                it.chapterTitle.toImageChapterDir(it.chapterIndex + 1),
                             ),
                         ).writeFile(vFile)
                     }
@@ -898,12 +899,14 @@ class ExportBookService : BaseService() {
  * 章节标题来自书源，可能含 `/`、`*`、`|` 等字符（会造出多出来的层级或直接创建失败），
  * 也可能被替换规则清空。统一走 [toSafeFileName] 换成全角同形字符，并加序号前缀保证
  * 目录唯一、排序与目录顺序一致。
+ *
+ * @param chapterNumber 从 1 开始的章节序号，与用户数章节的口径一致（`BookChapter.index` 是 0 起）。
  */
-private fun String.toImageChapterDir(index: Int): String {
+private fun String.toImageChapterDir(chapterNumber: Int): String {
     val title = toSafeFileName().trim()
     return if (title.isEmpty()) {
-        "%05d".format(Locale.ROOT, index)
+        "%05d".format(Locale.ROOT, chapterNumber)
     } else {
-        "%05d_%s".format(Locale.ROOT, index, title)
+        "%05d_%s".format(Locale.ROOT, chapterNumber, title)
     }
 }

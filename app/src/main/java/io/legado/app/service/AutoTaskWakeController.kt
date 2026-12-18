@@ -61,8 +61,14 @@ internal class AutoTaskWakeController(
         val old = load()
         val primaryAt = at.coerceAtLeast(now() + MIN_DELAY_MS)
         val generation = old.generation + 1
-        val state = AutoTaskWakeState(generation, primaryAt, primaryAt + RECOVERY_DELAY_MS,
-            old.lastReceivedAt, needsRecovery = true, installing = true)
+        val state = AutoTaskWakeState(
+            generation,
+            primaryAt,
+            primaryAt + RECOVERY_DELAY_MS,
+            old.lastReceivedAt,
+            needsRecovery = true,
+            installing = true,
+        )
         // Old deliveries can repair this preparing state if the process dies before installation.
         if (!save(state)) {
             save(old) // SharedPreferences.commit(false) can still change its in-memory map.
@@ -83,15 +89,20 @@ internal class AutoTaskWakeController(
         } catch (error: Exception) {
             log("alarm.schedule_failed", "kind=recovery reason=$reason error=${error.javaClass.simpleName}")
         }
-        val durable = save(state.copy(
-            primaryAt = if (primaryOk) state.primaryAt else 0,
-            recoveryAt = if (recoveryOk) state.recoveryAt else 0,
-            needsRecovery = !primaryOk,
-            installing = false,
-        ))
+        val durable = save(
+            state.copy(
+                primaryAt = if (primaryOk) state.primaryAt else 0,
+                recoveryAt = if (recoveryOk) state.recoveryAt else 0,
+                needsRecovery = !primaryOk,
+                installing = false,
+            ),
+        )
         if (!durable) log("alarm.state_persist_failed", "generation=$generation phase=confirm")
-        log("alarm.plan", "reason=$reason generation=$generation durable=$durable primaryAt=${if (primaryOk) state.primaryAt else 0} " +
-            "recoveryAt=${if (recoveryOk) state.recoveryAt else 0}")
+        log(
+            "alarm.plan",
+            "reason=$reason generation=$generation durable=$durable primaryAt=${if (primaryOk) state.primaryAt else 0} " +
+                "recoveryAt=${if (recoveryOk) state.recoveryAt else 0}",
+        )
         return primaryOk || recoveryOk
     }
 
@@ -124,8 +135,10 @@ internal class AutoTaskWakeController(
         val expectedAt = if (recovery) state.recoveryAt else state.primaryAt
         if (generation != state.generation || scheduledAt <= 0 || scheduledAt != expectedAt) {
             log("alarm.stale", "generation=$generation current=${state.generation} scheduledAt=$scheduledAt recovery=$recovery")
-            if (state.installing || state.needsRecovery ||
-                (state.primaryAt > 0L && now() > state.recoveryAt + MISSED_GRACE_MS)) {
+            if (state.installing ||
+                state.needsRecovery ||
+                (state.primaryAt > 0L && now() > state.recoveryAt + MISSED_GRACE_MS)
+            ) {
                 schedule(now() + RESTORE_DELAY_MS, "stale_delivery_repair")
             }
             return false
@@ -174,6 +187,9 @@ internal class AutoTaskWakeController(
      * forward. Repair attempts are rate limited by [lastRepairAt] alone, which keeps the
      * foreground throttle ([lastDispatchAt]) untouched.
      *
+     * A healthy plan is silent: this runs on every boot, worker tick and resume, so only genuine
+     * anomalies (`disabled`, `service_alive`, `throttled`, an actual repair) reach the journal.
+     *
      * @return true only when a new plan was installed by this call.
      */
     @Synchronized
@@ -196,17 +212,17 @@ internal class AutoTaskWakeController(
         // platform, so they are re-armed instead of trusted.
         val pendingFuture = listOf(state.primaryAt, state.recoveryAt).any { it > time }
         if (pendingFuture && !state.installing) {
-            log("alarm.repair_skipped", "reason=$reason why=plan_pending primaryAt=${state.primaryAt} " +
-                "recoveryAt=${state.recoveryAt} needsRecovery=${state.needsRecovery}")
+            // Healthy outcome, and the most frequent one (boot, worker, doze exit): stay silent.
+            // A repair that does happen is already visible as an `alarm.plan reason=background_repair`.
             return false
         }
         val latest = maxOf(state.primaryAt, state.recoveryAt)
         val absent = latest <= 0L
         val expired = !absent && time > latest + MISSED_GRACE_MS
         // Repair only when nothing deliverable is armed: unknown plan, failed install, or a plan
-        // whose grace window has fully passed. Times still inside the window may yet fire.
+        // whose grace window has fully passed. Times still inside the window may yet fire, so that
+        // healthy case is not logged either.
         if (!absent && !expired && !state.needsRecovery && !state.installing) {
-            log("alarm.repair_skipped", "reason=$reason why=within_grace latest=$latest")
             return false
         }
         if (lastRepairAt?.let { time - it in 0 until REPAIR_THROTTLE_MS } == true) {

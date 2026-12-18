@@ -100,6 +100,10 @@
                 android:id="@+id/menu_disabled_explore_group"
                 android:title="@string/disabled_explore" />
 
+            <item
+                android:id="@+id/menu_group_not_in_bookshelf"
+                android:title="@string/not_in_bookshelf" />
+
             <group android:id="@+id/source_group">
 
             </group>

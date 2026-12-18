@@ -74,7 +74,7 @@
 
         <SeekBar
             android:id="@+id/progress"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:background="@null"
             android:max="100"
@@ -84,7 +84,24 @@
             android:paddingBottom="8dp"
             android:progressDrawable="@drawable/video_seek_progress"
             android:thumb="@drawable/video_seek_thumb"
+            app:layout_constraintEnd_toStartOf="@+id/rotate_screen"
+            app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/sprit" />
+
+        <!-- 进度条右侧：纵向/横向全屏切换 -->
+        <ImageView
+            android:id="@+id/rotate_screen"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/video_rotate_screen"
+            android:padding="6dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_rotate_screen"
+            app:layout_constraintBottom_toBottomOf="@+id/progress"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@+id/progress"
+            app:tint="@android:color/white" />
 
         <ImageView
             android:id="@+id/start"
@@ -99,6 +116,20 @@
             app:layout_constraintTop_toBottomOf="@+id/progress" />
 
         <ImageView
+            android:id="@+id/prev"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_centerHorizontal="true"
+            android:layout_centerVertical="true"
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="12dp"
+            android:contentDescription="@string/prev_episode"
+            android:src="@drawable/ic_skip_previous"
+            app:layout_constraintStart_toEndOf="@+id/start"
+            app:layout_constraintTop_toBottomOf="@+id/progress"
+            app:tint="@android:color/white" />
+
+        <ImageView
             android:id="@+id/next"
             android:layout_width="24dp"
             android:layout_height="24dp"
@@ -107,20 +138,21 @@
             android:layout_gravity="center_vertical"
             android:layout_marginStart="12dp"
             android:src="@drawable/ic_skip_next"
-            app:layout_constraintStart_toEndOf="@+id/start"
+            app:layout_constraintStart_toEndOf="@+id/prev"
             app:layout_constraintTop_toBottomOf="@+id/progress" />
 
-        <!-- 快捷跳转按钮容器，居中显示 -->
+        <!-- 快捷跳转按钮容器，居中显示在进度条上方（放在进度条下方会和竖屏全屏的选集/倍速文字重叠） -->
         <LinearLayout
             android:id="@+id/quick_jump_container"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="2dp"
             android:orientation="horizontal"
             android:gravity="center"
             android:visibility="gone"
+            app:layout_constraintBottom_toTopOf="@+id/progress"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/progress">
+            app:layout_constraintEnd_toEndOf="parent">
 
             <TextView
                 android:id="@+id/quick_jump_back_a"
@@ -201,6 +233,34 @@
             app:layout_constraintTop_toBottomOf="@+id/progress" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <include
+        layout="@layout/video_settings_panel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_above="@+id/layout_bottom"
+        android:layout_alignParentEnd="true"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="8dp" />
+
+    <!-- 画面被缩放/改比例后出现的悬浮还原按钮 -->
+    <TextView
+        android:id="@+id/btn_reset_screen"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_above="@+id/layout_bottom"
+        android:layout_centerHorizontal="true"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/video_reset_screen_bg"
+        android:paddingStart="14dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="7dp"
+        android:text="@string/video_reset_screen"
+        android:textColor="#ffffff"
+        android:textSize="12sp"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
     <ProgressBar
         android:id="@+id/bottom_progressbar"
         style="?android:attr/progressBarStyleHorizontal"
@@ -276,6 +336,31 @@
             android:textColor="@android:color/white"
             android:textSize="18sp"
             tools:ignore="RtlSymmetry" />
+
+        <!-- 时间与电量：放在右上角三点菜单左侧，电量只画填充条不显示数字 -->
+        <LinearLayout
+            android:id="@+id/status_container"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tv_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@android:color/white"
+                android:textSize="13sp"
+                tools:text="12:34" />
+
+            <io.legado.app.ui.video.player.VideoBatteryView
+                android:id="@+id/battery_indicator"
+                android:layout_width="18dp"
+                android:layout_height="9dp"
+                android:layout_marginStart="6dp"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
 
         <ImageView
             android:id="@+id/iv_settings"

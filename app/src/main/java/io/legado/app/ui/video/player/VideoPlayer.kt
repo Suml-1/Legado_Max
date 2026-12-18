@@ -3,10 +3,19 @@ package io.legado.app.ui.video.player
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.Color
 import android.media.AudioManager
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.Surface
 import android.view.SurfaceView
 import android.view.View
@@ -14,13 +23,16 @@ import android.view.ViewGroup
 import android.view.Window
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 import com.shuyu.gsyvideoplayer.listener.LockClickListener
 import com.shuyu.gsyvideoplayer.utils.CommonUtil
 import com.shuyu.gsyvideoplayer.video.StandardGSYVideoPlayer
 import com.shuyu.gsyvideoplayer.video.base.GSYVideoPlayer
 import io.legado.app.R
+import io.legado.app.lib.theme.accentColor
 import io.legado.app.model.VideoPlay
 import io.legado.app.ui.video.config.SettingsDialog
 import io.legado.app.utils.showDialogFragment
@@ -36,20 +48,78 @@ import master.flame.danmaku.danmaku.parser.BaseDanmakuParser
 import master.flame.danmaku.ui.widget.DanmakuView
 import java.io.File
 import java.io.FileInputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
 
 class VideoPlayer : StandardGSYVideoPlayer {
     constructor(context: Context?, fullFlag: Boolean?) : super(context, fullFlag) // 必须的,全屏时依靠这个构建知道获取全屏布局
     constructor(context: Context?) : super(context)
     constructor(context: Context?, attrs: AttributeSet?) : super(context, attrs)
 
+    companion object {
+        /** 画面比例：跟随视频原始比例 */
+        const val ASPECT_AUTO = 0
+
+        /** 画面比例：强制 16:9 */
+        const val ASPECT_16_9 = 1
+
+        /** 画面比例：强制 4:3 */
+        const val ASPECT_4_3 = 2
+
+        /** 画面比例：铺满容器（裁剪超出的部分） */
+        const val ASPECT_FILL = 3
+
+        private const val MIN_VIDEO_SCALE = 0.5f
+        private const val MAX_VIDEO_SCALE = 3f
+
+        /** 双击画面中间多大范围算"中央"，其余区域保持快退/快进 */
+        private const val DOUBLE_TAP_CENTER_RATIO = 1f / 3f
+    }
+
     private var episodeList: TextView? = null
     private var playbackSpeed: TextView? = null
     private var playSpeed: Float = 1.0f
     private var btnNext: ImageView? = null
+    private var btnPrev: ImageView? = null
     private var btnSettings: ImageView? = null
     private var tipView: TextView? = null
     private var isChanging = false
     private var isLongPressSpeed = false
+
+    // 快捷设置面板
+    private var settingsPanel: View? = null
+    private var rowDanmaku: View? = null
+    private var switchDanmaku: SwitchCompat? = null
+    private var seekVideoScale: SeekBar? = null
+    private var tvVideoScale: TextView? = null
+    private var ratioViews: List<Pair<Int, TextView>> = emptyList()
+    private var btnResetScreen: View? = null
+
+    // 全屏状态栏（时间/电量）
+    private var tvClock: TextView? = null
+    private var batteryView: VideoBatteryView? = null
+    private val statusHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val clockFormat by lazy { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    private val statusRunnable = object : Runnable {
+        override fun run() {
+            updateStatusInfo()
+            statusHandler.postDelayed(this, 15_000L)
+        }
+    }
+
+    // 双指捏合缩放
+    private var isPinching = false
+    private var transformListenerAttached = false
+    private val scaleGestureDetector by lazy {
+        ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                setVideoScale(VideoPlay.videoScale * detector.scaleFactor, fromPinch = true)
+                return true
+            }
+        })
+    }
 
     private var mParser: BaseDanmakuParser? = null // 解析器对象
     private var mDanmakuView: DanmakuView? = null // 弹幕view
@@ -113,9 +183,17 @@ class VideoPlayer : StandardGSYVideoPlayer {
                 getContext().applicationContext,
                 object : GestureDetector.SimpleOnGestureListener() {
                     override fun onDoubleTap(e: MotionEvent): Boolean {
+                        // 全屏画面中央双击：暂停/播放；两侧仍保持快退/快进
+                        val screenWidth = width.toFloat()
+                        if (mIfCurrentIsFullscreen &&
+                            e.x > screenWidth * DOUBLE_TAP_CENTER_RATIO &&
+                            e.x < screenWidth * (1 - DOUBLE_TAP_CENTER_RATIO)
+                        ) {
+                            togglePlayPauseByDoubleTap()
+                            return true
+                        }
                         // 双击快退/快进功能
                         if (VideoPlay.doubleTapSeekEnabled && mHadPlay && mCurrentState == CURRENT_STATE_PLAYING) {
-                            val screenWidth = width.toFloat()
                             val currentPosition = getCurrentPositionWhenPlaying()
                             val seekSeconds = VideoPlay.doubleTapSeekSeconds
 
@@ -297,6 +375,21 @@ class VideoPlayer : StandardGSYVideoPlayer {
             }
         }
         onPrepareDanmaku(this)
+        // 渲染视图此时才测量完成，画面比例/缩放要在这之后再应用
+        post {
+            attachTransformLayoutListener()
+            applyVideoTransform()
+        }
+    }
+
+    /** 横竖屏切换/窗口尺寸变化后渲染视图大小会变，"铺满"需要重新计算倍率 */
+    private fun attachTransformLayoutListener() {
+        if (transformListenerAttached) return
+        val renderView = mTextureView?.getShowView() ?: return
+        transformListenerAttached = true
+        renderView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyVideoTransform()
+        }
     }
     private fun onPrepareDanmaku(gsyVideoPlayer: VideoPlayer) {
         val view = gsyVideoPlayer.mDanmakuView
@@ -413,7 +506,7 @@ class VideoPlayer : StandardGSYVideoPlayer {
         }
         btnSettings = findViewById(R.id.iv_settings)
         btnSettings?.setOnClickListener {
-            showSettingsDialog()
+            toggleSettingsPanel()
         }
         tipView = findViewById(R.id.tip_view)
         if (mIfCurrentIsFullscreen && !VideoPlay.fullBottomProgressBar) {
@@ -421,13 +514,27 @@ class VideoPlayer : StandardGSYVideoPlayer {
         }
         // 初始化全屏快捷跳转按钮
         initQuickJumpButtons()
+        // initView 是在父类构造期间调用的，此时子类自己的字段还没初始化，
+        // 用到这些字段的装配（设置面板、全屏控件、画面变换）必须延后到视图挂载后
+        post {
+            initSettingsPanel()
+            initResetScreenButton()
+            // 全屏专属控件：旋转屏幕、时间电量
+            initFullscreenExtras()
+            applyVideoTransform()
+        }
         // 切换选集
         episodeList = findViewById(R.id.episode_list)
         btnNext = findViewById(R.id.next)
+        btnPrev = findViewById(R.id.prev)
         if (VideoPlay.episodes == null) {
             episodeList?.visibility = GONE
             btnNext?.visibility = GONE
+            btnPrev?.visibility = GONE
             return
+        }
+        btnPrev?.setOnClickListener {
+            VideoPlay.upDurIndex(-1, this)
         }
         episodeList?.setOnClickListener {
             if (mHadPlay && !isChanging) {
@@ -490,12 +597,288 @@ class VideoPlayer : StandardGSYVideoPlayer {
      */
     private fun performQuickJump(minutes: Int) {
         if (!mHadPlay) return
-        val currentPosition = getCurrentPositionWhenPlaying()
         val duration = getDuration()
+        // 直播/时长未知时 duration 为 0 或负数，coerceIn 的区间非法会抛异常，直接不跳转
+        if (duration <= 0) return
+        val currentPosition = getCurrentPositionWhenPlaying()
         val jumpMs = minutes * 60 * 1000L
-        val newPosition = (currentPosition + jumpMs).coerceIn(0, duration)
+        val newPosition = (currentPosition + jumpMs).coerceIn(0L, duration)
         seekTo(newPosition)
         showOverlayTip("${if (minutes > 0) "+" else ""}${minutes}分", 1000)
+    }
+
+    /* ---------------- 快捷设置面板 ---------------- */
+
+    private fun initSettingsPanel() {
+        settingsPanel = findViewById(R.id.settings_panel)
+        rowDanmaku = findViewById(R.id.row_danmaku)
+        switchDanmaku = findViewById<SwitchCompat>(R.id.switch_danmaku)?.also { switch ->
+            switch.setOnCheckedChangeListener { _, isChecked ->
+                VideoPlay.danmakuShow = isChecked
+                resolveDanmakuShow()
+            }
+        }
+        tvVideoScale = findViewById(R.id.tv_scale_value)
+        seekVideoScale = findViewById<SeekBar>(R.id.seek_scale)?.also { seekBar ->
+            seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser) setVideoScale(progress / 100f)
+                }
+
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
+            })
+        }
+        val ratioDefault = findViewById<TextView>(R.id.ratio_default)
+        val ratio16v9 = findViewById<TextView>(R.id.ratio_16_9)
+        val ratio4v3 = findViewById<TextView>(R.id.ratio_4_3)
+        val ratioFill = findViewById<TextView>(R.id.ratio_fill)
+        ratioViews = listOfNotNull(
+            ratioDefault?.let { ASPECT_AUTO to it },
+            ratio16v9?.let { ASPECT_16_9 to it },
+            ratio4v3?.let { ASPECT_4_3 to it },
+            ratioFill?.let { ASPECT_FILL to it },
+        )
+        ratioViews.forEach { (aspect, view) ->
+            view.setOnClickListener { setVideoAspect(aspect) }
+        }
+        findViewById<View>(R.id.tv_more_settings)?.setOnClickListener {
+            hideSettingsPanel()
+            showSettingsDialog()
+        }
+        upSettingsPanel()
+    }
+
+    private fun toggleSettingsPanel() {
+        if (settingsPanel?.visibility == VISIBLE) {
+            hideSettingsPanel()
+        } else {
+            showSettingsPanel()
+        }
+    }
+
+    private fun showSettingsPanel() {
+        upSettingsPanel()
+        settingsPanel?.visibility = VISIBLE
+        // 面板会盖住还原按钮，先收起来
+        updateResetScreenButton()
+        // 面板打开期间别让控制栏自动收起，否则会出现"面板还在、底栏没了"
+        cancelDismissControlViewTimer()
+    }
+
+    private fun hideSettingsPanel() {
+        if (settingsPanel?.visibility != VISIBLE) return
+        settingsPanel?.visibility = GONE
+        updateResetScreenButton()
+        startDismissControlViewTimer()
+    }
+
+    /** 刷新面板上与播放器状态相关的显示 */
+    private fun upSettingsPanel() {
+        val hasDanmaku = !(VideoPlay.danmakuFile == null && VideoPlay.danmakuStr.isNullOrBlank())
+        rowDanmaku?.visibility = if (hasDanmaku) VISIBLE else GONE
+        switchDanmaku?.isChecked = VideoPlay.danmakuShow
+        updateScaleViews()
+        val accent = context.accentColor
+        ratioViews.forEach { (aspect, view) ->
+            val selected = aspect == VideoPlay.videoAspect
+            view.setTextColor(if (selected) accent else Color.WHITE)
+            if (selected) {
+                view.setBackgroundResource(R.drawable.video_ratio_bg)
+            } else {
+                view.background = null
+            }
+        }
+    }
+
+    private fun updateScaleViews() {
+        val percent = (VideoPlay.videoScale * 100).toInt()
+        seekVideoScale?.progress = percent.coerceIn(0, seekVideoScale?.max ?: 300)
+        tvVideoScale?.text = "$percent%"
+    }
+
+    private fun setVideoAspect(aspect: Int) {
+        VideoPlay.videoAspect = aspect
+        applyVideoTransform()
+        upSettingsPanel()
+        updateResetScreenButton()
+    }
+
+    /* ---------------- 画面还原 ---------------- */
+
+    private fun initResetScreenButton() {
+        btnResetScreen = findViewById<View>(R.id.btn_reset_screen)?.also { view ->
+            view.setOnClickListener { resetVideoTransform() }
+        }
+        updateResetScreenButton()
+    }
+
+    /** 画面被缩放或改成非自适应比例后才显示"还原屏幕" */
+    private fun updateResetScreenButton() {
+        val modified = abs(VideoPlay.videoScale - 1f) > 0.001f ||
+            VideoPlay.videoAspect != ASPECT_AUTO
+        btnResetScreen?.visibility = if (modified && settingsPanel?.visibility != VISIBLE) {
+            VISIBLE
+        } else {
+            GONE
+        }
+    }
+
+    private fun resetVideoTransform() {
+        VideoPlay.videoScale = 1f
+        VideoPlay.videoAspect = ASPECT_AUTO
+        applyVideoTransform()
+        upSettingsPanel()
+        updateResetScreenButton()
+        showOverlayTip()
+    }
+
+    /**
+     * 调整画面大小。[fromPinch] 为 true 表示来自双指捏合，需要同步回面板滑杆。
+     */
+    private fun setVideoScale(scale: Float, fromPinch: Boolean = false) {
+        VideoPlay.videoScale = scale.coerceIn(MIN_VIDEO_SCALE, MAX_VIDEO_SCALE)
+        applyVideoTransform()
+        val percent = (VideoPlay.videoScale * 100).toInt()
+        // 滑杆拖动时文本必须立刻跟着变；捏合时再把倍率回写到滑杆
+        tvVideoScale?.text = "$percent%"
+        if (fromPinch) {
+            seekVideoScale?.progress = percent.coerceIn(0, seekVideoScale?.max ?: 300)
+            showOverlayTip("$percent%", 800)
+        }
+        updateResetScreenButton()
+    }
+
+    /**
+     * 把画面比例与缩放倍率作用到渲染视图上。
+     * 注意只能用 View 的 scale，TextureView 的 setTransform 只在视图内部缩放，铺不满容器。
+     */
+    private fun applyVideoTransform() {
+        // 还原按钮的显隐跟着倍率/比例走，渲染视图还没就绪也要更新
+        updateResetScreenButton()
+        val renderView = mTextureView?.getShowView() ?: return
+        val parentView = renderView.parent as? View ?: return
+        val parentWidth = parentView.width.toFloat()
+        val parentHeight = parentView.height.toFloat()
+        val viewWidth = renderView.width.toFloat()
+        val viewHeight = renderView.height.toFloat()
+        if (parentWidth <= 0f || parentHeight <= 0f || viewWidth <= 0f || viewHeight <= 0f) return
+        var scaleX = 1f
+        var scaleY = 1f
+        val viewAspect = viewWidth / viewHeight
+        when (VideoPlay.videoAspect) {
+            ASPECT_16_9 -> scaleY = viewAspect / (16f / 9f)
+            ASPECT_4_3 -> scaleY = viewAspect / (4f / 3f)
+            ASPECT_FILL -> {
+                val fillScale = maxOf(parentWidth / viewWidth, parentHeight / viewHeight)
+                scaleX = fillScale
+                scaleY = fillScale
+            }
+        }
+        val userScale = VideoPlay.videoScale.coerceIn(MIN_VIDEO_SCALE, MAX_VIDEO_SCALE)
+        renderView.scaleX = scaleX * userScale
+        renderView.scaleY = scaleY * userScale
+    }
+
+    /* ---------------- 双指捏合缩放 ---------------- */
+
+    override fun onTouch(v: View?, event: MotionEvent?): Boolean {
+        if (event == null) return super.onTouch(v, event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                if (event.pointerCount >= 2) {
+                    isPinching = true
+                    // 单指手势还停在进行中（如拖动进度），先收尾再交给缩放
+                    if (mChangePosition || mChangeVolume || mBrightness) {
+                        touchSurfaceUp()
+                    }
+                }
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (isPinching) {
+                    isPinching = false
+                    showOverlayTip()
+                }
+            }
+        }
+        if (isPinching) {
+            scaleGestureDetector.onTouchEvent(event)
+            return true
+        }
+        return super.onTouch(v, event)
+    }
+
+    /* ---------------- 全屏专属控件 ---------------- */
+
+    private fun initFullscreenExtras() {
+        if (!mIfCurrentIsFullscreen) return
+        findViewById<ImageView>(R.id.rotate_screen)?.setOnClickListener {
+            rotateFullscreen()
+        }
+        tvClock = findViewById(R.id.tv_clock)
+        batteryView = findViewById(R.id.battery_indicator)
+        startStatusTimer()
+    }
+
+    private fun startStatusTimer() {
+        statusHandler.removeCallbacks(statusRunnable)
+        statusRunnable.run()
+    }
+
+    /** 全屏下在纵向与横向之间切换 */
+    private fun rotateFullscreen() {
+        val activity = CommonUtil.scanForActivity(context) ?: return
+        val isLandscape =
+            activity.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        activity.requestedOrientation = if (isLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
+
+    private fun updateStatusInfo() {
+        tvClock?.text = clockFormat.format(Date())
+        batteryView?.percent = batteryPercent()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun batteryPercent(): Int {
+        val manager = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        manager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.let {
+            if (it in 0..100) return it
+        }
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        return if (level >= 0 && scale > 0) level * 100 / scale else -1
+    }
+
+    private fun stopStatusTimer() {
+        statusHandler.removeCallbacks(statusRunnable)
+    }
+
+    /* ---------------- 双击中央暂停/播放 ---------------- */
+
+    private fun togglePlayPauseByDoubleTap() {
+        if (!mHadPlay) return
+        clickStartIcon()
+        val playing = mCurrentState == CURRENT_STATE_PLAYING
+        showOverlayTip(
+            context.getString(if (playing) R.string.video_playing else R.string.video_paused),
+            800,
+        )
+    }
+
+    /** 单击：面板开着时先收面板，否则走原生控制栏显隐 */
+    public override fun onClickUiToggle(e: MotionEvent?) {
+        if (settingsPanel?.visibility == VISIBLE) {
+            hideSettingsPanel()
+            return
+        }
+        super.onClickUiToggle(e)
     }
 
     override fun setUp(url: String?, cacheWithPlay: Boolean, cachePath: File?, title: String?): Boolean {
@@ -579,13 +962,17 @@ class VideoPlayer : StandardGSYVideoPlayer {
 
     private fun resolveDanmakuShow() {
         post {
-            if (VideoPlay.danmakuShow) {
-                if (!mDanmakuView!!.isShown) mDanmakuView!!.show()
-                mToggleDanmaku?.text = "关弹幕"
-            } else {
-                if (mDanmakuView!!.isShown) mDanmakuView!!.hide()
-                mToggleDanmaku?.text = "开弹幕"
+            val show = VideoPlay.danmakuShow
+            mDanmakuView?.let { view ->
+                if (show) {
+                    if (!view.isShown) view.show()
+                } else {
+                    if (view.isShown) view.hide()
+                }
             }
+            mToggleDanmaku?.text = if (show) "关弹幕" else "开弹幕"
+            // 面板里的弹幕开关与播放器状态保持一致
+            switchDanmaku?.isChecked = show
         }
     }
 
@@ -750,6 +1137,13 @@ class VideoPlayer : StandardGSYVideoPlayer {
     override fun release() {
         super.release()
         releaseDanmaku(this)
+        stopStatusTimer()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        // 状态栏的定时刷新必须随视图销毁停掉，否则 Handler 会一直持有这个播放器
+        stopStatusTimer()
     }
 
     /**********以下重载GSYVideoPlayer的GSYVideoViewBridge相关实现***********/

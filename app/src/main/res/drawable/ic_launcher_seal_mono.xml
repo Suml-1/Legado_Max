@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 印鉴单色层：印面底色不参与，只保留印边与书页 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M24,14h60a10,10 0 0,1 10,10v60a10,10 0 0,1 -10,10h-60a10,10 0 0,1 -10,-10v-60a10,10 0 0,1 10,-10z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.4" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M52.5,38c-6.5,-2.6 -16,-3.2 -23,-1v36c7,-2.2 16.5,-1.6 23,1z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M55.5,38c6.5,-2.6 16,-3.2 23,-1v36c-7,-2.2 -16.5,-1.6 -23,1z" />
+</vector>

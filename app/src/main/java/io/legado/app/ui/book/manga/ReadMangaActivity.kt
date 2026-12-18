@@ -17,10 +17,8 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
+import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.bumptech.glide.integration.recyclerview.RecyclerViewPreloader
-import com.bumptech.glide.request.target.Target.SIZE_ORIGINAL
-import com.bumptech.glide.util.FixedPreloadSizeProvider
 import io.legado.app.BuildConfig
 import io.legado.app.R
 import io.legado.app.base.VMBaseActivity
@@ -85,9 +83,14 @@ import kotlinx.coroutines.withContext
 import java.text.DecimalFormat
 import kotlin.math.ceil
 
-class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewModel>(),
-    ReadManga.Callback, ChangeBookSourceDialog.CallBack, MangaMenu.CallBack,
-    MangaColorFilterDialog.Callback, ScrollTimer.ScrollCallback, MangaEpaperDialog.Callback,
+class ReadMangaActivity :
+    VMBaseActivity<ActivityMangaBinding, ReadMangaViewModel>(),
+    ReadManga.Callback,
+    ChangeBookSourceDialog.CallBack,
+    MangaMenu.CallBack,
+    MangaColorFilterDialog.Callback,
+    ScrollTimer.ScrollCallback,
+    MangaEpaperDialog.Callback,
     MangaQuickSettingDialog.Callback {
 
     private val mLayoutManager by lazy {
@@ -97,12 +100,13 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         MangaAdapter(this)
     }
 
-    private val mSizeProvider by lazy {
-        FixedPreloadSizeProvider<Any>(resources.displayMetrics.widthPixels, SIZE_ORIGINAL)
-    }
-
     private val mPagerSnapHelper: PagerSnapHelper by lazy {
         PagerSnapHelper()
+    }
+
+    /** 图片预取：直接写书籍图片缓存，与页面显示共用同一份数据 */
+    private val mImagePrefetcher by lazy {
+        MangaImagePrefetcher(lifecycleScope)
     }
 
     private lateinit var mMangaFooterConfig: MangaFooterConfig
@@ -110,13 +114,17 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     private var mMenu: Menu? = null
 
-    private var mRecyclerViewPreloader: RecyclerViewPreloader<Any>? = null
-
     private val networkChangedListener by lazy {
         NetworkChangedListener(this)
     }
 
     private var justInitData: Boolean = false
+
+    /** 上次的首个可见项位置，用于判断阅读方向（对日漫右开也成立） */
+    private var lastFirstVisibleItem = -1
+
+    /** 页面比例缓存当前归属的书 */
+    private var ratiosBookUrl: String? = null
     private var syncDialog: AlertDialog? = null
     private val mScrollTimer by lazy {
         ScrollTimer(this, binding.recyclerView, lifecycleScope).apply {
@@ -137,7 +145,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         }
     }
 
-    //打开目录返回选择章节返回结果
+    // 打开目录返回选择章节返回结果
     private val tocActivity = registerForActivityResult(TocActivityResult()) {
         it?.let {
             viewModel.openChapter(it[0] as Int, it[1] as Int)
@@ -217,9 +225,15 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             itemAnimator = null
             layoutManager = mLayoutManager
             setHasFixedSize(true)
+            // 多留几页在 ViewHolder 缓存里，配合图片内存缓存，回看时不必重新绑定+解码
+            setItemViewCacheSize(4)
             setDisableClickScroll(AppConfig.disableClickScroll)
             setDisableMangaScale(AppConfig.disableMangaScale)
-            setRecyclerViewPreloader(AppConfig.mangaPreDownloadNum)
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    prefetchByScroll()
+                }
+            })
             setPreScrollListener { _, _, _, position ->
                 if (mAdapter.isNotEmpty()) {
                     val item = mAdapter.getItem(position)
@@ -275,7 +289,16 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             val list = data.items
             val curFinish = data.curFinish
             val nextFinish = data.nextFinish
+            val bookUrl = ReadManga.book?.bookUrl
+            if (bookUrl != null && bookUrl != ratiosBookUrl) {
+                // 换书后旧书的页面比例不再有意义，清掉避免脏数据参与平均
+                MangaRatios.clear()
+                ratiosBookUrl = bookUrl
+            }
             mAdapter.submitList(list) {
+                if (curFinish) {
+                    prefetchFirstScreen(pos)
+                }
                 if (loadingViewVisible && curFinish) {
                     binding.infobar.isVisible = true
                     upInfoBar(list[pos])
@@ -284,7 +307,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                     loadMoreView.visible()
                     binding.mangaMenu.upBookView()
                     binding.mangaMenu.upSeekBar(
-                        ReadManga.durChapterPos, ReadManga.curMangaChapter!!.imageCount
+                        ReadManga.durChapterPos,
+                        ReadManga.curMangaChapter!!.imageCount,
                     )
                 }
 
@@ -324,14 +348,14 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                 if (!hidePageNumberLabel) {
                     mLabelBuilder.append(getString(R.string.manga_check_page_number))
                 }
-                mLabelBuilder.append("${chapterPos + 1}/${imageCount}").append(" ")
+                mLabelBuilder.append("${chapterPos + 1}/$imageCount").append(" ")
             }
 
             if (!hideChapter) {
                 if (!hideChapterLabel) {
                     mLabelBuilder.append(getString(R.string.manga_check_chapter))
                 }
-                mLabelBuilder.append("${chapterIndex + 1}/${chapterSize}").append(" ")
+                mLabelBuilder.append("${chapterIndex + 1}/$chapterSize").append(" ")
             }
 
             if (!hideProgressRatio) {
@@ -346,7 +370,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                     var percent =
                         df.format(
                             chapterIndex * 1.0f / chapterSize + 1.0f /
-                                    chapterSize * (chapterPos + 1) / imageCount.toDouble()
+                                chapterSize * (chapterPos + 1) / imageCount.toDouble(),
                         )
                     if (percent == "100.0%" && (chapterIndex + 1 != chapterSize || chapterPos + 1 != imageCount)) {
                         percent = "99.9%"
@@ -357,7 +381,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             }
         }
         binding.infobar.update(
-            if (mLabelBuilder.isEmpty()) "" else mLabelBuilder.toString()
+            if (mLabelBuilder.isEmpty()) "" else mLabelBuilder.toString(),
         )
     }
 
@@ -416,11 +440,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
     override fun onDestroy() {
         ReadManga.unregister(this)
-        // 关闭页面时停止预加载监听，避免销毁后滚动/预加载回调继续访问 Activity。
-        mRecyclerViewPreloader?.let {
-            binding.recyclerView.removeOnScrollListener(it)
-            mRecyclerViewPreloader = null
-        }
+        // 退出页面时停止预取，避免销毁后仍在下图
+        mImagePrefetcher.clear()
         binding.recyclerView.adapter = null
         super.onDestroy()
     }
@@ -530,11 +551,12 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
                 showNumberPickerDialog(
                     0,
                     getString(R.string.pre_download),
-                    AppConfig.mangaPreDownloadNum
+                    AppConfig.mangaPreDownloadNum,
                 ) {
                     AppConfig.mangaPreDownloadNum = it
                     item.title = getString(R.string.pre_download_m, it)
-                    setRecyclerViewPreloader(it)
+                    // 新数量在下一次滚动/换章时生效，正在跑的预取先停掉
+                    mImagePrefetcher.clear()
                 }
             }
 
@@ -556,8 +578,9 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
 
             R.id.menu_manga_auto_page_speed -> {
                 showNumberPickerDialog(
-                    1, getString(R.string.setting_manga_auto_page_speed),
-                    AppConfig.mangaAutoPageSpeed
+                    1,
+                    getString(R.string.setting_manga_auto_page_speed),
+                    AppConfig.mangaAutoPageSpeed,
                 ) {
                     AppConfig.mangaAutoPageSpeed = it
                     item.title = getString(R.string.manga_auto_page_speed, it)
@@ -774,7 +797,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             mScrollTimer.isEnabledPage = !menuIsVisible
         }
     }
-    //处理按键事件
+
+    // 处理按键事件
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val keyCode = event.keyCode
         val action = event.action
@@ -792,18 +816,43 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         }
         return super.dispatchKeyEvent(event)
     }
-    //设置RecyclerView的预加载器
-    private fun setRecyclerViewPreloader(maxPreload: Int) {
-        if (mRecyclerViewPreloader != null) {
-            binding.recyclerView.removeOnScrollListener(mRecyclerViewPreloader!!)
+
+    /**
+     * 按阅读方向预取后面/前面的页面。
+     *
+     * 方向用「首个可见项位置相对上次的增减」判断，而不是 dx/dy 的正负：
+     * 日漫从右往左翻（reverseLayout）时 dx 的符号与非日漫相反，按 dx 判方向会把预取打到已读的一侧。
+     */
+    private fun prefetchByScroll() {
+        if (mAdapter.isEmpty()) return
+        val first = mLayoutManager.findFirstVisibleItemPosition()
+        val last = mLayoutManager.findLastVisibleItemPosition()
+        if (first < 0 || last < 0) return
+        val forward = lastFirstVisibleItem < 0 || first >= lastFirstVisibleItem
+        lastFirstVisibleItem = first
+        val count = AppConfig.mangaPreDownloadNum.coerceAtLeast(1)
+        val positions = if (forward) {
+            (last + 1)..(last + count)
+        } else {
+            (first - 1) downTo (first - count)
         }
-        mRecyclerViewPreloader = RecyclerViewPreloader(
-            // 预加载不需要 Activity 生命周期，避免退出页面后 Glide 拒绝启动请求。
-            Glide.with(applicationContext), mAdapter, mSizeProvider, maxPreload
-        )
-        binding.recyclerView.addOnScrollListener(mRecyclerViewPreloader!!)
+        mImagePrefetcher.prefetch(mAdapter.getItems(), positions)
     }
-    //设置是否启用水平滚动
+
+    /**
+     * 首屏预热：章节内容一就绪就开始下当前页附近的图。
+     *
+     * 不这么做的话，首图要等 RecyclerView 绑定（含布局）之后才开始下载，
+     * 前面几百毫秒的启动时间被白白浪费。
+     */
+    private fun prefetchFirstScreen(pos: Int) {
+        // 首屏最多预热 5 张：再多也只是把流量花在用户可能不会看的页上
+        val count = AppConfig.mangaPreDownloadNum.coerceIn(1, 5)
+        lastFirstVisibleItem = pos
+        mImagePrefetcher.prefetch(mAdapter.getItems(), pos until (pos + count))
+    }
+
+    // 设置是否启用水平滚动
     private fun setHorizontalScroll(enable: Boolean) {
         mAdapter.isHorizontal = enable
         if (enable) {
@@ -822,7 +871,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
             mLayoutManager.orientation = LinearLayoutManager.VERTICAL
         }
     }
-    //更新菜单视图
+
+    // 更新菜单视图
     @SuppressLint("StringFormatMatches")
     private fun upMenu(menu: Menu) {
         this.mMenu = menu
@@ -835,7 +885,8 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
         menu.findItem(R.id.menu_enable_auto_page).isChecked = enableAutoScrollPage
         menu.findItem(R.id.menu_enable_auto_scroll).isChecked = enableAutoScroll
         menu.findItem(R.id.menu_manga_auto_page_speed).isVisible =
-            enableAutoScrollPage || enableAutoScroll
+            enableAutoScrollPage ||
+            enableAutoScroll
         menu.findItem(R.id.menu_enable_horizontal_scroll).isChecked =
             AppConfig.enableMangaHorizontalScroll
         menu.findItem(R.id.menu_epaper_manga).isChecked = AppConfig.enableMangaEInk
@@ -1005,7 +1056,7 @@ class ReadMangaActivity : VMBaseActivity<ActivityMangaBinding, ReadMangaViewMode
     }
 
     override fun onMangaPreloadChanged() {
-        setRecyclerViewPreloader(AppConfig.mangaPreDownloadNum)
+        mImagePrefetcher.clear()
         mMenu?.findItem(R.id.menu_pre_manga_number)?.title =
             getString(R.string.pre_download_m, AppConfig.mangaPreDownloadNum)
     }

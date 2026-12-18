@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 折页单色层：书页与缎带合并为一个剪影 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M52,38c-7,-2.8 -17.5,-3.4 -26,-1v33c8.5,-2.4 19,-1.8 26,1z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,38c7,-2.8 17.5,-3.4 26,-1v33c-8.5,-2.4 -19,-1.8 -26,1z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50.6,41h6.8v38l-3.4,-5.6l-3.4,5.6z" />
+</vector>

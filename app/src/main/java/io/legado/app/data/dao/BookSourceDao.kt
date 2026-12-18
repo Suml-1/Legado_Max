@@ -30,54 +30,54 @@ interface BookSourceDao {
 
     @Query(
         """select bp.*
-        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl 
+        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl
         where b.bookSourceName like '%' || :searchKey || '%'
         or b.bookSourceGroup like '%' || :searchKey || '%'
         or b.bookSourceUrl like '%' || :searchKey || '%'
-        or b.bookSourceComment like '%' || :searchKey || '%' 
-        order by b.customOrder asc"""
+        or b.bookSourceComment like '%' || :searchKey || '%'
+        order by b.customOrder asc""",
     )
     fun flowSearch(searchKey: String): Flow<List<BookSourcePart>>
 
     @Query(
-        """select * from book_sources 
+        """select * from book_sources
         where bookSourceName like '%' || :searchKey || '%'
         or bookSourceGroup like '%' || :searchKey || '%'
         or bookSourceUrl like '%' || :searchKey || '%'
-        or bookSourceComment like '%' || :searchKey || '%' 
-        order by customOrder asc"""
+        or bookSourceComment like '%' || :searchKey || '%'
+        order by customOrder asc""",
     )
     fun search(searchKey: String): List<BookSource>
 
     @Query(
         """select bp.*
-        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl 
-        where b.enabled = 1 
-        and (b.bookSourceName like '%' || :searchKey || '%' 
-        or b.bookSourceGroup like '%' || :searchKey || '%' 
-        or b.bookSourceUrl like '%' || :searchKey || '%'  
+        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl
+        where b.enabled = 1
+        and (b.bookSourceName like '%' || :searchKey || '%'
+        or b.bookSourceGroup like '%' || :searchKey || '%'
+        or b.bookSourceUrl like '%' || :searchKey || '%'
         or b.bookSourceComment like '%' || :searchKey || '%')
-        order by b.customOrder asc"""
+        order by b.customOrder asc""",
     )
     fun flowSearchEnabled(searchKey: String): Flow<List<BookSourcePart>>
 
     @Query(
-        """select * from book_sources_part 
+        """select * from book_sources_part
         where bookSourceGroup = :searchKey
-        or bookSourceGroup like :searchKey || ',%' 
+        or bookSourceGroup like :searchKey || ',%'
         or bookSourceGroup like  '%,' || :searchKey
-        or bookSourceGroup like  '%,' || :searchKey || ',%' 
-        order by customOrder asc"""
+        or bookSourceGroup like  '%,' || :searchKey || ',%'
+        order by customOrder asc""",
     )
     fun flowGroupSearch(searchKey: String): Flow<List<BookSourcePart>>
 
     @Query(
-        """select * from book_sources 
+        """select * from book_sources
         where bookSourceGroup = :searchKey
-        or bookSourceGroup like :searchKey || ',%' 
+        or bookSourceGroup like :searchKey || ',%'
         or bookSourceGroup like  '%,' || :searchKey
-        or bookSourceGroup like  '%,' || :searchKey || ',%' 
-        order by customOrder asc"""
+        or bookSourceGroup like  '%,' || :searchKey || ',%'
+        order by customOrder asc""",
     )
     fun groupSearch(searchKey: String): List<BookSource>
 
@@ -88,8 +88,8 @@ interface BookSourceDao {
     fun flowDisabled(): Flow<List<BookSourcePart>>
 
     @Query(
-        """select * from book_sources_part 
-        where enabledExplore = 1 and hasExploreUrl = 1 order by customOrder asc"""
+        """select * from book_sources_part
+        where enabledExplore = 1 and hasExploreUrl = 1 order by customOrder asc""",
     )
     fun flowExplore(): Flow<List<BookSourcePart>>
 
@@ -97,9 +97,9 @@ interface BookSourceDao {
     fun flowLogin(): Flow<List<BookSourcePart>>
 
     @Query(
-        """select * from book_sources_part 
+        """select * from book_sources_part
         where bookSourceGroup is null or bookSourceGroup = '' or bookSourceGroup like '%未分组%'
-        order by customOrder asc"""
+        order by customOrder asc""",
     )
     fun flowNoGroup(): Flow<List<BookSourcePart>>
 
@@ -109,25 +109,39 @@ interface BookSourceDao {
     @Query("select * from book_sources_part where enabledExplore = 0 order by customOrder asc")
     fun flowDisabledExplore(): Flow<List<BookSourcePart>>
 
+    /**
+     * 书架中没有任何书籍来自该书源。
+     * 条件依赖 books 表，Room 会同时观察 books 与 book_sources_part 视图，
+     * 书架增删书籍后该查询会自动失效重发。
+     */
     @Query(
-        """select * from book_sources_part 
-        where enabledExplore = 1 
-        and hasExploreUrl = 1 
-        and (bookSourceGroup like '%' || :key || '%' 
-            or bookSourceName like '%' || :key || '%') 
-        order by customOrder asc"""
+        """select * from book_sources_part
+        where not exists (
+            select 1 from books where books.origin = book_sources_part.bookSourceUrl
+        )
+        order by customOrder asc""",
+    )
+    fun flowNotInBookshelf(): Flow<List<BookSourcePart>>
+
+    @Query(
+        """select * from book_sources_part
+        where enabledExplore = 1
+        and hasExploreUrl = 1
+        and (bookSourceGroup like '%' || :key || '%'
+            or bookSourceName like '%' || :key || '%')
+        order by customOrder asc""",
     )
     fun flowExplore(key: String): Flow<List<BookSourcePart>>
 
     @Query(
-        """select * from book_sources_part 
-        where enabledExplore = 1 
-        and hasExploreUrl = 1 
+        """select * from book_sources_part
+        where enabledExplore = 1
+        and hasExploreUrl = 1
         and (bookSourceGroup = :key
-            or bookSourceGroup like :key || ',%' 
+            or bookSourceGroup like :key || ',%'
             or bookSourceGroup like  '%,' || :key
-            or bookSourceGroup like  '%,' || :key || ',%') 
-        order by customOrder asc"""
+            or bookSourceGroup like  '%,' || :key || ',%')
+        order by customOrder asc""",
     )
     fun flowGroupExplore(key: String): Flow<List<BookSourcePart>>
 
@@ -135,45 +149,45 @@ interface BookSourceDao {
     fun flowGroupsUnProcessed(): Flow<List<String>>
 
     @Query(
-        """select distinct bookSourceGroup from book_sources 
-        where enabled = 1 and trim(bookSourceGroup) <> ''"""
+        """select distinct bookSourceGroup from book_sources
+        where enabled = 1 and trim(bookSourceGroup) <> ''""",
     )
     fun flowEnabledGroupsUnProcessed(): Flow<List<String>>
 
     @Query(
-        """select distinct bookSourceGroup from book_sources 
-        where enabledExplore = 1 
-        and trim(exploreUrl) <> '' 
+        """select distinct bookSourceGroup from book_sources
+        where enabledExplore = 1
+        and trim(exploreUrl) <> ''
         and trim(bookSourceGroup) <> ''
-        order by customOrder"""
+        order by customOrder""",
     )
     fun flowExploreGroupsUnProcessed(): Flow<List<String>>
 
     @Query(
-        """select * from book_sources 
-        where bookSourceGroup like '%' || :group || '%' order by customOrder asc"""
+        """select * from book_sources
+        where bookSourceGroup like '%' || :group || '%' order by customOrder asc""",
     )
     fun getByGroup(group: String): List<BookSource>
 
     @Query(
-        """select * from book_sources 
-        where enabled = 1 
+        """select * from book_sources
+        where enabled = 1
         and (bookSourceGroup = :group
-            or bookSourceGroup like :group || ',%' 
+            or bookSourceGroup like :group || ',%'
             or bookSourceGroup like  '%,' || :group
             or bookSourceGroup like  '%,' || :group || ',%')
-        order by customOrder asc"""
+        order by customOrder asc""",
     )
     fun getEnabledByGroup(group: String): List<BookSource>
 
     @Query(
-        """select * from book_sources_part 
-        where enabled = 1 
+        """select * from book_sources_part
+        where enabled = 1
         and (bookSourceGroup = :group
-            or bookSourceGroup like :group || ',%' 
+            or bookSourceGroup like :group || ',%'
             or bookSourceGroup like  '%,' || :group
             or bookSourceGroup like  '%,' || :group || ',%')
-        order by customOrder asc"""
+        order by customOrder asc""",
     )
     fun getEnabledPartByGroup(group: String): List<BookSourcePart>
 
@@ -183,13 +197,13 @@ interface BookSourceDao {
             or bookSourceGroup like :group || ',%'
             or bookSourceGroup like  '%,' || :group
             or bookSourceGroup like  '%,' || :group || ',%'
-        order by customOrder asc"""
+        order by customOrder asc""",
     )
     fun getPartByGroup(group: String): List<BookSourcePart>
 
     @Query(
-        """select * from book_sources 
-        where bookUrlPattern != 'NONE' and bookSourceType = :type order by customOrder asc"""
+        """select * from book_sources
+        where bookUrlPattern != 'NONE' and bookSourceType = :type order by customOrder asc""",
     )
     fun getEnabledByType(type: Int): List<BookSource>
 
@@ -197,12 +211,12 @@ interface BookSourceDao {
     fun getBookSourceAddBook(baseUrl: String): BookSource?
 
     @get:Query(
-        """select bp.* 
+        """select bp.*
         from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl
-        where b.enabled = 1 
-        and trim(b.bookUrlPattern) <> '' 
-        and trim(b.bookUrlPattern) <> 'NONE' 
-        order by b.customOrder"""
+        where b.enabled = 1
+        and trim(b.bookUrlPattern) <> ''
+        and trim(b.bookUrlPattern) <> 'NONE'
+        order by b.customOrder""",
     )
     val hasBookUrlPattern: List<BookSourcePart>
 
@@ -225,8 +239,8 @@ interface BookSourceDao {
     val allDisabled: List<BookSource>
 
     @get:Query(
-        """select * from book_sources 
-        where bookSourceGroup is null or bookSourceGroup = '' or bookSourceGroup like '%未分组%'"""
+        """select * from book_sources
+        where bookSourceGroup is null or bookSourceGroup = '' or bookSourceGroup like '%未分组%'""",
     )
     val allNoGroup: List<BookSource>
 
@@ -236,25 +250,37 @@ interface BookSourceDao {
     @get:Query("select * from book_sources where enabledExplore = 0 order by customOrder")
     val allDisabledExplore: List<BookSource>
 
+    /**
+     * [flowNotInBookshelf] 的非 Flow 版本，供导出等一次性查询使用。
+     */
+    @get:Query(
+        """select * from book_sources
+        where not exists (
+            select 1 from books where books.origin = book_sources.bookSourceUrl
+        )
+        order by customOrder asc""",
+    )
+    val allNotInBookshelf: List<BookSource>
+
     @get:Query("select * from book_sources where loginUrl is not null and loginUrl != ''")
     val allLogin: List<BookSource>
 
     @get:Query(
         """select bp.*
-        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl 
-        where b.enabled = 1 and b.bookSourceType = 0 order by b.customOrder"""
+        from book_sources b join book_sources_part bp on b.bookSourceUrl = bp.bookSourceUrl
+        where b.enabled = 1 and b.bookSourceType = 0 order by b.customOrder""",
     )
     val allTextEnabledPart: List<BookSourcePart>
 
     @get:Query(
-        """select distinct bookSourceGroup from book_sources 
-        where trim(bookSourceGroup) <> ''"""
+        """select distinct bookSourceGroup from book_sources
+        where trim(bookSourceGroup) <> ''""",
     )
     val allGroupsUnProcessed: List<String>
 
     @get:Query(
-        """select distinct bookSourceGroup from book_sources 
-        where enabled = 1 and trim(bookSourceGroup) <> ''"""
+        """select distinct bookSourceGroup from book_sources
+        where enabled = 1 and trim(bookSourceGroup) <> ''""",
     )
     val allEnabledGroupsUnProcessed: List<String>
 
@@ -267,7 +293,7 @@ interface BookSourceDao {
      */
     @Query(
         "select case when (mainJs is not null and trim(mainJs) <> '') then 1 else 0 end " +
-            "from book_sources where bookSourceUrl = :key"
+            "from book_sources where bookSourceUrl = :key",
     )
     fun hasMainJs(key: String): Int?
 
@@ -309,8 +335,8 @@ interface BookSourceDao {
     val maxOrder: Int
 
     @get:Query(
-        """select exists (select 1 
-        from book_sources group by customOrder having count(customOrder) > 1)"""
+        """select exists (select 1
+        from book_sources group by customOrder having count(customOrder) > 1)""",
     )
     val hasDuplicateOrder: Boolean
 
@@ -335,8 +361,8 @@ interface BookSourceDao {
     }
 
     @Query(
-        """update book_sources 
-        set customOrder = :customOrder where bookSourceUrl = :bookSourceUrl"""
+        """update book_sources
+        set customOrder = :customOrder where bookSourceUrl = :bookSourceUrl""",
     )
     fun upOrder(bookSourceUrl: String, customOrder: Int)
 
@@ -352,8 +378,8 @@ interface BookSourceDao {
     }
 
     @Query(
-        """update book_sources 
-        set bookSourceGroup = :bookSourceGroup where bookSourceUrl = :bookSourceUrl"""
+        """update book_sources
+        set bookSourceGroup = :bookSourceGroup where bookSourceUrl = :bookSourceUrl""",
     )
     fun upGroup(bookSourceUrl: String, bookSourceGroup: String)
 
@@ -390,23 +416,17 @@ interface BookSourceDao {
 
     fun allEnabledGroups(): List<String> = dealGroups(allEnabledGroupsUnProcessed)
 
-    fun flowGroups(): Flow<List<String>> {
-        return flowGroupsUnProcessed().map { list ->
-            dealGroups(list)
-        }.flowOn(IO)
-    }
+    fun flowGroups(): Flow<List<String>> = flowGroupsUnProcessed().map { list ->
+        dealGroups(list)
+    }.flowOn(IO)
 
-    fun flowExploreGroups(): Flow<List<String>> {
-        return flowExploreGroupsUnProcessed().map { list ->
-            dealGroups(list)
-        }.flowOn(IO)
-    }
+    fun flowExploreGroups(): Flow<List<String>> = flowExploreGroupsUnProcessed().map { list ->
+        dealGroups(list)
+    }.flowOn(IO)
 
-    fun flowEnabledGroups(): Flow<List<String>> {
-        return flowEnabledGroupsUnProcessed().map { list ->
-            dealGroups(list)
-        }.flowOn(IO)
-    }
+    fun flowEnabledGroups(): Flow<List<String>> = flowEnabledGroupsUnProcessed().map { list ->
+        dealGroups(list)
+    }.flowOn(IO)
 
     @Query("select * from book_sources where enabled = 1 and homepageModules is not null and homepageModules != '' order by customOrder asc")
     fun flowHomepageSources(): Flow<List<BookSource>>

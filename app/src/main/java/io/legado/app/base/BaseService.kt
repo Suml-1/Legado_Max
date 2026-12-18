@@ -40,10 +40,7 @@ abstract class BaseService : LifecycleService() {
         LogUtils.d(simpleName) {
             "onStartCommand $intent ${intent?.toUri(0)}"
         }
-        if (!isForeground) {
-            startForegroundNotification()
-            isForeground = true
-        }
+        enterForeground()
         return super.onStartCommand(intent, flags, startId)
     }
 
@@ -51,8 +48,7 @@ abstract class BaseService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         LifecycleHelp.onServiceCreate(this)
-        startForegroundNotification()
-        isForeground = true
+        enterForeground()
         checkPermission()
     }
 
@@ -89,24 +85,59 @@ abstract class BaseService : LifecycleService() {
     }
 
     /**
+     * 进入前台并投递常驻通知。已在前台时不再重复投递。
+     */
+    private fun enterForeground() {
+        if (!isForeground) {
+            startForegroundNotification()
+            isForeground = true
+        }
+    }
+
+    /**
+     * 通知权限在服务进入前台之后才被授予时补投一次通知。
+     *
+     * targetSdk 33+ 没有 POST_NOTIFICATIONS 时 [startForeground] 不抛异常，只是把这次投递的通知
+     * 静默丢掉，而且不会因为后续授权自动补发；[onCreate] 里那次投递就白发了，
+     * 用户授权后画面上依旧什么都没有（服务本身在前台跑着，用户只会以为"通知被吞了"）。
+     */
+    private fun repostForegroundNotification() {
+        if (!lifecycleScope.isActive) return
+        // 补投走的是用户授权回调（主线程）：Android 15+ 的 dataSync 配额耗尽会让 startForeground
+        // 抛 ForegroundServiceStartNotAllowedException，不能让它从主线程把整个进程带崩
+        runCatching { startForegroundNotification() }
+            .onFailure { LogUtils.e(simpleName, "补投前台通知失败: $it") }
+        isForeground = true
+    }
+
+    /**
      * 检测通知权限和后台权限
      */
     private fun checkPermission() {
-        PermissionsCompat.Builder()
-            .addPermissions(Permissions.POST_NOTIFICATIONS)
-            .rationale(R.string.notification_permission_rationale)
-            .onGranted {
-                if (lifecycleScope.isActive && !isForeground) {
-                    startForegroundNotification()
-                    isForeground = true
-                }
-            }
-            .request()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        requestPermissionCompat {
             PermissionsCompat.Builder()
-                .addPermissions(Permissions.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                .rationale(R.string.ignore_battery_permission_rationale)
+                .addPermissions(Permissions.POST_NOTIFICATIONS)
+                .rationale(R.string.notification_permission_rationale)
+                .onGranted { repostForegroundNotification() }
                 .request()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            requestPermissionCompat {
+                PermissionsCompat.Builder()
+                    .addPermissions(Permissions.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                    .rationale(R.string.ignore_battery_permission_rationale)
+                    .request()
+            }
+        }
+    }
+
+    /**
+     * 服务可能由后台拉起（网络回调、定时任务、开机恢复），此时系统会拒绝它启动 PermissionActivity
+     * （Android 14+ 的后台启动限制）。这种场景只丢一次权限提示，不能让它把服务自己带崩。
+     */
+    private inline fun requestPermissionCompat(request: () -> Unit) {
+        runCatching(request).onFailure {
+            LogUtils.e(simpleName, "请求权限失败: $it")
         }
     }
     /**

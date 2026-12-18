@@ -267,15 +267,17 @@ class VideoPlayerActivity :
     private fun initView() {
         viewModel.upStarMenuData.observe(this) { upStarMenu() }
         binding.root.setBackgroundColor(backgroundColor)
+        // 快捷跳转只依赖"当前播放会话 + 开关"，和有没有书籍详情无关：
+        // 订阅源视频、java.openVideoPlayer 直链、书籍信息取不到（详情区为空）时同样要显示，
+        // 所以必须在 book 判空之前装配，避免这些入口直接 return 掉
+        updateQuickJumpButtonsState()
         val book = VideoPlay.book
         if (book == null) {
             binding.data.invisible()
             binding.chaptersContainer.invisible()
-            binding.quickJumpButtons.gone()
             return
         }
         showBook(book)
-        setupQuickJumpButtons()
         if (VideoPlay.episodes.isNullOrEmpty()) {
             binding.chapters.gone()
         } else {
@@ -290,28 +292,12 @@ class VideoPlayerActivity :
         }
     }
 
-    private fun setupQuickJumpButtons() {
-        binding.quickJumpButtons.setContent {
-            // 直接读取 VideoPlay 的属性值，每次 setContent 时会获取最新值
-            LegadoTheme {
-                QuickJumpButtons(
-                    enabled = VideoPlay.quickJumpButtonsEnabled,
-                    minutesA = VideoPlay.quickJumpMinutesA,
-                    minutesB = VideoPlay.quickJumpMinutesB,
-                    onBackA = { performQuickJump(-VideoPlay.quickJumpMinutesA) },
-                    onBackB = { performQuickJump(-VideoPlay.quickJumpMinutesB) },
-                    onForwardB = { performQuickJump(VideoPlay.quickJumpMinutesB) },
-                    onForwardA = { performQuickJump(VideoPlay.quickJumpMinutesA) },
-                )
-            }
-        }
-    }
-
     private fun updateQuickJumpButtonsState() {
-        // 非全屏模式：根据开关状态更新 ComposeView 可见性和内容
-        if (VideoPlay.quickJumpButtonsEnabled && !isFullScreen && VideoPlay.book != null) {
+        // 非全屏模式：只按开关控制，不要求书籍详情存在（订阅源/直链播放也要显示）
+        if (VideoPlay.quickJumpButtonsEnabled && !isFullScreen) {
             binding.quickJumpButtons.visible()
             binding.quickJumpButtons.setContent {
+                // 直接读取 VideoPlay 的属性值，每次 setContent 时会获取最新值
                 LegadoTheme {
                     QuickJumpButtons(
                         enabled = VideoPlay.quickJumpButtonsEnabled,
@@ -333,10 +319,12 @@ class VideoPlayerActivity :
     }
 
     private fun performQuickJump(minutes: Int) {
-        val currentPosition = playerView.getCurrentPositionWhenPlaying()
         val duration = playerView.getDuration()
+        // 直播/时长未知时 duration 为 0 或负数，coerceIn 的区间非法会抛异常，直接不跳转
+        if (duration <= 0) return
+        val currentPosition = playerView.getCurrentPositionWhenPlaying()
         val jumpMs = minutes * 60 * 1000L
-        val newPosition = (currentPosition + jumpMs).coerceIn(0, duration)
+        val newPosition = (currentPosition + jumpMs).coerceIn(0L, duration.toLong())
         playerView.seekTo(newPosition)
     }
 
@@ -633,10 +621,9 @@ class VideoPlayerActivity :
             if (VideoPlay.book != null) {
                 binding.chaptersContainer.visible()
                 binding.data.visible()
-                if (VideoPlay.quickJumpButtonsEnabled) {
-                    binding.quickJumpButtons.visible()
-                }
             }
+            // 快捷跳转和书籍详情无关，订阅源/直链播放退出全屏后同样要恢复
+            updateQuickJumpButtonsState()
             playerView.postDelayed({
                 playerView.backFromFull(this)
             }, if (VideoPlay.isPortraitVideo) 300 else 0)

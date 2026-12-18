@@ -175,6 +175,35 @@ class AnalyzeRule(
     }
 
     /**
+     * 对象型条目（Rhino 的 NativeObject、Gson 的 LinkedTreeMap）按规则类型取值。
+     *
+     * 这类条目本身就是 Map，`item[rule]` 只是字面量键访问。若不先按 mode 分派，
+     * `$.name`、`@js:xxx`、`$.a && $.b` 都会被当成属性名而取空，BookList 随即丢弃
+     * 书名为空/章节名为空的条目（表现为"搜索、发现无结果"或"目录为空"）。因此这里
+     * 与下方通用分支保持一致：Js 走 evalJS、Json 走 JSONPath，其余（裸键、@get 与
+     * {{}} 拼出的字面量）维持原有语义。
+     *
+     * @param item 对象型条目，NativeObject 与 LinkedTreeMap 都实现了 Map
+     * @param asList 是否取列表，决定 Json/键值两条路径的返回形态
+     */
+    private fun getObjectItemResult(item: Map<*, *>, sourceRule: SourceRule, asList: Boolean): Any? {
+        return when (sourceRule.mode) {
+            Mode.Js -> evalJS(sourceRule.rule, item)
+            Mode.Json -> if (asList) {
+                getAnalyzeByJSonPath(item).getStringList(sourceRule.rule)
+            } else {
+                getAnalyzeByJSonPath(item).getString(sourceRule.rule)
+            }
+            // @get、{{}} 组合规则已在 makeUpRule 中拼成字面量，不能再当键名或选择器用
+            else -> if (sourceRule.getParamSize() > 1) {
+                sourceRule.rule
+            } else {
+                if (asList) item[sourceRule.rule] else item[sourceRule.rule]?.toString()
+            }
+        }
+    }
+
+    /**
      * 获取webJs结果
      */
     private fun getWebJsResult(jsStr: String, result: Any): String {
@@ -216,17 +245,12 @@ class AnalyzeRule(
         val content = mContent ?: this.content
         if (content != null && ruleList.isNotEmpty()) {
             result = content
-            if (result is NativeObject) {
+            if (result is NativeObject || result is LinkedTreeMap<*, *>) {
+                val item = result as Map<*, *>
                 val sourceRule = ruleList.first()
                 putRule(sourceRule.putMap)
-                sourceRule.makeUpRule(result)
-                result = if (sourceRule.getParamSize() > 1) {
-                    // get {{}}
-                    sourceRule.rule
-                } else {
-                    // 键值直接访问
-                    result[sourceRule.rule]
-                }
+                sourceRule.makeUpRule(item)
+                result = getObjectItemResult(item, sourceRule, asList = true)
                 result?.let {
                     if (sourceRule.replaceRegex.isNotEmpty() && it is List<*>) {
                         result = it.map { o ->
@@ -236,9 +260,6 @@ class AnalyzeRule(
                         result = replaceRegex(result.toString(), sourceRule)
                     }
                 }
-            } else if (result is LinkedTreeMap<*, *>) {
-                // 键值直接访问
-                result = result[ruleList.first().rule]
             } else {
                 for (sourceRule in ruleList) {
                     putRule(sourceRule.putMap)
@@ -322,22 +343,14 @@ class AnalyzeRule(
             val content = mContent ?: this.content
             if (content != null && ruleList.isNotEmpty()) {
                 result = content
-                if (result is NativeObject) {
+                if (result is NativeObject || result is LinkedTreeMap<*, *>) {
+                    val item = result as Map<*, *>
                     val sourceRule = ruleList.first()
                     putRule(sourceRule.putMap)
-                    sourceRule.makeUpRule(result)
-                    result = if (sourceRule.getParamSize() > 1) {
-                        // get {{}}
-                        sourceRule.rule
-                    } else {
-                        // 键值直接访问
-                        result[sourceRule.rule]?.toString()
-                    }?.let {
-                        replaceRegex(it, sourceRule)
+                    sourceRule.makeUpRule(item)
+                    result = getObjectItemResult(item, sourceRule, asList = false)?.let {
+                        replaceRegex(it.toString(), sourceRule)
                     }
-                } else if (result is LinkedTreeMap<*, *>) {
-                    // 键值直接访问
-                    result = result[ruleList.first().rule]?.toString()
                 } else {
                     var stepIndex = 0
                     for (sourceRule in ruleList) {

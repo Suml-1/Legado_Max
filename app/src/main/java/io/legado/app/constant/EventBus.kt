@@ -17,6 +17,7 @@ object EventBus {
     const val RECREATE = "RECREATE"                         // 重建 Activity
     const val NOTIFY_MAIN = "notifyMain"                    // 通知主界面刷�?
     const val WEB_SERVICE = "webService"                    // Web 服务状态变�?
+    const val MCP_SERVICE = "mcpService"                    // MCP 服务状态变化（数据为地址，停止时为空串）
     const val NAVIGATION_BAR_CHANGED = "navigationBarChanged" // 底栏配置变更
     const val TOP_BAR_CHANGED = "topBarChanged"             // 顶栏配置变更
     const val DEBUG_MODE_CHANGED = "debugModeChanged"       // 调试模式开关变�?

@@ -109,12 +109,15 @@ class App : Application() {
             runCatching { appDb.openHelper.writableDatabase }
         }
         Coroutine.async {
+            // 通知渠道要早于任何前台服务建立：渠道不存在时投递的通知会被系统直接丢弃且不补发，
+            // 而这条协程后面那些慢活（日志初始化、Cronet 预下载）在 release 包上会拖上数秒，
+            // 服务抢先起来就会静默丢掉自己的常驻通知。
+            createNotificationChannels()
             LogUtils.init(this@App)
             LogUtils.d("App", "onCreate")
             LogUtils.logDeviceInfo()
             // 预下载Cronet so
             Cronet.preDownload()
-            createNotificationChannels()
             // LiveEventBus 全局配置：基于 LiveData 的事件总线，用于跨组件通信
             LiveEventBus.config()
                 .lifecycleObserverAlwaysActive(true) // 观察者始终活跃，不受 Lifecycle 状态限制（后台也能收到事件）

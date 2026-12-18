@@ -289,10 +289,20 @@ class MainActivity :
      *
      * 主界面重建一律走「清任务 + 全新启动」（见 [recreate]，theme-styles.md §7.8.1）；
      * 这里把系统送来的恢复态也纳入同一条路径：先以 null 走完基础初始化（不恢复任何状态），
-     * 再换一个全新启动的实例。[EXTRA_FRESH_RESTART] 保证新实例不再重复重启。
+     * 再换一个全新启动的实例。[freshRestartPending] 保证新实例不再重复重启。
+     *
+     * 拦截条件只看 `savedInstanceState != null`：一次「全新启动」建出的新实例本身不带恢复态，
+     * 所以它不会误触发重启；而它**之后**被系统带恢复态重建时（改字体/显示大小、低内存回收），
+     * 恢复出来的页面照样会与后建的 adapter 打架，必须再次拦截。
      */
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (savedInstanceState != null && !intent.getBooleanExtra(EXTRA_FRESH_RESTART, false)) {
+        // 一次性标记读到即消费：重启刚拉起的新实例放行一次，其余一律按恢复态处理。
+        // 标记存在进程级字段而不是 Intent extra 上——Intent 的修改只作用于应用侧副本，
+        // 系统 ActivityRecord 里那份不会被改，重建时又会把 extra 原样送回来（2026-12-03 实测：
+        // 若用 extra 判定，重启过的实例再被系统重建就永远跳过拦截，症状原样回归）。
+        val freshRestart = freshRestartPending
+        freshRestartPending = false
+        if (savedInstanceState != null && !freshRestart) {
             super.onCreate(null)
             restartFresh()
             return
@@ -775,6 +785,8 @@ class MainActivity :
         if (recreatePending || isFinishing || isDestroyed) return
         recreatePending = true
         instanceCreateTime = System.currentTimeMillis()
+        // 放行即将拉起的新实例一次（见 onCreate 的拦截条件）
+        freshRestartPending = true
         // 记下新窗口将依据的主题状态，供 isLateRecreateEcho() 识别这次变更的迟到回声
         themeStateAtRestart = ThemeState(
             AppConfig.themeMode,
@@ -786,7 +798,6 @@ class MainActivity :
                 // 旧实例已做过自动更新目录，重启后不再重复（等价于原来 recreate 保留的
                 // savedInstanceState 标记，见 onPostCreate）
                 .putExtra("isAutoRefreshedBook", true)
-                .putExtra(EXTRA_FRESH_RESTART, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION),
         )
@@ -1678,12 +1689,18 @@ class MainActivity :
         private const val OFFSCREEN_PAGE_STEP_MIN_GAP = 600L
 
         /**
-         * 标记本次启动是 [MainActivity.restartFresh] 拉起的全新实例，见 [MainActivity.onCreate]。
+         * 「刚由 [MainActivity.restartFresh] 拉起一个新实例」的一次性标记，见 [MainActivity.onCreate]。
          *
          * 系统原地 relaunch / 低内存恢复送来的 savedInstanceState 会触发一次「全新启动」重启；
-         * 新实例本身是全新启动（不带 savedInstanceState），该标记用于兜底，避免任何情况下重复重启。
+         * 新实例本身是全新启动（不带恢复态），该标记用于兜底，避免任何情况下重复重启。
+         *
+         * **不能**放在 Intent extra 上：应用侧对 Intent 的改动不会回写到系统的 ActivityRecord，
+         * 系统之后带恢复态重建本页时会再送一份带 extra 的 Intent，标记于是永远消费不掉，
+         * 拦截对新实例的后续重建永久失效——恢复态页面与后建 adapter 打架、整页空白就此回归。
+         * 进程级字段天然只在本进程内有效，新实例读一次即清空，语义才真的是一次性。
          */
-        private const val EXTRA_FRESH_RESTART = "mainFreshRestart"
+        @Volatile
+        private var freshRestartPending = false
 
         /**
          * 触发本次重启时生效的主题状态，见 [isLateRecreateEcho]。

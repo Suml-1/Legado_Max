@@ -106,6 +106,12 @@ fun String.splitNotBlank(regex: Regex, limit: Int = 0): Array<String> = run {
     this.split(regex, limit).map { it.trim() }.filterNot { it.isBlank() }.toTypedArray()
 }
 
+/**
+ * 书源/订阅源/替换规则的分组字段转展示文案：按逗号、分号切分后以「, 」连接。
+ * 空分组返回空串，调用方据此隐藏独立的分组行。
+ */
+fun String?.toGroupText(): String = this?.splitNotBlank(AppPattern.splitGroupRegex)?.joinToString(", ").orEmpty()
+
 @SuppressLint("ObsoleteSdkInt")
 fun String.cnCompare(other: String): Int = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
     Collator.getInstance(ULocale.SIMPLIFIED_CHINESE).compare(this, other)

@@ -30,7 +30,6 @@ import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.contains
 import io.legado.app.help.book.getExportFileName
 import io.legado.app.help.book.isVideo
-import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.tryParesExportFileName
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.ConcurrentRateLimiter
@@ -288,10 +287,8 @@ class CacheActivity :
         booksFlowJob?.cancel()
         booksFlowJob = lifecycleScope.launch {
             appDb.bookDao.flowByGroup(groupId).map { books ->
-                // 音视频书都是媒体缓存（音频已支持），这里不再按类型排除
-                val booksDownload = books.filter {
-                    !it.isLocal
-                }
+                // 音视频书都是媒体缓存（音频已支持），本地书也要保留以便导出，这里不按类型排除
+                val booksDownload = books
                 when (AppConfig.getBookSortByGroupId(groupId)) {
                     1 -> booksDownload.sortedByDescending { it.latestChapterTime }
                     2 -> booksDownload.sortedWith { o1, o2 ->

@@ -698,6 +698,14 @@
     <string name="export_selection">導出所選</string>
     <string name="export">導出</string>
     <string name="load_toc">加載目錄</string>
+    <string name="change_source_migrate_dialog_title">遷移已緩存章節</string>
+    <string name="change_source_migrate_summary">這本書已有 %1$d 個章節的正文緩存。選好處理方式後點「確定」開始換源。</string>
+    <string name="change_source_migrate_none">不遷移</string>
+    <string name="change_source_migrate_none_desc">舊緩存留在原書源名下，換源後這些章節需要重新下載。</string>
+    <string name="change_source_migrate_index">按章節序號遷移</string>
+    <string name="change_source_migrate_index_desc">按「第幾章」的順序一一對應，不看標題。適合同一本書兩邊目錄順序一致；兩邊章數或開篇不同會錯位，可能串章。</string>
+    <string name="change_source_migrate_title">按章節標題遷移</string>
+    <string name="change_source_migrate_title_desc">忽略「第1章」「第一章」這類寫法差異後比對標題，標題對不上的不遷移，最為穩妥；但標題改動大的章節會漏遷。</string>
     <string name="load_info">加載詳情頁</string>
     <string name="tts">TTS</string>
     <string name="web_dav_pw">WebDav 密碼</string>
@@ -850,6 +858,7 @@
     <string name="disabled">已禁用</string>
     <string name="enabled_explore">已啟用發現</string>
     <string name="disabled_explore">已禁用發現</string>
+    <string name="not_in_bookshelf">未加入書架</string>
     <string name="text_bottom_justify">文字底部對齊</string>
     <string name="starting_download">正在啟動下載</string>
     <string name="already_in_download">該書已在下載列表</string>
@@ -1770,6 +1779,34 @@
     <string name="skip_outro_seconds">跳過片尾秒數</string>
     <string name="skip_seconds_summary">秒數：%d秒</string>
 
+    <!-- 影片播放器手勢控制設定 -->
+    <string name="double_tap_seek_enabled">雙擊快退/快進</string>
+    <string name="double_tap_seek_seconds">雙擊跳轉秒數</string>
+    <string name="double_tap_seek_seconds_summary">雙擊跳轉秒數：%d秒</string>
+    <string name="quick_jump_buttons_enabled">快捷跳轉按鈕</string>
+    <string name="quick_jump_minutes_a">快退/快進分鐘數A</string>
+    <string name="quick_jump_minutes_b">快退/快進分鐘數B</string>
+    <string name="quick_jump_minutes_summary">分鐘數：%d分鐘</string>
+    <string name="quick_jump_back_a">快退%d分鐘</string>
+    <string name="quick_jump_back_b">快退%d分鐘</string>
+    <string name="quick_jump_forward_b">快進%d分鐘</string>
+    <string name="quick_jump_forward_a">快進%d分鐘</string>
+    <string name="left_slide_brightness_enabled">左側滑動調節亮度</string>
+    <string name="right_slide_volume_enabled">右側滑動調節音量</string>
+    <!-- 播放器快捷設定面板與全螢幕控件 -->
+    <string name="video_danmaku">彈幕</string>
+    <string name="video_aspect_ratio">畫面比例</string>
+    <string name="video_aspect_default">自適應</string>
+    <string name="video_aspect_16_9">16:9</string>
+    <string name="video_aspect_4_3">4:3</string>
+    <string name="video_aspect_fill">鋪滿</string>
+    <string name="video_size">畫面大小</string>
+    <string name="video_reset_screen">還原螢幕</string>
+    <string name="video_rotate_screen">旋轉螢幕</string>
+    <string name="prev_episode">上一集</string>
+    <string name="video_paused">已暫停</string>
+    <string name="video_playing">播放中</string>
+
     <!-- GEd520-main -->
 ﻿<string name="accent_color">强调色</string>
     <string name="add_nav_bar_config">添加底栏包</string>
@@ -2134,6 +2171,15 @@
     <string name="rr_heatmap_sun">日</string>
     <string name="rr_heatmap_year_month">%1$d年%2$d月</string>
     <string name="rr_heatmap_date_format">M月d日 E</string>
+    <string name="rr_heatmap_period_day">日</string>
+    <string name="rr_heatmap_period_week">週</string>
+    <string name="rr_heatmap_period_month">月</string>
+    <string name="rr_heatmap_period_year">年</string>
+    <string name="rr_heatmap_year">%1$d年</string>
+    <string name="rr_heatmap_short_date_format">M/d</string>
+    <string name="rr_heatmap_date_range">%1$s - %2$s</string>
+    <string name="rr_heatmap_prev_period">上一週期</string>
+    <string name="rr_heatmap_next_period">下一週期</string>
 
     <!-- Date Format -->
     <string name="rr_date_format_md">M/d</string>
@@ -2263,4 +2309,56 @@
     <string name="auto_task_book_update_title">%1$s 有更新</string>
     <string name="auto_task_book_update_content">新章節：%1$d  最新：%2$s</string>
     <string name="auto_task_book_update_content_count">新章節：%1$d</string>
+
+    <!-- MCP 服務 -->
+    <string name="mcp_manage">MCP 服務</string>
+    <string name="mcp_manage_desc">管理 MCP 服務、端口與工具模組</string>
+    <string name="mcp_service">MCP 服務</string>
+    <string name="mcp_service_desc">向 MCP 客戶端開放書源、書架與設定，僅用於開發調試</string>
+    <string name="mcp_service_url_format">%s/mcp</string>
+    <string name="mcp_port_title">端口</string>
+    <string name="mcp_port_summary">當前端口 %s</string>
+    <string name="mcp_port_invalid">端口需在 1024～65530 之間，且不能與 Web 服務端口衝突</string>
+    <string name="mcp_status_running">運行中</string>
+    <string name="mcp_status_stopped">已停止</string>
+    <string name="mcp_tool_modules">工具模組</string>
+    <string name="mcp_enabled_tool_count">已啟用 %1$d/%2$d 個工具</string>
+    <string name="mcp_copy_config">複製 MCP 配置</string>
+    <string name="mcp_copy_config_done">已複製 MCP 配置</string>
+    <string name="mcp_client_config_title">客戶端配置</string>
+    <string name="mcp_local_network_note">僅用於開發調試；開啟後局域網內任何設備均可訪問；關閉後不再監聽端口，也不會運行前臺服務。</string>
+    <string name="mcp_module_general">通用</string>
+    <string name="mcp_module_book_source">書源</string>
+    <string name="mcp_module_explore">發現</string>
+    <string name="mcp_module_rss">訂閲源</string>
+    <string name="mcp_module_bookshelf">書架</string>
+    <string name="mcp_module_settings">設定與規則</string>
+    <string name="mcp_module_developer">開發者</string>
+    <string name="mcp_keepalive_ball_title">後臺保活懸浮球</string>
+    <string name="mcp_keepalive_ball_desc">應用程式切換到後臺時顯示懸浮球，讓 MCP 服務繼續運行；點擊懸浮球即可回到應用程式。</string>
+    <string name="mcp_keepalive_ball_accessibility">MCP 保活懸浮球，點擊返回應用程式</string>
+    <string name="mcp_keepalive_enabled">保活已開啟</string>
+    <string name="mcp_keepalive_permission_title">所需權限</string>
+    <string name="mcp_keepalive_permission_count">已授予 %1$d/%2$d</string>
+    <string name="mcp_keepalive_permission_check">查看清單</string>
+    <string name="mcp_keepalive_missing_warning">必需權限未授予：懸浮球可能不會顯示，服務也可能被系統回收。</string>
+    <string name="mcp_keepalive_dialog_title">保活所需權限</string>
+    <string name="mcp_keepalive_dialog_message">保活懸浮球需要以下權限，請按順序授予；也可以之後在本頁逐項補充。</string>
+    <string name="mcp_keepalive_grant_all">一鍵授權</string>
+    <string name="mcp_keepalive_later">以後再說</string>
+    <string name="mcp_keepalive_permission_all_granted">保活權限已全部授予</string>
+    <string name="mcp_permission_title_format">%1$s（%2$s）</string>
+    <string name="mcp_permission_required">必需</string>
+    <string name="mcp_permission_optional">建議</string>
+    <string name="mcp_permission_granted">已授予</string>
+    <string name="mcp_permission_missing">未授予</string>
+    <string name="mcp_permission_grant">前往授予</string>
+    <string name="mcp_perm_overlay_title">顯示在其他應用程式上層</string>
+    <string name="mcp_perm_overlay_desc">在其他應用程式上方繪製懸浮球，應用程式切換到後臺後仍然可見、可點擊。</string>
+    <string name="mcp_perm_notification_title">通知</string>
+    <string name="mcp_perm_notification_desc">保持前臺服務通知可見，通知中顯示訪問地址與停止按鈕。</string>
+    <string name="mcp_perm_battery_title">忽略電池優化</string>
+    <string name="mcp_perm_battery_desc">避免息屏或長時間停留在後臺時被系統停止服務。</string>
+    <string name="mcp_perm_local_network_title">本機網絡訪問</string>
+    <string name="mcp_perm_local_network_desc">Android 17 及以上：允許同局域網的其他設備訪問 MCP 服務；未授予時只有本機能連接。</string>
 </resources>

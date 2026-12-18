@@ -150,6 +150,11 @@
 		<item>icon6</item>
         <item>icon7</item>
 		<item>icon8</item>
+		<item>icon9</item>
+		<item>Folio</item>
+		<item>Shelf</item>
+		<item>Ink</item>
+		<item>Seal</item>
 	</string-array>
 
 	<string-array name="chinese_mode">

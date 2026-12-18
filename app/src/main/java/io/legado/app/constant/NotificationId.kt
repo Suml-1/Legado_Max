@@ -15,6 +15,7 @@ object NotificationId {
     const val CheckSourceService = 107
     const val VideoPlayService = 108
     const val AutoTaskService = 109
+    const val McpService = 110 // 避开 WebService(105) 与 AutoTaskService(109)
     const val Download = 10000
     const val ExportBook = 201
     const val AutoTaskBookUpdateBase = 12000

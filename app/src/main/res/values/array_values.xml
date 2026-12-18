@@ -11,6 +11,11 @@
         <item>launcher6</item>
         <item>launcher7</item>
         <item>launcher8</item>
+        <item>launcher9</item>
+        <item>launcher10</item>
+        <item>launcher11</item>
+        <item>launcher12</item>
+        <item>launcher13</item>
     </string-array>
 
     <string-array name="screen_time_out_value">

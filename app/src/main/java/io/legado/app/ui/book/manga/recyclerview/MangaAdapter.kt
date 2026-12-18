@@ -15,16 +15,12 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
 import com.bumptech.glide.Glide
-import com.bumptech.glide.ListPreloader.PreloadModelProvider
-import com.bumptech.glide.RequestBuilder
 import com.bumptech.glide.load.resource.bitmap.BitmapTransformation
 import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter.Companion.TYPE_FOOTER_VIEW
 import io.legado.app.databinding.ItemBookMangaEdgeBinding
 import io.legado.app.databinding.ItemBookMangaPageBinding
 import io.legado.app.help.glide.progress.ProgressManager
-import io.legado.app.model.BookCover
-import io.legado.app.model.ReadManga
 import io.legado.app.ui.book.manga.config.MangaColorFilterConfig
 import io.legado.app.ui.book.manga.entities.EpaperTransformation
 import io.legado.app.ui.book.manga.entities.GrayscaleTransformation
@@ -32,9 +28,7 @@ import io.legado.app.ui.book.manga.entities.MangaPage
 import io.legado.app.ui.book.manga.entities.ReaderLoading
 import io.legado.app.utils.dpToPx
 
-
-class MangaAdapter(private val context: Context) :
-    RecyclerView.Adapter<RecyclerView.ViewHolder>(), PreloadModelProvider<Any> {
+class MangaAdapter(private val context: Context) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private val inflater: LayoutInflater = LayoutInflater.from(context)
     private lateinit var mConfig: MangaColorFilterConfig
@@ -49,20 +43,20 @@ class MangaAdapter(private val context: Context) :
     var isHorizontal = false
 
     private val mDiffCallback: DiffUtil.ItemCallback<Any> = object : DiffUtil.ItemCallback<Any>() {
-        override fun areItemsTheSame(oldItem: Any, newItem: Any): Boolean {
-            return if (oldItem is ReaderLoading && newItem is ReaderLoading) {
-                newItem.mMessage == oldItem.mMessage
-            } else if (oldItem is MangaPage && newItem is MangaPage) {
-                oldItem.mImageUrl == newItem.mImageUrl
-            } else false
+        override fun areItemsTheSame(oldItem: Any, newItem: Any): Boolean = if (oldItem is ReaderLoading && newItem is ReaderLoading) {
+            newItem.mMessage == oldItem.mMessage
+        } else if (oldItem is MangaPage && newItem is MangaPage) {
+            oldItem.mImageUrl == newItem.mImageUrl
+        } else {
+            false
         }
 
-        override fun areContentsTheSame(oldItem: Any, newItem: Any): Boolean {
-            return if (oldItem is ReaderLoading && newItem is ReaderLoading) {
-                oldItem == newItem
-            } else if (oldItem is MangaPage && newItem is MangaPage) {
-                oldItem == newItem
-            } else false
+        override fun areContentsTheSame(oldItem: Any, newItem: Any): Boolean = if (oldItem is ReaderLoading && newItem is ReaderLoading) {
+            oldItem == newItem
+        } else if (oldItem is MangaPage && newItem is MangaPage) {
+            oldItem == newItem
+        } else {
+            false
         }
     }
 
@@ -76,13 +70,12 @@ class MangaAdapter(private val context: Context) :
 
     fun isNotEmpty() = !isEmpty()
 
-    //全部替换数据
+    // 全部替换数据
     fun submitList(contents: List<Any>, runnable: Runnable? = null) {
         mDiffer.submitList(contents, runnable)
     }
 
-    inner class PageViewHolder(binding: ItemBookMangaPageBinding) :
-        MangaVH<ItemBookMangaPageBinding>(binding, context) {
+    inner class PageViewHolder(binding: ItemBookMangaPageBinding) : MangaVH<ItemBookMangaPageBinding>(binding, context) {
 
         init {
             initComponent(
@@ -90,31 +83,27 @@ class MangaAdapter(private val context: Context) :
                 binding.image,
                 binding.progress,
                 binding.retry,
-                binding.flProgress
+                binding.flProgress,
             )
             binding.retry.setOnClickListener {
                 val item = mDiffer.currentList[layoutPosition]
                 if (item is MangaPage) {
-                    val isLastImage = item.imageCount > 0 && item.index == item.imageCount - 1
-                    loadImageWithRetry(
-                        item.mImageUrl, isHorizontal, isLastImage, mTransformation
-                    )
+                    loadImageWithRetry(item.mImageUrl, isHorizontal, mTransformation)
                 }
             }
         }
 
         fun onBind(item: MangaPage) {
             setImageColorFilter()
-            val isLastImage = item.imageCount > 0 && item.index == item.imageCount - 1
-            loadImageWithRetry(item.mImageUrl, isHorizontal, isLastImage, mTransformation)
+            loadImageWithRetry(item.mImageUrl, isHorizontal, mTransformation)
         }
 
         fun setImageColorFilter() {
             require(
                 mConfig.r in 0..255 &&
-                        mConfig.g in 0..255 &&
-                        mConfig.b in 0..255 &&
-                        mConfig.a in 0..255
+                    mConfig.g in 0..255 &&
+                    mConfig.b in 0..255 &&
+                    mConfig.a in 0..255,
             ) {
                 "ARGB values must be between 0-255"
             }
@@ -122,14 +111,13 @@ class MangaAdapter(private val context: Context) :
                 (255 - mConfig.r) / 255f, 0f, 0f, 0f, 0f,
                 0f, (255 - mConfig.g) / 255f, 0f, 0f, 0f,
                 0f, 0f, (255 - mConfig.b) / 255f, 0f, 0f,
-                0f, 0f, 0f, (255 - mConfig.a) / 255f, 0f
+                0f, 0f, 0f, (255 - mConfig.a) / 255f, 0f,
             )
             binding.image.colorFilter = ColorMatrixColorFilter(ColorMatrix(matrix))
         }
     }
 
-    inner class PageMoreViewHolder(val binding: ItemBookMangaEdgeBinding) :
-        RecyclerView.ViewHolder(binding.root) {
+    inner class PageMoreViewHolder(val binding: ItemBookMangaEdgeBinding) : RecyclerView.ViewHolder(binding.root) {
         fun onBind(item: ReaderLoading) {
             val message = item.mMessage
             binding.text.text = message
@@ -143,34 +131,29 @@ class MangaAdapter(private val context: Context) :
         }
     }
 
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        return when {
-            viewType >= TYPE_FOOTER_VIEW -> {
-                ItemViewHolder(footerItems.get(viewType).invoke(parent))
-            }
-
-            viewType == LOADING_VIEW -> {
-                PageMoreViewHolder(ItemBookMangaEdgeBinding.inflate(inflater, parent, false))
-            }
-
-            viewType == CONTENT_VIEW -> {
-                PageViewHolder(ItemBookMangaPageBinding.inflate(inflater, parent, false))
-            }
-
-            else -> error("Unknown view type!")
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder = when {
+        viewType >= TYPE_FOOTER_VIEW -> {
+            ItemViewHolder(footerItems.get(viewType).invoke(parent))
         }
+
+        viewType == LOADING_VIEW -> {
+            PageMoreViewHolder(ItemBookMangaEdgeBinding.inflate(inflater, parent, false))
+        }
+
+        viewType == CONTENT_VIEW -> {
+            PageViewHolder(ItemBookMangaPageBinding.inflate(inflater, parent, false))
+        }
+
+        else -> error("Unknown view type!")
     }
 
     override fun getItemCount(): Int = getActualItemCount() + getFooterCount()
 
-    override fun getItemViewType(position: Int): Int {
-        return when {
-            isFooter(position) -> TYPE_FOOTER_VIEW + position - getActualItemCount()
-            getItem(position) is MangaPage -> CONTENT_VIEW
-            getItem(position) is ReaderLoading -> LOADING_VIEW
-            else -> error("Unknown view type!")
-        }
+    override fun getItemViewType(position: Int): Int = when {
+        isFooter(position) -> TYPE_FOOTER_VIEW + position - getActualItemCount()
+        getItem(position) is MangaPage -> CONTENT_VIEW
+        getItem(position) is ReaderLoading -> LOADING_VIEW
+        else -> error("Unknown view type!")
     }
 
     fun getFooterCount() = footerItems.size
@@ -181,8 +164,6 @@ class MangaAdapter(private val context: Context) :
         super.onViewRecycled(vh)
         when (vh) {
             is PageViewHolder -> {
-                // 取消正在下载到 BookHelp 缓存的协程，防止 ViewHolder 复用后回调到错误的 ImageView
-                vh.imageLoadJob?.cancel()
                 vh.itemView.updateLayoutParams<ViewGroup.LayoutParams> {
                     height = MATCH_PARENT
                 }
@@ -201,7 +182,6 @@ class MangaAdapter(private val context: Context) :
             is PageMoreViewHolder -> vh.onBind(getItem(position) as ReaderLoading)
         }
     }
-
 
     private val footerItems: SparseArray<(parent: ViewGroup) -> ViewBinding> by lazy { SparseArray() }
 
@@ -230,24 +210,6 @@ class MangaAdapter(private val context: Context) :
         }
     }
 
-    override fun getPreloadItems(position: Int): List<Any> {
-        if (isEmpty() || position >= getItems().size) {
-            return emptyList()
-        }
-        return getItems().subList(position, position + 1)
-    }
-
-    override fun getPreloadRequestBuilder(item: Any): RequestBuilder<*>? {
-        if (item is MangaPage) {
-            return BookCover.preloadManga(
-                context,
-                item.mImageUrl,
-                sourceOrigin = ReadManga.book?.origin,
-            )
-        }
-        return null
-    }
-
     fun setMangaImageColorFilter(config: MangaColorFilterConfig) {
         mConfig = config
         notifyItemRangeChanged(0, itemCount)
@@ -271,7 +233,7 @@ class MangaAdapter(private val context: Context) :
         }
     }
 
-    //开启灰色图片
+    // 开启灰色图片
     fun enableGray(enable: Boolean) {
         mTransformation = if (enable) {
             GrayscaleTransformation()

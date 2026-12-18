@@ -56,7 +56,11 @@ class AutoTaskService : BaseService() {
     companion object {
         private const val DATA_SYNC_IDLE_CHECK_MS = 60_000L
         private const val DATA_SYNC_MIN_DELAY_MS = 1_000L
-        private const val DIAGNOSTIC_HEARTBEAT_MS = 30_000L
+
+        // Low-information liveness proof only: a stuck or killed service is already visible through
+        // cycle/batch/task events plus service.timeout, service.destroy and process.exit_history.
+        // 30 s used to fill the journal on every short-service run for no extra insight.
+        private const val DIAGNOSTIC_HEARTBEAT_MS = 5 * 60_000L
 
         @Volatile
         internal var hasLiveInstance = false
@@ -83,7 +87,7 @@ class AutoTaskService : BaseService() {
 
         private fun dispatchForeground(
             context: Context,
-            action: String
+            action: String,
         ) {
             if (AutoTaskScheduler.usesAlarms()) {
                 AutoTaskScheduler.requestStart(context, action)
@@ -126,11 +130,16 @@ class AutoTaskService : BaseService() {
     private val cycleSequence = AtomicInteger()
     private val pendingCycles = AtomicInteger()
     private val latestStartId = AtomicInteger()
+
     // Main-thread registration includes jobs which have not reached the IO dispatcher yet.
     private val alarmJobs = mutableMapOf<Int, Job>()
+
     @Volatile private var activeBatch: AutoTaskBatchTrace? = null
+
     @Volatile private var schedulerPhase = "created"
+
     @Volatile private var lastStopRequest = "none"
+
     // Observed in this service instance only; unknown does not mean the OS has no alarm.
     @Volatile private var nextAlarmDescription = "unknown"
 
@@ -144,16 +153,19 @@ class AutoTaskService : BaseService() {
             .addAction(
                 R.drawable.ic_stop_black_24dp,
                 getString(R.string.cancel),
-                servicePendingIntent<AutoTaskService>(IntentAction.stop)
+                servicePendingIntent<AutoTaskService>(IntentAction.stop),
             )
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
     }
 
     override fun onCreate() {
         hasLiveInstance = true
-        diagnostic("service.create", "sdk=${Build.VERSION.SDK_INT} " +
-            "version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} " +
-            "mode=${if (useAlarmFgsMode()) "alarm_short_service" else "data_sync_loop"}")
+        diagnostic(
+            "service.create",
+            "sdk=${Build.VERSION.SDK_INT} " +
+                "version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} " +
+                "mode=${if (useAlarmFgsMode()) "alarm_short_service" else "data_sync_loop"}",
+        )
         super.onCreate()
         diagnostic("service.environment", permissionState())
         // A sibling of the executing batch: it must not keep awaitAll/coroutineScope alive.
@@ -179,9 +191,12 @@ class AutoTaskService : BaseService() {
             intent?.action == IntentAction.refreshSchedule -> "refresh"
             else -> "system"
         }
-        diagnostic("service.start_command", "startId=$startId trigger=$trigger flags=$flags " +
-            "scheduledAt=$scheduledAt deliveryLagMs=${if (scheduledAt > 0L) System.currentTimeMillis() - scheduledAt else 0L} " +
-            "enabled=${getPrefBoolean(PreferKey.autoTaskService)}")
+        diagnostic(
+            "service.start_command",
+            "startId=$startId trigger=$trigger flags=$flags " +
+                "scheduledAt=$scheduledAt deliveryLagMs=${if (scheduledAt > 0L) System.currentTimeMillis() - scheduledAt else 0L} " +
+                "enabled=${getPrefBoolean(PreferKey.autoTaskService)}",
+        )
         if (intent?.action == IntentAction.stop) {
             putPrefBoolean(PreferKey.autoTaskService, false)
             dataSyncLoopJob?.cancel()
@@ -218,8 +233,11 @@ class AutoTaskService : BaseService() {
     private fun noteForegroundStartDenied(error: Throwable) {
         lastStopRequest = "foreground_denied"
         if (useAlarmFgsMode()) AutoTaskScheduler.noteStartFailure(this)
-        diagnostic("service.foreground_denied", "error=${errorTypes(error)} " +
-            "${permissionState()} ${runtimeSnapshot()}")
+        diagnostic(
+            "service.foreground_denied",
+            "error=${errorTypes(error)} " +
+                "${permissionState()} ${runtimeSnapshot()}",
+        )
     }
 
     private fun expireExecutionBudget(reason: String) {
@@ -272,9 +290,10 @@ class AutoTaskService : BaseService() {
                 }
                 val remaining = AutoTaskExecutionBudget.remaining(createdElapsed, SystemClock.elapsedRealtime())
                 if (remaining == 0L || withTimeoutOrNull(remaining.coerceAtLeast(1)) {
-                    runDueCycle("$trigger:$startId", scheduleAlarm = true)
-                    true
-                } != true) {
+                        runDueCycle("$trigger:$startId", scheduleAlarm = true)
+                        true
+                    } != true
+                ) {
                     diagnostic("execution.slice_expired", "${runtimeSnapshot()}")
                     AutoTaskScheduler.requestContinuation(this@AutoTaskService, "slice_expired")
                 }
@@ -320,13 +339,20 @@ class AutoTaskService : BaseService() {
             AutoTaskExecutionGuard.owner = serviceId
             try {
                 isRun = true
-                diagnostic("cycle.begin", "cycle=$cycle trigger=$trigger " +
-                    "lockWaitMs=${SystemClock.elapsedRealtime() - queuedAt}")
+                diagnostic(
+                    "cycle.begin",
+                    "cycle=$cycle trigger=$trigger " +
+                        "lockWaitMs=${SystemClock.elapsedRealtime() - queuedAt}",
+                )
                 try {
                     if (budgetExpired.get()) return
-                    wakeLease.acquire(if (useAlarmFgsMode())
-                        AutoTaskExecutionBudget.remaining(createdElapsed, SystemClock.elapsedRealtime()).coerceAtLeast(1)
-                    else AutoTaskExecutionBudget.WAKE_LOCK_MS)
+                    wakeLease.acquire(
+                        if (useAlarmFgsMode()) {
+                            AutoTaskExecutionBudget.remaining(createdElapsed, SystemClock.elapsedRealtime()).coerceAtLeast(1)
+                        } else {
+                            AutoTaskExecutionBudget.WAKE_LOCK_MS
+                        },
+                    )
                     if (!getPrefBoolean(PreferKey.autoTaskService)) {
                         outcome = "disabled"
                         return
@@ -354,8 +380,11 @@ class AutoTaskService : BaseService() {
             throw error
         } finally {
             pendingCycles.decrementAndGet()
-            diagnostic("cycle.end", "cycle=$cycle outcome=$outcome " +
-                "elapsedMs=${SystemClock.elapsedRealtime() - queuedAt} ${runtimeSnapshot()}")
+            diagnostic(
+                "cycle.end",
+                "cycle=$cycle outcome=$outcome " +
+                    "elapsedMs=${SystemClock.elapsedRealtime() - queuedAt} ${runtimeSnapshot()}",
+            )
         }
     }
 
@@ -418,8 +447,11 @@ class AutoTaskService : BaseService() {
     }
 
     private fun diagnostic(event: String, details: String) {
-        AutoTaskDiagnostics.record(serviceId, event,
-            "serviceElapsedMs=${SystemClock.elapsedRealtime() - createdElapsed} $details")
+        AutoTaskDiagnostics.record(
+            serviceId,
+            event,
+            "serviceElapsedMs=${SystemClock.elapsedRealtime() - createdElapsed} $details",
+        )
     }
 
     private fun runtimeSnapshot(): String = "phase=$schedulerPhase pendingCycles=${pendingCycles.get()} " +
@@ -431,7 +463,9 @@ class AutoTaskService : BaseService() {
         val power = getSystemService(PowerManager::class.java)
         val exact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             alarm?.canScheduleExactAlarms()
-        } else true
+        } else {
+            true
+        }
         "exactAlarmAllowed=$exact batteryExempt=${power?.isIgnoringBatteryOptimizations(packageName)} " +
             "deviceIdle=${power?.isDeviceIdleMode} powerSave=${power?.isPowerSaveMode} " +
             "threads=${AppConfig.threadCount} recordLog=${AppConfig.recordLog}"
@@ -483,8 +517,11 @@ class AutoTaskService : BaseService() {
                 dueTasks += task
             }
         }
-        diagnostic("cycle.scan", "cycle=$cycle now=$now rules=${rules.size} " +
-            "enabled=${enabled.size} due=${dueTasks.size} invalidCron=$invalid")
+        diagnostic(
+            "cycle.scan",
+            "cycle=$cycle now=$now rules=${rules.size} " +
+                "enabled=${enabled.size} due=${dueTasks.size} invalidCron=$invalid",
+        )
 
         val valid = enabled.filter { CronSchedule.parse(it.cron?.trim().orEmpty()) != null }
         val orderedIds = continuation.reconcile(valid, dueTasks.map { it.id }.toSet())
@@ -506,9 +543,14 @@ class AutoTaskService : BaseService() {
         diagnostic("batch.begin", trace.summary())
         var outcome = "interrupted"
         try {
-            val slice = if (useAlarmFgsMode()) minOf(AutoTaskExecutionBudget.BATCH_BUDGET_MS,
-                AutoTaskExecutionBudget.remaining(createdElapsed, SystemClock.elapsedRealtime()))
-                else AutoTaskExecutionBudget.BATCH_BUDGET_MS
+            val slice = if (useAlarmFgsMode()) {
+                minOf(
+                    AutoTaskExecutionBudget.BATCH_BUDGET_MS,
+                    AutoTaskExecutionBudget.remaining(createdElapsed, SystemClock.elapsedRealtime()),
+                )
+            } else {
+                AutoTaskExecutionBudget.BATCH_BUDGET_MS
+            }
             val finished = withTimeoutOrNull(slice.coerceAtLeast(1)) {
                 AutoTaskBatchRunner.run(resumable, maxConcurrency) { scheduled ->
                     currentCoroutineContext().ensureActive()
@@ -516,7 +558,8 @@ class AutoTaskService : BaseService() {
                     // Re-read before execution: edits/deletions/manual completion can occur while queued.
                     val task = appDb.autoTaskRuleDao.getById(scheduled.id)
                     if (task == null || !task.enable || task.lastRunAt != scheduled.lastRunAt ||
-                        task.script != scheduled.script || task.cron != scheduled.cron) {
+                        task.script != scheduled.script || task.cron != scheduled.cron
+                    ) {
                         continuation.completed(scheduled.id, scheduled.lastRunAt)
                         return@run
                     }
@@ -530,8 +573,11 @@ class AutoTaskService : BaseService() {
                         diagnostic("task.budget_exhausted", "task=${AutoTaskBatchTrace.field(task.id)} completionRecorded=false")
                         currentCoroutineContext().ensureActive()
                         AutoTask.update(task.id) { existing ->
-                            if (existing.lastRunAt != task.lastRunAt) existing
-                            else existing.copy(lastError = "本次自动执行超过 90 秒，未记为完成，保留待续跑。脚本应支持幂等重试。")
+                            if (existing.lastRunAt != task.lastRunAt) {
+                                existing
+                            } else {
+                                existing.copy(lastError = "本次自动执行超过 90 秒，未记为完成，保留待续跑。脚本应支持幂等重试。")
+                            }
                         }
                     }
                 }
@@ -578,22 +624,19 @@ class AutoTaskService : BaseService() {
     }
 
     /** Android 15 起用闹钟驱动 shortService 单次唤醒，而不是常驻循环。 */
-    private fun useAlarmFgsMode(): Boolean {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
-    }
+    private fun useAlarmFgsMode(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
 
-    private fun hasEnabledRule(rules: List<AutoTaskRule>): Boolean {
-        return rules.any { it.enable }
-    }
+    private fun hasEnabledRule(rules: List<AutoTaskRule>): Boolean = rules.any { it.enable }
 
-    private fun hasEnabledRule(): Boolean {
-        return hasEnabledRule(AutoTask.getRules())
-    }
+    private fun hasEnabledRule(): Boolean = hasEnabledRule(AutoTask.getRules())
 
     private suspend fun runTask(task: AutoTaskRule, trace: AutoTaskBatchTrace) {
         trace.start(task.id, task.name)
-        diagnostic("task.begin", "batch=${trace.id} ${trace.taskSummary(task.id)} " +
-            "cron=${AutoTaskBatchTrace.field(task.cron)} lastRunAt=${task.lastRunAt}")
+        diagnostic(
+            "task.begin",
+            "batch=${trace.id} ${trace.taskSummary(task.id)} " +
+                "cron=${AutoTaskBatchTrace.field(task.cron)} lastRunAt=${task.lastRunAt}",
+        )
         markTaskStarted(task)
         var completionStatus: String? = null
         var outcome = AutoTaskBatchTrace.Outcome.INTERRUPTED
@@ -641,12 +684,12 @@ class AutoTaskService : BaseService() {
                     lastRunAt = lastRun,
                     lastResult = detail,
                     lastError = null,
-                    lastLog = lastLog
+                    lastLog = lastLog,
                 )
             }
             completionStatus = getString(
                 R.string.auto_task_last_run,
-                formatTime(lastRun)
+                formatTime(lastRun),
             )
             // Completed means the attempt returned, not that every refreshToc action succeeded.
             outcome = AutoTaskBatchTrace.Outcome.COMPLETED
@@ -656,8 +699,11 @@ class AutoTaskService : BaseService() {
                 // Covers inner task timeout AND outer slice/service cancellation. Delay reattempts
                 // instead of replaying an ambiguous side effect every minute.
                 continuation.defer(task.id, task.lastRunAt, System.currentTimeMillis() + 5 * 60_000L)
-                diagnostic("task.interrupted", "batch=${trace.id} ${trace.taskSummary(task.id)} " +
-                    "scopeActive=${currentCoroutineContext().isActive} error=${errorTypes(error)} completionRecorded=false")
+                diagnostic(
+                    "task.interrupted",
+                    "batch=${trace.id} ${trace.taskSummary(task.id)} " +
+                        "scopeActive=${currentCoroutineContext().isActive} error=${errorTypes(error)} completionRecorded=false",
+                )
                 AppLog.put("AutoTask[${task.id}] ${task.name} interrupted; completion not recorded")
                 // Re-throw service-scope cancellation, but treat a script-local cancellation as
                 // an interrupted task so this worker can continue with other due tasks.
@@ -675,7 +721,7 @@ class AutoTaskService : BaseService() {
                 it.copy(
                     lastRunAt = lastRun,
                     lastError = msg,
-                    lastLog = lastLog
+                    lastLog = lastLog,
                 )
             }
             completionStatus = getString(R.string.auto_task_failed, msg)
@@ -689,9 +735,7 @@ class AutoTaskService : BaseService() {
         }
     }
 
-    private fun normalizeScript(script: String): String {
-        return AutoTask.normalizeScript(script)
-    }
+    private fun normalizeScript(script: String): String = AutoTask.normalizeScript(script)
 
     private fun formatTime(time: Long): String = synchronized(timeFormat) {
         timeFormat.format(Date(time))
@@ -718,12 +762,10 @@ class AutoTaskService : BaseService() {
         }
     }
 
-    private fun runningTaskNotificationLocked(): String {
-        return getString(
-            R.string.auto_task_running,
-            activeTaskNames.values.joinToString(", ")
-        )
-    }
+    private fun runningTaskNotificationLocked(): String = getString(
+        R.string.auto_task_running,
+        activeTaskNames.values.joinToString(", "),
+    )
 
     private fun setNotificationContent(content: String) {
         synchronized(notificationStateLock) {
@@ -753,11 +795,10 @@ class AutoTaskService : BaseService() {
         lines: List<String>,
         detail: String?,
         cost: Long,
-        runAt: Long
+        runAt: Long,
     ): String = AutoTask.buildLastLog(lines, detail, cost, runAt)
 
-    private fun buildErrorLog(msg: String, error: Throwable?, runAt: Long): String =
-        AutoTask.buildErrorLog(msg, error, runAt)
+    private fun buildErrorLog(msg: String, error: Throwable?, runAt: Long): String = AutoTask.buildErrorLog(msg, error, runAt)
 
     override fun startForegroundNotification() {
         diagnostic("service.foreground_request", "type=${if (useAlarmFgsMode()) "shortService" else "dataSync"}")
@@ -773,7 +814,7 @@ class AutoTaskService : BaseService() {
                             ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE
                         } else {
                             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                        }
+                        },
                     )
                 } else {
                     startForeground(NotificationId.AutoTaskService, notification)

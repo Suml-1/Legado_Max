@@ -19,9 +19,9 @@ import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.buildMainHandler
 import io.legado.app.utils.gone
+import io.legado.app.utils.toGroupText
 import io.legado.app.utils.visible
 import java.util.Collections
-
 
 class RssSourceAdapter(context: Context, val callBack: CallBack) :
     RecyclerAdapter<RssSource, ItemRssSourceBinding>(context),
@@ -29,7 +29,7 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
 
     private val selected = linkedSetOf<RssSource>()
     private val handler = buildMainHandler()
-    
+
     /**
      * 是否显示域名分组标题
      * 开启按域名分组时显示域名标题
@@ -53,20 +53,16 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
 
     val diffItemCallback = object : DiffUtil.ItemCallback<RssSource>() {
 
-        override fun areItemsTheSame(oldItem: RssSource, newItem: RssSource): Boolean {
-            return oldItem.sourceUrl == newItem.sourceUrl
-        }
+        override fun areItemsTheSame(oldItem: RssSource, newItem: RssSource): Boolean = oldItem.sourceUrl == newItem.sourceUrl
 
-        override fun areContentsTheSame(oldItem: RssSource, newItem: RssSource): Boolean {
-            return oldItem.sourceName == newItem.sourceName
-                    && oldItem.sourceGroup == newItem.sourceGroup
-                    && oldItem.enabled == newItem.enabled
-        }
+        override fun areContentsTheSame(oldItem: RssSource, newItem: RssSource): Boolean = oldItem.sourceName == newItem.sourceName &&
+            oldItem.sourceGroup == newItem.sourceGroup &&
+            oldItem.enabled == newItem.enabled
 
         override fun getChangePayload(oldItem: RssSource, newItem: RssSource): Any? {
             val payload = Bundle()
-            if (oldItem.sourceName != newItem.sourceName
-                || oldItem.sourceGroup != newItem.sourceGroup
+            if (oldItem.sourceName != newItem.sourceName ||
+                oldItem.sourceGroup != newItem.sourceGroup
             ) {
                 payload.putBoolean("upName", true)
             }
@@ -80,20 +76,18 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
         }
     }
 
-    override fun getViewBinding(parent: ViewGroup): ItemRssSourceBinding {
-        return ItemRssSourceBinding.inflate(inflater, parent, false)
-    }
+    override fun getViewBinding(parent: ViewGroup): ItemRssSourceBinding = ItemRssSourceBinding.inflate(inflater, parent, false)
 
     override fun convert(
         holder: ItemViewHolder,
         binding: ItemRssSourceBinding,
         item: RssSource,
-        payloads: MutableList<Any>
+        payloads: MutableList<Any>,
     ) {
         binding.run {
             if (payloads.isEmpty()) {
                 root.setBackgroundColor(ColorUtils.withAlpha(context.backgroundColor, 0.5f))
-                cbSource.text = item.getDisplayNameGroup()
+                upNameGroup(binding, item)
                 swtEnabled.isChecked = item.enabled
                 cbSource.isChecked = selected.contains(item)
                 upSourceHost(binding, holder.layoutPosition)
@@ -102,7 +96,7 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
                     val bundle = payloads[i] as Bundle
                     bundle.keySet().forEach {
                         when (it) {
-                            "upName" -> cbSource.text = item.getDisplayNameGroup()
+                            "upName" -> upNameGroup(binding, item)
                             "enabled" -> swtEnabled.isChecked = bundle.getBoolean("enabled")
                             "selected" -> cbSource.isChecked = selected.contains(item)
                             "upSourceHost" -> upSourceHost(binding, holder.layoutPosition)
@@ -136,6 +130,8 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
                     callBack.edit(it)
                 }
             }
+            // 分组行拆出复选框后仍保持原有"点文字即选中"的交互
+            tvGroupName.setOnClickListener { cbSource.performClick() }
             ivMenuMore.setOnClickListener {
                 showMenu(ivMenuMore, holder.layoutPosition)
             }
@@ -207,6 +203,13 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
         popupMenu.show()
     }
 
+    private fun upNameGroup(binding: ItemRssSourceBinding, item: RssSource) = binding.run {
+        cbSource.text = item.sourceName
+        val groupText = item.sourceGroup.toGroupText()
+        tvGroupName.text = groupText
+        if (groupText.isEmpty()) tvGroupName.gone() else tvGroupName.visible()
+    }
+
     /**
      * 根据是否开启域名分组显示域名标题
      * 只有分组开启且当前项是该分组的第一个item时才显示
@@ -268,13 +271,9 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
 
     val dragSelectCallback: DragSelectTouchHelper.Callback =
         object : DragSelectTouchHelper.AdvanceCallback<RssSource>(Mode.ToggleAndReverse) {
-            override fun currentSelectedId(): MutableSet<RssSource> {
-                return selected
-            }
+            override fun currentSelectedId(): MutableSet<RssSource> = selected
 
-            override fun getItemId(position: Int): RssSource {
-                return getItem(position)!!
-            }
+            override fun getItemId(position: Int): RssSource = getItem(position)!!
 
             override fun updateSelectState(position: Int, isSelected: Boolean): Boolean {
                 getItem(position)?.let {
@@ -299,7 +298,7 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
         fun toBottom(source: RssSource)
         fun upOrder()
         fun upCountView()
-        
+
         /**
          * 获取域名（提取订阅源URL的域名部分）
          * 用于按域名分组功能

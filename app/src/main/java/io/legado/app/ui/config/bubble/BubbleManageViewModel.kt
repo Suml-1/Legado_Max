@@ -5,6 +5,7 @@ import androidx.core.graphics.toColorInt
 import io.legado.app.R
 import io.legado.app.base.BaseViewModel
 import io.legado.app.constant.EventBus
+import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.BubblePackageManager
 import io.legado.app.help.http.newCallResponseBody
 import io.legado.app.help.http.okHttpClient
@@ -46,6 +47,9 @@ class BubbleManageViewModel(application: Application) : BaseViewModel(applicatio
     private val _urlHistory = MutableStateFlow<List<String>>(emptyList())
     val urlHistory: StateFlow<List<String>> = _urlHistory.asStateFlow()
 
+    private val _forceSoftwareBubble = MutableStateFlow(AppConfig.forceSoftwareParagraphBubble)
+    val forceSoftwareBubble: StateFlow<Boolean> = _forceSoftwareBubble.asStateFlow()
+
     private val _events = Channel<BubbleEvent>(Channel.UNLIMITED)
     val events = _events.receiveAsFlow()
 
@@ -59,7 +63,16 @@ class BubbleManageViewModel(application: Application) : BaseViewModel(applicatio
             _items.value = BubblePackageManager.loadEntries()
             _activeDirName.value = BubblePackageManager.activeDirName()
             _urlHistory.value = loadCachedUrls()
+            _forceSoftwareBubble.value = AppConfig.forceSoftwareParagraphBubble
         }
+    }
+
+    /** 强制使用软件气泡：需清掉已缓存的段评入口图片并通知阅读页重绘。 */
+    fun setForceSoftwareBubble(enabled: Boolean) {
+        if (AppConfig.forceSoftwareParagraphBubble == enabled) return
+        AppConfig.forceSoftwareParagraphBubble = enabled
+        _forceSoftwareBubble.value = enabled
+        notifyBubbleChanged()
     }
 
     fun startCreate() {

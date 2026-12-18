@@ -32,27 +32,41 @@ internal object AutoTaskRecoveryMonitor {
         handler = workerHandler
         var previousElapsed = SystemClock.elapsedRealtime()
         var previousUptime = SystemClock.uptimeMillis()
-        workerHandler.postDelayed(object : Runnable {
-            override fun run() {
-                synchronized(this@AutoTaskRecoveryMonitor) {
-                    if (generation != token || handler !== workerHandler) return
-                    if (!app.getPrefBoolean(PreferKey.autoTaskService)) { sync(app); return }
-                    val elapsed = SystemClock.elapsedRealtime()
-                    val uptime = SystemClock.uptimeMillis()
-                    val gap = elapsed - previousElapsed
-                    val awakeGap = uptime - previousUptime
-                    previousElapsed = elapsed
-                    previousUptime = uptime
-                    if (gap > INTERVAL_MS + 30_000) {
-                        AutoTaskDiagnostics.record("monitor", "recovery.execution_resumed",
-                            "elapsedGapMs=$gap awakeGapMs=$awakeGap")
-                        AutoTaskScheduler.requestBackgroundReconcile(app, "execution_resumed")
+        workerHandler.postDelayed(
+            object : Runnable {
+                override fun run() {
+                    synchronized(this@AutoTaskRecoveryMonitor) {
+                        if (generation != token || handler !== workerHandler) return
+                        if (!app.getPrefBoolean(PreferKey.autoTaskService)) {
+                            sync(app)
+                            return
+                        }
+                        val elapsed = SystemClock.elapsedRealtime()
+                        val uptime = SystemClock.uptimeMillis()
+                        val gap = elapsed - previousElapsed
+                        val awakeGap = uptime - previousUptime
+                        previousElapsed = elapsed
+                        previousUptime = uptime
+                        // Only a tick that is late while the app was awake proves this observer lost
+                        // scheduling. Deep sleep pauses uptimeMillis together with the handler, so the
+                        // elapsed (wall clock) gap must never be the trigger: measured alone it would
+                        // report "resumed" after every normal doze, many times per night.
+                        if (awakeGap > INTERVAL_MS + RESUME_GRACE_MS) {
+                            AutoTaskDiagnostics.record(
+                                "monitor",
+                                "recovery.execution_resumed",
+                                "elapsedGapMs=$gap awakeGapMs=$awakeGap",
+                            )
+                            AutoTaskScheduler.requestBackgroundReconcile(app, "execution_resumed")
+                        }
+                        workerHandler.postDelayed(this, INTERVAL_MS)
                     }
-                    workerHandler.postDelayed(this, INTERVAL_MS)
                 }
-            }
-        }, INTERVAL_MS)
+            },
+            INTERVAL_MS,
+        )
     }
 
     private const val INTERVAL_MS = 60_000L
+    private const val RESUME_GRACE_MS = 30_000L
 }

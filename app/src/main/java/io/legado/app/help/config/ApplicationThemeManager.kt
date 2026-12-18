@@ -620,7 +620,11 @@ object ApplicationThemeManager {
             val filtered = navConfigs.filterNot {
                 it.isNight == false && it.id == config.dayBottomBarId && !it.isBuiltin
             }
-            NavigationBarConfig.saveConfigs(context, filtered)
+            if (filtered.size < navConfigs.size) {
+                NavigationBarConfig.saveConfigs(context, filtered)
+                // 配置移除后图标目录不再被引用，一并清理，否则底栏图标永久残留
+                FileUtils.delete(appCtx.externalFiles.getFile("navigationBarIcons", config.dayBottomBarId!!).absolutePath)
+            }
         }
 
         // 删除关联的夜间底栏配置
@@ -629,7 +633,10 @@ object ApplicationThemeManager {
             val filtered = navConfigs.filterNot {
                 it.isNight == true && it.id == config.nightBottomBarId && !it.isBuiltin
             }
-            NavigationBarConfig.saveConfigs(context, filtered)
+            if (filtered.size < navConfigs.size) {
+                NavigationBarConfig.saveConfigs(context, filtered)
+                FileUtils.delete(appCtx.externalFiles.getFile("navigationBarIcons", config.nightBottomBarId!!).absolutePath)
+            }
         }
 
         // 删除关联的日间封面图集

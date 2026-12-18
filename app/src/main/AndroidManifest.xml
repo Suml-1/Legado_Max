@@ -148,6 +148,66 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 图标9（原默认图标，默认图标改为黑底后作为备选保留） -->
+        <activity
+            android:name=".ui.welcome.Launcher9"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/launcher9">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 图标10（折页） -->
+        <activity
+            android:name=".ui.welcome.Launcher10"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/launcher10">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 图标11（书架） -->
+        <activity
+            android:name=".ui.welcome.Launcher11"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/launcher11">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 图标12（墨滴） -->
+        <activity
+            android:name=".ui.welcome.Launcher12"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/launcher12">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- 图标13（印鉴） -->
+        <activity
+            android:name=".ui.welcome.Launcher13"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/launcher13">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- 主界面 -->
         <activity
             android:name=".ui.main.MainActivity"
@@ -389,6 +449,13 @@
             android:name=".ui.book.storage.StorageManageActivity"
             android:configChanges="orientation|screenSize"
             android:hardwareAccelerated="true" />
+        <!-- MCP 服务管理（精准管理入口） -->
+        <activity
+            android:name=".ui.mcp.McpManageActivity"
+            android:configChanges="orientation|screenSize"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:label="@string/mcp_manage" />
         <!-- 书籍缓存选择 -->
         <activity
             android:name=".ui.book.cacheSelector.BookCacheSelectorActivity"
@@ -664,6 +731,9 @@
             android:foregroundServiceType="dataSync" />
         <service
             android:name=".service.WebService"
+            android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".service.McpService"
             android:foregroundServiceType="dataSync" />
         <service
             android:name=".service.WebTileService"

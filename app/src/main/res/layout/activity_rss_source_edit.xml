@@ -117,6 +117,11 @@
         android:elevation="3dp"
         tools:ignore="SpeakableTextPresentCheck" />
 
+    <io.legado.app.ui.widget.FieldNavBar
+        android:id="@+id/field_nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_view"
         android:layout_width="match_parent"

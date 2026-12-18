@@ -244,6 +244,12 @@ object VideoPlay : CoroutineScope by MainScope() {
     var danmakuStr: String? = null
     var danmakuShow = true
 
+    /**  画面比例，取值见 VideoPlayer.ASPECT_*  **/
+    var videoAspect = VideoPlayer.ASPECT_AUTO
+
+    /**  画面大小缩放倍率，1.0 为原始大小  **/
+    var videoScale = 1f
+
     /**
      * 标记阅读开始，开启阅读会话
      */
@@ -629,6 +635,8 @@ object VideoPlay : CoroutineScope by MainScope() {
         danmakuFile = null
         lockCurScreen = false
         isPortraitVideo = false
+        videoAspect = VideoPlayer.ASPECT_AUTO
+        videoScale = 1f
         chapter = null
         durVolume = null
         toc = null

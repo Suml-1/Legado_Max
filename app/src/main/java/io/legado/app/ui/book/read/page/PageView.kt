@@ -31,11 +31,11 @@ import io.legado.app.ui.book.read.page.provider.ChapterProvider
 import io.legado.app.ui.widget.BatteryView
 import io.legado.app.utils.activity
 import io.legado.app.utils.applyNavigationBarPadding
-import io.legado.app.utils.applyStatusBarPadding
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.gone
 import io.legado.app.utils.setOnApplyWindowInsetsListenerCompat
 import splitties.views.backgroundColor
+import splitties.views.topPadding
 import java.util.Date
 
 /**
@@ -50,6 +50,7 @@ class PageView(context: Context) : FrameLayout(context) {
     private var readerInfoViews = emptyArray<ReaderInfoView>()
     private var readerInfoColor = 0
     private var isMainView = false
+    private var lastWindowInsets: WindowInsetsCompat? = null
     var isScroll = false
 
     val headerHeight: Int
@@ -65,8 +66,12 @@ class PageView(context: Context) : FrameLayout(context) {
 
     init {
         if (!isInEditMode) {
+            binding.vwRoot.setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
+                lastWindowInsets = windowInsets
+                applyWindowInsets(windowInsets)
+                windowInsets
+            }
             upStyle()
-            binding.vwStatusBar.applyStatusBarPadding()
             binding.vwNavigationBar.applyNavigationBarPadding()
         }
     }
@@ -102,18 +107,17 @@ class PageView(context: Context) : FrameLayout(context) {
             vwBottomDivider.backgroundColor = tipDividerColor
             upStatusBar()
             upNavigationBar()
-            upPaddingDisplayCutouts()
             llHeader.setPadding(
                 it.headerPaddingLeft.dpToPx(),
                 it.headerPaddingTop.dpToPx(),
                 it.headerPaddingRight.dpToPx(),
-                it.headerPaddingBottom.dpToPx()
+                it.headerPaddingBottom.dpToPx(),
             )
             llFooter.setPadding(
                 it.footerPaddingLeft.dpToPx(),
                 it.footerPaddingTop.dpToPx(),
                 it.footerPaddingRight.dpToPx(),
-                it.footerPaddingBottom.dpToPx()
+                it.footerPaddingBottom.dpToPx(),
             )
             vwTopDivider.gone(llHeader.isGone || !it.showHeaderLine)
             vwBottomDivider.gone(llFooter.isGone || !it.showFooterLine)
@@ -123,35 +127,66 @@ class PageView(context: Context) : FrameLayout(context) {
     }
 
     /**
-     * 显示状态栏时隐藏header
+     * 同步顶部系统栏占位与刘海屏避让。
+     *
+     * @param isInMultiWindow 显式指定多窗口状态；为 null 时从宿主 Activity 读取
      */
-    fun upStatusBar() = with(binding.vwStatusBar) {
-//        setPadding(paddingLeft, context.statusBarHeight, paddingRight, paddingBottom)
-        isGone = ReadBookConfig.hideStatusBar || readBookActivity?.isInMultiWindow == true
+    fun upStatusBar(isInMultiWindow: Boolean? = null) {
+        val multiWindow = isInMultiWindow ?: (readBookActivity?.isInMultiWindow == true)
+        val dispatchedInsets = lastWindowInsets
+        if (dispatchedInsets != null) {
+            applyWindowInsets(dispatchedInsets, multiWindow)
+        } else {
+            binding.vwStatusBar.isGone = ReadBookConfig.hideStatusBar || multiWindow
+            if (!ReadBookConfig.isNineBgImg && !AppConfig.paddingDisplayCutouts) {
+                binding.vwRoot.setPadding(0, 0, 0, 0)
+            }
+        }
+        if (binding.vwRoot.isAttachedToWindow) {
+            ViewCompat.requestApplyInsets(binding.vwRoot)
+        }
     }
 
     fun upNavigationBar() {
         binding.vwNavigationBar.isGone = ReadBookConfig.hideNavigationBar
     }
 
-    fun upPaddingDisplayCutouts() {
+    /**
+     * 在常显的 vwRoot 上统一消费顶部系统栏（含小窗 captionBar）与刘海屏安全区，
+     * 避免 vwStatusBar 隐藏后漏收 Insets 以及父子视图 Insets 分发时序竞态。
+     */
+    private fun applyWindowInsets(
+        windowInsets: WindowInsetsCompat,
+        isInMultiWindow: Boolean = readBookActivity?.isInMultiWindow == true,
+    ) {
+        val topSystemBarHeight = resolveTopSystemBarHeight(
+            hideStatusBar = ReadBookConfig.hideStatusBar,
+            isInMultiWindow = isInMultiWindow,
+            statusBarTop = windowInsets.getInsets(WindowInsetsCompat.Type.statusBars()).top,
+            statusBarTopIgnoringVisibility =
+            windowInsets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars()).top,
+            captionBarTop = windowInsets.getInsets(WindowInsetsCompat.Type.captionBar()).top,
+        )
+        val statusBarGone = topSystemBarHeight <= 0
+        val targetTopPadding = topSystemBarHeight.coerceAtLeast(0)
+        if (binding.vwStatusBar.paddingTop != targetTopPadding) {
+            binding.vwStatusBar.topPadding = targetTopPadding
+        }
+        if (binding.vwStatusBar.isGone != statusBarGone) {
+            binding.vwStatusBar.isGone = statusBarGone
+        }
         if (ReadBookConfig.isNineBgImg) {
-            ViewCompat.setOnApplyWindowInsetsListener(binding.vwRoot, null)
             return
         }
         if (AppConfig.paddingDisplayCutouts) {
-            binding.vwRoot.setOnApplyWindowInsetsListenerCompat { _, windowInsets ->
-                val insets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
-                binding.vwRoot.setPadding(
-                    insets.left,
-                    if (binding.vwStatusBar.isGone) insets.top else 0,
-                    insets.right,
-                    insets.bottom
-                )
-                windowInsets
-            }
+            val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            binding.vwRoot.setPadding(
+                cutout.left,
+                resolveCutoutTopPadding(cutout.top, topSystemBarHeight),
+                cutout.right,
+                cutout.bottom,
+            )
         } else {
-            ViewCompat.setOnApplyWindowInsetsListener(binding.vwRoot, null)
             binding.vwRoot.setPadding(0, 0, 0, 0)
         }
     }
@@ -245,7 +280,7 @@ class PageView(context: Context) : FrameLayout(context) {
                             readerInfoValues,
                             readerInfoView.textSize,
                             readerInfoColor,
-                        )
+                        ),
                     )
                 }
             }
@@ -268,8 +303,8 @@ class PageView(context: Context) : FrameLayout(context) {
         binding.vwRoot.background = LayerDrawable(
             arrayOf(
                 ReadBookConfig.bgMeanColor.toDrawable(),
-                ReadBookConfig.bg
-            )
+                ReadBookConfig.bg,
+            ),
         )
         upBgAlpha()
     }
@@ -378,10 +413,8 @@ class PageView(context: Context) : FrameLayout(context) {
     fun scroll(offset: Int) {
         binding.contentTextView.scroll(offset)
     }
-    
-    fun getPageOffset(): Int {
-        return binding.contentTextView.pageOffset
-    }
+
+    fun getPageOffset(): Int = binding.contentTextView.pageOffset
 
     /**
      * 更新是否开启选择功能
@@ -394,37 +427,29 @@ class PageView(context: Context) : FrameLayout(context) {
      * 优先处理页面内单击
      * @return true:已处理, false:未处理
      */
-    fun onClick(x: Float, y: Float): Boolean {
-        return binding.contentTextView.click(x - imgBgPaddingStart, y - headerHeight)
-    }
+    fun onClick(x: Float, y: Float): Boolean = binding.contentTextView.click(x - imgBgPaddingStart, y - headerHeight)
 
     /**
      * 长按事件
      */
     fun longPress(
-        x: Float, y: Float,
+        x: Float,
+        y: Float,
         select: (textPos: TextPos) -> Unit,
-    ) {
-        return binding.contentTextView.longPress(x - imgBgPaddingStart, y - headerHeight, select)
-    }
+    ) = binding.contentTextView.longPress(x - imgBgPaddingStart, y - headerHeight, select)
 
     /**
      * 选择文本
      */
     fun selectText(
-        x: Float, y: Float,
+        x: Float,
+        y: Float,
         select: (textPos: TextPos) -> Unit,
-    ) {
-        return binding.contentTextView.selectText(x - imgBgPaddingStart, y - headerHeight, select)
-    }
+    ) = binding.contentTextView.selectText(x - imgBgPaddingStart, y - headerHeight, select)
 
-    fun getCurVisiblePage(): TextPage {
-        return binding.contentTextView.getCurVisiblePage()
-    }
+    fun getCurVisiblePage(): TextPage = binding.contentTextView.getCurVisiblePage()
 
-    fun getReadAloudPos(): Pair<Int, TextLine>? {
-        return binding.contentTextView.getReadAloudPos()
-    }
+    fun getReadAloudPos(): Pair<Int, TextLine>? = binding.contentTextView.getReadAloudPos()
 
     fun markAsMainView() {
         isMainView = true
@@ -438,7 +463,7 @@ class PageView(context: Context) : FrameLayout(context) {
     fun selectStartMoveIndex(
         relativePagePos: Int,
         lineIndex: Int,
-        charIndex: Int
+        charIndex: Int,
     ) {
         binding.contentTextView.selectStartMoveIndex(relativePagePos, lineIndex, charIndex)
     }
@@ -456,7 +481,9 @@ class PageView(context: Context) : FrameLayout(context) {
      */
     fun checkSelectAutoPage(x: Float, y: Float, dragStartPoint: Boolean) {
         binding.contentTextView.checkSelectAutoPage(
-            x - imgBgPaddingStart, y - headerHeight, dragStartPoint
+            x - imgBgPaddingStart,
+            y - headerHeight,
+            dragStartPoint,
         )
     }
 
@@ -498,7 +525,7 @@ class PageView(context: Context) : FrameLayout(context) {
     fun selectEndMoveIndex(
         relativePagePos: Int,
         lineIndex: Int,
-        charIndex: Int
+        charIndex: Int,
     ) {
         binding.contentTextView.selectEndMoveIndex(relativePagePos, lineIndex, charIndex)
     }
@@ -507,17 +534,11 @@ class PageView(context: Context) : FrameLayout(context) {
         binding.contentTextView.selectEndMoveIndex(textPos)
     }
 
-    fun getReverseStartCursor(): Boolean {
-        return binding.contentTextView.reverseStartCursor
-    }
+    fun getReverseStartCursor(): Boolean = binding.contentTextView.reverseStartCursor
 
-    fun getReverseEndCursor(): Boolean {
-        return binding.contentTextView.reverseEndCursor
-    }
+    fun getReverseEndCursor(): Boolean = binding.contentTextView.reverseEndCursor
 
-    fun isLongScreenShot(): Boolean {
-        return binding.contentTextView.longScreenshot
-    }
+    fun isLongScreenShot(): Boolean = binding.contentTextView.longScreenshot
 
     fun resetReverseCursor() {
         binding.contentTextView.resetReverseCursor()
@@ -527,13 +548,9 @@ class PageView(context: Context) : FrameLayout(context) {
         binding.contentTextView.cancelSelect(clearSearchResult)
     }
 
-    fun createBookmark(): Bookmark? {
-        return binding.contentTextView.createBookmark()
-    }
+    fun createBookmark(): Bookmark? = binding.contentTextView.createBookmark()
 
-    fun relativePage(relativePagePos: Int): TextPage {
-        return binding.contentTextView.relativePage(relativePagePos)
-    }
+    fun relativePage(relativePagePos: Int): TextPage = binding.contentTextView.relativePage(relativePagePos)
 
     val textPage get() = binding.contentTextView.textPage
 
@@ -541,3 +558,35 @@ class PageView(context: Context) : FrameLayout(context) {
 
     val selectStartPos get() = binding.contentTextView.selectStart
 }
+
+/**
+ * 计算阅读页顶部系统栏占位高度，统一处理全屏状态栏、悬浮小窗 captionBar 与恢复全屏过渡期。
+ */
+internal fun resolveTopSystemBarHeight(
+    hideStatusBar: Boolean,
+    isInMultiWindow: Boolean,
+    statusBarTop: Int,
+    statusBarTopIgnoringVisibility: Int,
+    captionBarTop: Int,
+): Int {
+    val caption = captionBarTop.coerceAtLeast(0)
+    if (hideStatusBar && !isInMultiWindow) {
+        return caption
+    }
+    val visibleTop = maxOf(statusBarTop.coerceAtLeast(0), caption)
+    if (visibleTop > 0) {
+        return visibleTop
+    }
+    if (!isInMultiWindow) {
+        return statusBarTopIgnoringVisibility.coerceAtLeast(0)
+    }
+    return 0
+}
+
+/**
+ * 扣除顶部系统栏已占位高度后，返回刘海屏仍需补充的顶部内边距。
+ */
+internal fun resolveCutoutTopPadding(
+    cutoutTop: Int,
+    topSystemBarHeight: Int,
+): Int = (cutoutTop.coerceAtLeast(0) - topSystemBarHeight.coerceAtLeast(0)).coerceAtLeast(0)

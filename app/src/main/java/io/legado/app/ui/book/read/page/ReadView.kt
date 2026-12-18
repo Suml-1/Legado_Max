@@ -59,7 +59,8 @@ import kotlin.math.abs
  */
 class ReadView(context: Context, attrs: AttributeSet) :
     FrameLayout(context, attrs),
-    DataSource, LayoutProgressListener {
+    DataSource,
+    LayoutProgressListener {
 
     val callBack: CallBack get() = activity as CallBack
     var pageFactory: TextPageFactory = TextPageFactory(this)
@@ -74,30 +75,31 @@ class ReadView(context: Context, attrs: AttributeSet) :
     val prevPage by lazy { PageView(context) }
     val curPage by lazy { PageView(context) }
     val nextPage by lazy { PageView(context) }
+
     /** 触摸翻页动画速度(毫秒)，从AppConfig读取，用于点击屏幕翻页时的动画时长 */
     val defaultAnimationSpeed: Int get() = AppConfig.touchPageAnimSpeed
     private var pressDown = false
     private var isMove = false
 
-    //起始点
+    // 起始点
     var startX: Float = 0f
     var startY: Float = 0f
 
-    //上一个触碰点
+    // 上一个触碰点
     var lastX: Float = 0f
     var lastY: Float = 0f
 
-    //触碰点
+    // 触碰点
     var touchX: Float = 0f
     var touchY: Float = 0f
 
-    //是否停止动画动作
+    // 是否停止动画动作
     var isAbortAnim = false
 
-    //长按相关变量
-    private var longPressed = false              // 是否已触发长按
-    private val longPressTimeout = 600L          // 长按超时时间（毫秒）
-    
+    // 长按相关变量
+    private var longPressed = false // 是否已触发长按
+    private val longPressTimeout = 600L // 长按超时时间（毫秒）
+
     /**
      * 长按检测Runnable
      * 在ACTION_DOWN时通过postDelayed延迟执行
@@ -105,35 +107,35 @@ class ReadView(context: Context, attrs: AttributeSet) :
      */
     private val longPressRunnable = Runnable {
         longPressed = true
-        onLongPress()  // 执行长按逻辑
+        onLongPress() // 执行长按逻辑
     }
-    
-    var isTextSelected = false                   // 是否有文本被选中
-    private var pressOnTextSelected = false      // 按下时是否已有文本被选中
+
+    var isTextSelected = false // 是否有文本被选中
+    private var pressOnTextSelected = false // 按下时是否已有文本被选中
     private val initialTextPos = TextPos(0, 0, 0) // 初始选择位置
 
     private val slopSquare by lazy { ViewConfiguration.get(context).scaledTouchSlop }
-    private var pageSlopSquare: Int = slopSquare          // 页面触摸滑动阈值
-    var pageSlopSquare2: Int = pageSlopSquare * pageSlopSquare  // 阈值的平方
-    private var pageTouchClick: Int = 0                   // 页面边缘点击阈值
-    
+    private var pageSlopSquare: Int = slopSquare // 页面触摸滑动阈值
+    var pageSlopSquare2: Int = pageSlopSquare * pageSlopSquare // 阈值的平方
+    private var pageTouchClick: Int = 0 // 页面边缘点击阈值
+
     // 九宫格触摸区域矩形（用于判断点击位置）
-    private val tlRect = RectF()  // 左上
-    private val tcRect = RectF()  // 上中
-    private val trRect = RectF()  // 右上
-    private val mlRect = RectF()  // 左中
-    private val mcRect = RectF()  // 中中
-    private val mrRect = RectF()  // 右中
-    private val blRect = RectF()  // 左下
-    private val bcRect = RectF()  // 下中
-    private val brRect = RectF()  // 右下
-    
+    private val tlRect = RectF() // 左上
+    private val tcRect = RectF() // 上中
+    private val trRect = RectF() // 右上
+    private val mlRect = RectF() // 左中
+    private val mcRect = RectF() // 中中
+    private val mrRect = RectF() // 右中
+    private val blRect = RectF() // 左下
+    private val bcRect = RectF() // 下中
+    private val brRect = RectF() // 右下
+
     /** 文本边界迭代器，用于智能选择文本（按词边界） */
     private val boundary by lazy { BreakIterator.getWordInstance(Locale.getDefault()) }
-    
+
     /** 节流更新的进度回调 */
     private val upProgressThrottle = throttle(200) { post { upProgress() } }
-    
+
     /** 选区放大镜浮层，由 Activity 在布局里放在选择手柄之上 */
     var magnifierOverlay: SelectionMagnifierView? = null
 
@@ -156,8 +158,8 @@ class ReadView(context: Context, attrs: AttributeSet) :
     /** 气泡直径按屏幕取，保证不同字号下都能看到几个字；与行的间隙按行高取 */
     private val magnifierSizeRatio = 0.45f
     private val magnifierGapRatio = 0.25f
-    val autoPager = AutoPager(this)  // 自动翻页器
-    val isAutoPage get() = autoPager.isRunning  // 是否正在自动翻页
+    val autoPager = AutoPager(this) // 自动翻页器
+    val isAutoPage get() = autoPager.isRunning // 是否正在自动翻页
 
     init {
         if (!isInEditMode) {
@@ -217,13 +219,11 @@ class ReadView(context: Context, attrs: AttributeSet) :
         autoPager.computeOffset()
     }
 
-    override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean {
-        return true
-    }
+    override fun onInterceptTouchEvent(ev: MotionEvent?): Boolean = true
 
     /**
      * 触摸事件处理
-     * 
+     *
      * 处理流程：
      * 1. ACTION_DOWN: 记录起始点，延迟执行长按检测
      * 2. ACTION_MOVE: 如果移动距离超过阈值，取消长按检测；如果已选择文本，则更新选择范围
@@ -235,20 +235,20 @@ class ReadView(context: Context, attrs: AttributeSet) :
         // Android 11+ 处理系统手势区域
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val insets = this.rootWindowInsets.getInsetsIgnoringVisibility(
-                WindowInsets.Type.mandatorySystemGestures()
+                WindowInsets.Type.mandatorySystemGestures(),
             )
             val height = activity?.windowManager?.currentWindowMetrics?.bounds?.height()
             if (height != null) {
-                if (event.y > height.minus(insets.bottom)
-                    && event.action != MotionEvent.ACTION_UP
-                    && event.action != MotionEvent.ACTION_CANCEL
+                if (event.y > height.minus(insets.bottom) &&
+                    event.action != MotionEvent.ACTION_UP &&
+                    event.action != MotionEvent.ACTION_CANCEL
                 ) {
                     return true
                 }
             }
         }
 
-        //在多点触控时，事件不走ACTION_DOWN分支而产生的特殊事件处理
+        // 在多点触控时，事件不走ACTION_DOWN分支而产生的特殊事件处理
         if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_POINTER_UP) {
             pageDelegate?.onTouch(event)
         }
@@ -349,12 +349,14 @@ class ReadView(context: Context, attrs: AttributeSet) :
     }
 
     /**
-     * 更新状态栏
+     * 同步所有页面视图的顶部系统栏占位与刘海屏避让。
+     *
+     * @param isInMultiWindow 显式指定多窗口状态；为 null 时从宿主 Activity 读取
      */
-    fun upStatusBar() {
-        curPage.upStatusBar()
-        prevPage.upStatusBar()
-        nextPage.upStatusBar()
+    fun upStatusBar(isInMultiWindow: Boolean? = null) {
+        curPage.upStatusBar(isInMultiWindow)
+        prevPage.upStatusBar(isInMultiWindow)
+        nextPage.upStatusBar(isInMultiWindow)
     }
 
     /**
@@ -391,12 +393,12 @@ class ReadView(context: Context, attrs: AttributeSet) :
 
     /**
      * 长按选择文本
-     * 
+     *
      * 功能说明：
      * 1. 调用PageView的longPress方法获取触摸位置的文本
      * 2. 使用BreakIterator智能选择完整的词/句子（而不是单个字符）
      * 3. 设置选择起始和结束位置
-     * 
+     *
      * 实现细节：
      * - 向上查找段落开始位置
      * - 向下查找段落结束位置
@@ -415,7 +417,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
                 var cIndex = textPos.columnIndex
                 var lineStart = textPos.lineIndex
                 var lineEnd = textPos.lineIndex
-                
+
                 // 向上查找段落开始
                 for (index in textPos.lineIndex - 1 downTo 0) {
                     val textLine = page.getLine(index)
@@ -427,7 +429,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
                         cIndex += textLine.charSize
                     }
                 }
-                
+
                 // 向下查找段落结束
                 for (index in textPos.lineIndex until page.lineSize) {
                     val textLine = page.getLine(index)
@@ -437,7 +439,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
                         break
                     }
                 }
-                
+
                 // 使用BreakIterator按词边界确定选择范围
                 var start: Int
                 var end: Int
@@ -451,7 +453,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
                     start = end
                     end = boundary.next()
                 }
-                
+
                 // 根据词边界位置计算实际的行和列索引
                 kotlin.run {
                     var ci = 0
@@ -475,7 +477,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
                         }
                     }
                 }
-                
+
                 // 设置选择起始和结束位置
                 curPage.selectStartMoveIndex(startPos)
                 curPage.selectEndMoveIndex(endPos)
@@ -539,7 +541,10 @@ class ReadView(context: Context, attrs: AttributeSet) :
             (lineBottom + gap).coerceIn(0f, max(0f, height - diameter))
         }
         magnifierRect.set(
-            centerX - radius, top, centerX + radius, top + diameter
+            centerX - radius,
+            top,
+            centerX + radius,
+            top + diameter,
         )
         magnifierPath.reset()
         magnifierPath.addCircle(centerX, top + radius, radius, Path.Direction.CW)
@@ -637,7 +642,8 @@ class ReadView(context: Context, attrs: AttributeSet) :
             12 -> ReadBook.syncProgress(
                 { progress -> callBack.sureNewProgress(progress) },
                 { context.longToastOnUi(context.getString(R.string.upload_book_success)) },
-                { context.longToastOnUi(context.getString(R.string.sync_book_progress_success)) })
+                { context.longToastOnUi(context.getString(R.string.sync_book_progress_success)) },
+            )
 
             13 -> {
                 if (BaseReadAloudService.isPlay()) {
@@ -668,7 +674,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
                     curPage.selectEndMoveIndex(
                         initialTextPos.relativePagePos,
                         initialTextPos.lineIndex,
-                        initialTextPos.columnIndex - 1
+                        initialTextPos.columnIndex - 1,
                     )
                 }
 
@@ -887,17 +893,11 @@ class ReadView(context: Context, attrs: AttributeSet) :
     /**
      * @return 选择的文本
      */
-    fun getSelectText(): String {
-        return curPage.selectedText
-    }
+    fun getSelectText(): String = curPage.selectedText
 
-    fun getCurVisiblePage(): TextPage {
-        return curPage.getCurVisiblePage()
-    }
+    fun getCurVisiblePage(): TextPage = curPage.getCurVisiblePage()
 
-    fun getReadAloudPos(): Pair<Int, TextLine>? {
-        return curPage.getReadAloudPos()
-    }
+    fun getReadAloudPos(): Pair<Int, TextLine>? = curPage.getReadAloudPos()
 
     fun invalidateTextPage() {
         if (!AppConfig.optimizeRender) {
@@ -931,9 +931,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
         curPage.submitRenderTask()
     }
 
-    fun isLongScreenShot(): Boolean {
-        return curPage.isLongScreenShot()
-    }
+    fun isLongScreenShot(): Boolean = curPage.isLongScreenShot()
 
     override fun onLayoutPageCompleted(index: Int, page: TextPage) {
         upProgressThrottle.invoke()
@@ -954,13 +952,9 @@ class ReadView(context: Context, attrs: AttributeSet) :
             return if (callBack.isInitFinish) ReadBook.textChapter(-1) else null
         }
 
-    override fun hasNextChapter(): Boolean {
-        return ReadBook.durChapterIndex < ReadBook.simulatedChapterSize - 1
-    }
+    override fun hasNextChapter(): Boolean = ReadBook.durChapterIndex < ReadBook.simulatedChapterSize - 1
 
-    override fun hasPrevChapter(): Boolean {
-        return ReadBook.durChapterIndex > 0
-    }
+    override fun hasPrevChapter(): Boolean = ReadBook.durChapterIndex > 0
 
     interface CallBack {
         val isInitFinish: Boolean

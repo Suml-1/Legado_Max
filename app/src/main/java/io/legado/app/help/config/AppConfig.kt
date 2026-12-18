@@ -761,6 +761,23 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
             appCtx.putPrefInt(PreferKey.webPort, value)
         }
 
+    // MCP 端口默认 1124：与 Web 的 1122/1123 错开。越界校验放在读取处（McpService.getPort），
+    // 这样手动写入偏好或迁移数据留下的脏值也不会把非法端口传给 NanoHTTPD。
+    var mcpPort: Int
+        get() = appCtx.getPrefInt(PreferKey.mcpPort, 1124)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.mcpPort, value)
+        }
+
+    /**
+     * MCP 后台保活悬浮球：开启后应用切到后台时由 [io.legado.app.service.McpService]
+     * 显示系统悬浮球，并保留前台服务不被任务移除流程停掉。
+     *
+     * 默认关闭——悬浮球是常驻的系统窗口，是否长期占用屏幕由用户决定。
+     */
+    val mcpKeepAliveBall: Boolean
+        get() = appCtx.getPrefBoolean(PreferKey.mcpKeepAliveBall, false)
+
     var webServiceAuthEnabled: Boolean
         get() = appCtx.getPrefBoolean(PreferKey.webServiceAuthEnabled, false)
         set(value) {
@@ -854,6 +871,19 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
         get() = appCtx.getPrefBoolean(PreferKey.changeSourceShowScore, true)
         set(value) {
             appCtx.putPrefBoolean(PreferKey.changeSourceShowScore, value)
+        }
+
+    /**
+     * 整书换源时如何迁移旧书源已缓存的正文（默认不迁移）
+     *
+     * 换源会换掉 bookUrl，缓存目录与章节缓存文件名都随之改变，旧缓存默认留成孤儿目录。
+     * 用户选定书源后弹窗里选的方式记在这里：下次弹窗默认选中它，书架批量换源也按它执行。
+     * 取值见 SourceChangeCacheMigrator.MODE_NONE / MODE_INDEX / MODE_TITLE。
+     */
+    var changeSourceMigrateMode: Int
+        get() = appCtx.getPrefInt(PreferKey.changeSourceMigrateMode, 0)
+        set(value) {
+            appCtx.putPrefInt(PreferKey.changeSourceMigrateMode, value)
         }
 
     var openBookInfoByClickTitle: Boolean
