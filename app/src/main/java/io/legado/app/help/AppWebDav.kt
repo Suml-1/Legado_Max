@@ -180,7 +180,8 @@ object AppWebDav {
             }.reversed()
             files.forEach { webDav ->
                 val name = webDav.displayName
-                if (name.startsWith("backup")) {
+                // 只列出备份包本身，排除同名清单文件（.zip.manifest.json）
+                if (name.startsWith("backup") && name.endsWith(".zip")) {
                     names.add(name)
                 }
             }
@@ -258,7 +259,10 @@ object AppWebDav {
             authorization?.let {
                 var lastBackupFile: WebDavFile? = null
                 WebDav(rootWebDavUrl, it).listFiles().reversed().forEach { webDavFile ->
-                    if (webDavFile.displayName.startsWith("backup")) {
+                    // 只认备份包本身，排除同名清单文件（.zip.manifest.json）
+                    if (webDavFile.displayName.startsWith("backup")
+                        && webDavFile.displayName.endsWith(".zip")
+                    ) {
                         if (lastBackupFile == null
                             || webDavFile.lastModify > lastBackupFile.lastModify
                         ) {
