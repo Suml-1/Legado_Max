@@ -2209,6 +2209,7 @@
     <!-- 權限管理 -->
     <string name="permission_manage">權限管理</string>
     <string name="permission_manage_summary">管理Cookie、Book物件、API和Toast的存取權限</string>
+    <string name="permission_manage_not_open">此頁面未開放</string>
     <string name="perm_section_cookie">Cookie管理</string>
     <string name="perm_section_book">Book物件管理</string>
     <string name="perm_section_java">Java API</string>

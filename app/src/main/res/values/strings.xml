@@ -2604,6 +2604,7 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <!-- Permission manage -->
     <string name="permission_manage">Permission Management</string>
     <string name="permission_manage_summary">Manage permissions for cookies, book objects, APIs and Toast</string>
+    <string name="permission_manage_not_open">This page is not available yet</string>
     <string name="perm_section_cookie">Cookie Management</string>
     <string name="perm_section_book">Book Object Management</string>
     <string name="perm_section_java">Java API</string>
