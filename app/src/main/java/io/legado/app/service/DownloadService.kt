@@ -20,6 +20,7 @@ import io.legado.app.constant.NotificationId
 import io.legado.app.utils.IntentType
 import io.legado.app.utils.openFileUri
 import io.legado.app.utils.servicePendingIntent
+import io.legado.app.utils.startService
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -50,6 +51,19 @@ class DownloadService : BaseService() {
         fun cancelDownload(id: Long) = DownloadState.cancelDownload(id)
         fun retryDownload(context: Context, id: Long) = DownloadState.retryDownload(context, id)
         fun clearAllTasks() = DownloadState.clear()
+
+        /**
+         * 清除指定已完成任务：通知 Service 从 downloads 集合移除并取消通知。
+         * 复用 IntentAction.stop 分支，避免 queryState 轮询让通知复活。
+         */
+        fun clearCompletedTasks(ids: List<Long>) {
+            ids.forEach { id ->
+                appCtx.startService<DownloadService> {
+                    action = IntentAction.stop
+                    putExtra("downloadId", id)
+                }
+            }
+        }
     }
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
@@ -148,11 +162,14 @@ class DownloadService : BaseService() {
         if (!completeDownloads.contains(downloadId)) {
             downloadManager.remove(downloadId)
         }
-        downloads.remove(downloadId)
+        val notificationId = downloads.remove(downloadId)?.notificationId
         completeDownloads.remove(downloadId)
         failedDownloads.remove(downloadId)
         DownloadState.removeTask(downloadId)
-        notificationManager.cancel(downloadId.toInt())
+        // 通知以 notificationId 发出，必须用它取消；downloadId 是系统下载 ID，两者不同
+        if (notificationId != null) {
+            notificationManager.cancel(notificationId)
+        }
     }
 
     /**

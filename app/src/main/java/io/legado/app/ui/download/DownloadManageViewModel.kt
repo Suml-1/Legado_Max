@@ -38,7 +38,13 @@ sealed interface DownloadEvent {
     data class OpenFile(val taskId: Long) : DownloadEvent
     data object OpenFolder : DownloadEvent
     data class CopyPath(val path: String) : DownloadEvent
-    data class Toast(@StringRes val msgRes: Int) : DownloadEvent
+    data class Toast(@StringRes val msgRes: Int, val args: List<Any> = emptyList()) : DownloadEvent
+
+    /**
+     * 已清理任务的结果。[ids] 供 DownloadService 从 downloads 集合移除以防通知复活，
+     * [notificationIds] 供 Activity 即时取消通知。平台操作下沉到 Activity（§4.1）。
+     */
+    data class ClearCompleted(val ids: List<Long>, val notificationIds: List<Int>) : DownloadEvent
 }
 
 /**
@@ -143,14 +149,27 @@ class DownloadManageViewModel(
 
     /**
      * 清除已完成的任务
-     * 包括成功和失败的任务
+     * 包括成功和失败的任务。清理后从内存移除任务，并抛事件让 Activity 通知
+     * DownloadService 清除 downloads 集合与通知、提示清理数量。
      */
     fun clearCompletedTasks() {
-        _tasks.value.filter {
+        val completed = _tasks.value.filter {
             it.status == DownloadStatus.SUCCESSFUL || it.status == DownloadStatus.FAILED
-        }.forEach {
-            taskSource.removeTask(it.id)
         }
+        completed.forEach { taskSource.removeTask(it.id) }
+        if (completed.isEmpty()) return
+        _events.trySend(
+            DownloadEvent.ClearCompleted(
+                ids = completed.map { it.id },
+                notificationIds = completed.map { it.notificationId }
+            )
+        )
+        _toasts.trySend(
+            DownloadEvent.Toast(
+                R.string.download_clear_completed_done,
+                listOf(completed.size)
+            )
+        )
     }
 
     /**

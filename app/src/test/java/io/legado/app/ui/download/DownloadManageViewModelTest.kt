@@ -144,7 +144,7 @@ class DownloadManageViewModelTest {
     }
 
     @Test
-    fun `清除已完成只移除成功与失败任务`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `清除已完成只移除成功与失败任务并抛出清理与提示事件`() = runTest(mainDispatcherRule.dispatcher) {
         taskSource.tasks = listOf(
             task(1L, DownloadStatus.RUNNING),
             task(2L, DownloadStatus.SUCCESSFUL),
@@ -157,6 +157,32 @@ class DownloadManageViewModelTest {
             viewModel.clearCompletedTasks()
 
             assertEquals(listOf(2L, 3L), taskSource.removed)
+            viewModel.events.test {
+                assertEquals(
+                    DownloadEvent.ClearCompleted(ids = listOf(2L, 3L), notificationIds = listOf(2, 3)),
+                    awaitItem()
+                )
+            }
+            viewModel.toasts.test {
+                assertEquals(
+                    DownloadEvent.Toast(R.string.download_clear_completed_done, listOf(2)),
+                    awaitItem()
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `清除已完成在没有可清理任务时不抛事件`() = runTest(mainDispatcherRule.dispatcher) {
+        taskSource.tasks = listOf(task(1L, DownloadStatus.RUNNING))
+        withViewModel { viewModel ->
+            runCurrent()
+
+            viewModel.clearCompletedTasks()
+
+            assertEquals(emptyList<Long>(), taskSource.removed)
+            viewModel.events.test { expectNoEvents() }
+            viewModel.toasts.test { expectNoEvents() }
         }
     }
 

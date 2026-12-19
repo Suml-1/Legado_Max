@@ -2666,6 +2666,7 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="download_status_completed">Completed</string>
     <string name="download_status_failed">Failed</string>
     <string name="download_path_copied">Path copied</string>
+    <string name="download_clear_completed_done">Cleared %1$d download task(s)</string>
     <string name="download_open_file_failed">Cannot open file</string>
     <string name="download_open_folder_failed">Cannot open folder</string>
     <string name="download_source_label">Source: %1$s</string>
