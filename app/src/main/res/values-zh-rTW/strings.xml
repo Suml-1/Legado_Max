@@ -1404,7 +1404,11 @@
     <string name="enable_manga_gray">啟用圖片灰色</string>
     <string name="sure_cache_book">是否確認開始快存？</string>
     <string name="auto_backup_title">自動備份</string>
-    <string name="auto_backup_summary">退出 APP 時自動 Webdav備份和本地備份（距上次備份超過24小時）</string>
+    <string name="auto_backup_summary">退出 APP 時自動備份所選目標（距上次備份超過24小時）</string>
+    <string name="auto_backup_targets_title">自動備份目標</string>
+    <string name="auto_backup_targets_summary">選擇參與自動備份的目標（本機或雲端）</string>
+    <string name="auto_backup_targets_none">未選擇任何目標，不會自動備份</string>
+    <string name="auto_backup_targets_master_off">總開關已關閉，不會自動備份</string>
 
     <string name="auto_check_new_backup_t">自動檢查新備份</string>
     <string name="auto_check_new_backup_s">打開軟體時檢查是否有新備份，有新備份時提示是否更新</string>

@@ -1807,7 +1807,11 @@
     <string name="add_books_success">Successfully added %d books</string>
     <string name="all_books_in_shelf">All books in list are already on shelf</string>
     <string name="auto_backup_title">Auto Backup</string>
-    <string name="auto_backup_summary">Auto WebDAV and local backup when exiting (24h cooldown)</string>
+    <string name="auto_backup_summary">Auto backup selected targets when exiting (24h cooldown)</string>
+    <string name="auto_backup_targets_title">Auto Backup Targets</string>
+    <string name="auto_backup_targets_summary">Choose which targets run on auto backup (local / cloud)</string>
+    <string name="auto_backup_targets_none">No target enabled</string>
+    <string name="auto_backup_targets_master_off">Master switch is off, no auto backup</string>
 
     <string name="auto_check_new_backup_t">Auto Check New Backup</string>
     <string name="auto_check_new_backup_s">Check for new backup when opening app, prompt to update if found</string>

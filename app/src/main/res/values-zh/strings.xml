@@ -1743,7 +1743,11 @@
     <string name="add_books_success">成功添加 %d 本书</string>
     <string name="all_books_in_shelf">列表书籍已全部在书架</string>
     <string name="auto_backup_title">自动备份</string>
-    <string name="auto_backup_summary">退出 APP 时自动 Webdav备份和本地备份（距上次备份超过24小时）</string>
+    <string name="auto_backup_summary">退出 APP 时自动备份所选目标（距上次备份超过24小时）</string>
+    <string name="auto_backup_targets_title">自动备份目标</string>
+    <string name="auto_backup_targets_summary">选择参与自动备份的目标（本地或云）</string>
+    <string name="auto_backup_targets_none">未选择任何目标，不会自动备份</string>
+    <string name="auto_backup_targets_master_off">总开关已关闭，不会自动备份</string>
 
     <string name="auto_check_new_backup_t">自动检查新备份</string>
     <string name="auto_check_new_backup_s">打开软件时检查是否有新备份，有新备份时提示是否更新</string>
