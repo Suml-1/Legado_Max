@@ -2651,6 +2651,7 @@
     <string name="download_status_failed">下载失败</string>
     <string name="download_path_copied">已复制路径</string>
     <string name="download_clear_completed_done">已清空 %1$d 个下载任务</string>
+    <string name="download_path_display">下载的文件路径：%1$s</string>
     <string name="download_open_file_failed">无法打开文件</string>
     <string name="download_open_folder_failed">无法打开文件夹</string>
     <string name="download_source_label">来源: %1$s</string>

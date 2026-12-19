@@ -56,6 +56,7 @@ fun DownloadManageScreen(
     val allTasks by viewModel.tasks.collectAsStateWithLifecycle()
     val filteredTasks by viewModel.filteredTasks.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+    val downloadsDirPath by viewModel.downloadsDirPath.collectAsStateWithLifecycle()
 
     val topBarColors = pageTopBarColors()
 
@@ -149,6 +150,12 @@ fun DownloadManageScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(emptySubtitleRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.download_path_display, downloadsDirPath),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )

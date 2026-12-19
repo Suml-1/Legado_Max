@@ -71,6 +71,13 @@ class DownloadManageViewModelTest {
     )
 
     @Test
+    fun `下载目录路径暴露为注入的提供器返回值`() = runTest(mainDispatcherRule.dispatcher) {
+        withViewModel { viewModel ->
+            assertEquals("/downloads", viewModel.downloadsDirPath.value)
+        }
+    }
+
+    @Test
     fun `轮询启动后任务列表来自数据源`() = runTest(mainDispatcherRule.dispatcher) {
         taskSource.tasks = listOf(task(1L, DownloadStatus.RUNNING))
         withViewModel { viewModel ->
