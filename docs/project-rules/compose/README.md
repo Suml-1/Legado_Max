@@ -14,7 +14,7 @@
 | ------------------------------------------------ | ------------ | ------------------------------------------------ |
 | [structure.md](./structure.md)                   | §1/2/3/11/12 | 目录结构、命名、API 契约、组件拆分               |
 | [state-events.md](./state-events.md)             | §4/5/6       | 状态管理、事件、错误处理                         |
-| [theme-styles.md](./theme-styles.md)             | §7           | 颜色、dimens、图片、字体、字符串、动画、点击反馈 |
+| [theme-styles.md](./theme-styles.md)             | §7           | 颜色、dimens、图片、字体、字符串、动画、顶栏、点击反馈、墨水屏、角标、卡片容器色 |
 | [performance.md](./performance.md)               | §8           | Recomposition 防范、列表性能                     |
 | [navigation-preview.md](./navigation-preview.md) | §9/10        | 导航约定、Preview 规范                           |
 | [accessibility.md](./accessibility.md)           | §15          | 无障碍                                           |
