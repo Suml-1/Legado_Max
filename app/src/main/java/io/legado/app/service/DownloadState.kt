@@ -47,7 +47,9 @@ enum class DownloadStatus {
 
 /** 是否属于「进行中」：等待、下载中、暂停都算未完成，统一口径避免各处重复罗列状态。 */
 val DownloadStatus.isInProgress: Boolean
-    get() = this == PENDING || this == RUNNING || this == PAUSED
+    get() = this == DownloadStatus.PENDING ||
+        this == DownloadStatus.RUNNING ||
+        this == DownloadStatus.PAUSED
 
 /**
  * 下载状态管理单例
