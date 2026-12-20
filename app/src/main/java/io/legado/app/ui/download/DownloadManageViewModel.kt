@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.legado.app.R
 import io.legado.app.service.DownloadStatus
+import io.legado.app.service.isInProgress
 import io.legado.app.service.DownloadTask
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -23,9 +24,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class DownloadTab(@StringRes val labelRes: Int) {
-    ALL(R.string.all),
-    DOWNLOADING(R.string.download_tab_downloading),
-    PAUSED(R.string.download_tab_paused),
+    IN_PROGRESS(R.string.download_tab_in_progress),
     COMPLETED(R.string.download_tab_completed),
     FAILED(R.string.download_tab_failed)
 }
@@ -74,7 +73,7 @@ class DownloadManageViewModel(
     val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
 
     // 当前选中的 Tab
-    private val _selectedTab = MutableStateFlow(DownloadTab.ALL)
+    private val _selectedTab = MutableStateFlow(DownloadTab.IN_PROGRESS)
     val selectedTab: StateFlow<DownloadTab> = _selectedTab.asStateFlow()
 
     // 下载目录路径，供空状态页展示（构造注入以便 JVM 单测 Fake）
@@ -86,11 +85,7 @@ class DownloadManageViewModel(
         _tasks, _selectedTab
     ) { tasks, tab ->
         when (tab) {
-            DownloadTab.ALL -> tasks
-            DownloadTab.DOWNLOADING -> tasks.filter {
-                it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PENDING
-            }
-            DownloadTab.PAUSED -> tasks.filter { it.status == DownloadStatus.PAUSED }
+            DownloadTab.IN_PROGRESS -> tasks.filter { it.status.isInProgress }
             DownloadTab.COMPLETED -> tasks.filter { it.status == DownloadStatus.SUCCESSFUL }
             DownloadTab.FAILED -> tasks.filter { it.status == DownloadStatus.FAILED }
         }

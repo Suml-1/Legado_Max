@@ -2644,18 +2644,13 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="perm_toast_duration_desc">Control Toast display duration</string>
     <!-- Precise manage: download management -->
     <string name="download_manage_title">Download Management</string>
-    <string name="download_manage_stats">Downloading: %1$d  Completed: %2$d  Failed: %3$d</string>
+    <string name="download_manage_stats">In progress: %1$d  Completed: %2$d  Failed: %3$d</string>
     <string name="download_manage_clear_completed">Clear completed</string>
-    <string name="download_tab_downloading">Downloading</string>
-    <string name="download_tab_paused">Paused</string>
+    <string name="download_tab_in_progress">In progress</string>
     <string name="download_tab_completed">Completed</string>
     <string name="download_tab_failed">Failed</string>
-    <string name="download_empty_all_title">No downloads</string>
-    <string name="download_empty_all_subtitle">Files downloaded in the browser will appear here</string>
-    <string name="download_empty_downloading_title">No active downloads</string>
-    <string name="download_empty_downloading_subtitle">There are no downloads in progress</string>
-    <string name="download_empty_paused_title">No paused downloads</string>
-    <string name="download_empty_paused_subtitle">There are no paused downloads</string>
+    <string name="download_empty_in_progress_title">No downloads in progress</string>
+    <string name="download_empty_in_progress_subtitle">Files downloaded in the browser will appear here</string>
     <string name="download_empty_completed_title">No completed downloads</string>
     <string name="download_empty_completed_subtitle">There are no completed downloads</string>
     <string name="download_empty_failed_title">No failed downloads</string>

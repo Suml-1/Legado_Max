@@ -109,8 +109,9 @@ class DownloadManageViewModelTest {
         taskSource.tasks = listOf(
             task(1L, DownloadStatus.RUNNING),
             task(2L, DownloadStatus.PAUSED),
-            task(3L, DownloadStatus.SUCCESSFUL),
-            task(4L, DownloadStatus.FAILED)
+            task(3L, DownloadStatus.PENDING),
+            task(4L, DownloadStatus.SUCCESSFUL),
+            task(5L, DownloadStatus.FAILED)
         )
         withViewModel { viewModel ->
             runCurrent()
@@ -118,19 +119,17 @@ class DownloadManageViewModelTest {
             viewModel.filteredTasks.test {
                 // stateIn 首次订阅先发射初始值，跳过后才是 combine 真实结果
                 skipItems(1)
-                assertEquals(4, awaitItem().size)
-
-                viewModel.selectTab(DownloadTab.DOWNLOADING)
-                assertEquals(listOf(1L), awaitItem().map { it.id })
-
-                viewModel.selectTab(DownloadTab.PAUSED)
-                assertEquals(listOf(2L), awaitItem().map { it.id })
+                // 默认进入「进行中」：下载中 + 已暂停 + 等待中
+                assertEquals(listOf(1L, 2L, 3L), awaitItem().map { it.id })
 
                 viewModel.selectTab(DownloadTab.COMPLETED)
-                assertEquals(listOf(3L), awaitItem().map { it.id })
+                assertEquals(listOf(4L), awaitItem().map { it.id })
 
                 viewModel.selectTab(DownloadTab.FAILED)
-                assertEquals(listOf(4L), awaitItem().map { it.id })
+                assertEquals(listOf(5L), awaitItem().map { it.id })
+
+                viewModel.selectTab(DownloadTab.IN_PROGRESS)
+                assertEquals(listOf(1L, 2L, 3L), awaitItem().map { it.id })
 
                 cancelAndIgnoreRemainingEvents()
             }

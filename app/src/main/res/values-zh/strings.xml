@@ -2628,18 +2628,13 @@
     <string name="perm_toast_duration_desc">控制Toast显示时长</string>
     <!-- 精准管理：下载管理 -->
     <string name="download_manage_title">下载管理</string>
-    <string name="download_manage_stats">下载中: %1$d  已完成: %2$d  失败: %3$d</string>
+    <string name="download_manage_stats">进行中: %1$d  已完成: %2$d  失败: %3$d</string>
     <string name="download_manage_clear_completed">清除已完成</string>
-    <string name="download_tab_downloading">下载中</string>
-    <string name="download_tab_paused">已暂停</string>
+    <string name="download_tab_in_progress">进行中</string>
     <string name="download_tab_completed">已完成</string>
     <string name="download_tab_failed">失败</string>
-    <string name="download_empty_all_title">暂无下载任务</string>
-    <string name="download_empty_all_subtitle">在浏览器中下载的文件会显示在这里</string>
-    <string name="download_empty_downloading_title">暂无正在下载的任务</string>
-    <string name="download_empty_downloading_subtitle">当前没有下载中的任务</string>
-    <string name="download_empty_paused_title">暂无已暂停的任务</string>
-    <string name="download_empty_paused_subtitle">没有被暂停的下载任务</string>
+    <string name="download_empty_in_progress_title">暂无进行中的任务</string>
+    <string name="download_empty_in_progress_subtitle">在浏览器中下载的文件会显示在这里</string>
     <string name="download_empty_completed_title">暂无已完成的任务</string>
     <string name="download_empty_completed_subtitle">没有已完成的下载任务</string>
     <string name="download_empty_failed_title">暂无下载失败的任务</string>
