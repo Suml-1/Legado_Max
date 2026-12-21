@@ -163,10 +163,16 @@ private fun tailFillPlainRows(cells: MutableList<ExploreKindCell>): List<Explore
 }
 
 /**
- * 按 [packExploreKindCells] 的占格结果摆放内容（单次测量，不依赖 intrinsic）。
+ * 按 [packExploreKindCells] 的占格结果摆放内容。
  *
  * 列边界用 `width × 占比` 取整，间距以半间距内缩进各自格子（首尾贴边）；
- * 行高由"跨到该行的项的自然高 + 行距"求解，纵跨项高度不足时按自然高顶对齐。
+ * 行高由"跨到该行的项的自然高 + 行距"求解。
+ *
+ * 纵跨项（`rows > 1`）拉伸填满跨行总高（对齐 huajideshutiao/legado GridPackLayout 的 FILL 语义）：
+ * 它的行高贡献用 maxIntrinsicHeight 预估（只对纵跨项取 intrinsic——普通项直接测量，
+ * 避开 html/WebView 这类 AndroidView intrinsic 不可靠的风险），求解完行高后再以
+ * 固定跨行高度测量；intrinsic 不可用（≤0）时退回自然高度顶对齐，保证不会量成 0 高。
+ *
  * 内容节点个数必须与 [cells] 一一对应（调用方用 Box 包一层，避免内容暂缺导致节点错位）。
  */
 @Composable
@@ -196,15 +202,33 @@ internal fun ExploreKindGridLayout(
             lefts[i] = leftEdge + insetStart
             widths[i] = (rightEdge - leftEdge - insetStart - insetEnd).coerceAtLeast(0)
         }
-        val placeables = List(count) { i ->
-            measurables[i].measure(
-                Constraints(
-                    minWidth = widths[i],
-                    maxWidth = widths[i],
-                    minHeight = 0,
-                    maxHeight = constraints.maxHeight,
+        // 单次测量：普通项直接测量取自然高；纵跨项先用 intrinsic 高度预估参与行高求解，
+        // 行高求解后再按"跨行总高"固定高度测量（每个 measurable 只允许测一次）
+        val placeables = arrayOfNulls<androidx.compose.ui.layout.Placeable>(count)
+        val naturalHeights = IntArray(count)
+        val stretchable = BooleanArray(count)
+        for (i in 0 until count) {
+            val cell = cells[i]
+            val intrinsic = if (cell.rowSpan > 1) {
+                measurables[i].maxIntrinsicHeight(widths[i]).coerceAtLeast(0)
+            } else {
+                0
+            }
+            if (cell.rowSpan > 1 && intrinsic > 0) {
+                stretchable[i] = true
+                naturalHeights[i] = intrinsic + vGap
+            } else {
+                val placeable = measurables[i].measure(
+                    Constraints(
+                        minWidth = widths[i],
+                        maxWidth = widths[i],
+                        minHeight = 0,
+                        maxHeight = constraints.maxHeight,
+                    )
                 )
-            )
+                placeables[i] = placeable
+                naturalHeights[i] = placeable.height + vGap
+            }
         }
         val rowCount = cells.subList(0, count).maxOfOrNull { it.row + it.rowSpan } ?: 0
         val rowY = IntArray(rowCount + 1)
@@ -213,14 +237,28 @@ internal fun ExploreKindGridLayout(
             for (i in 0 until count) {
                 val cell = cells[i]
                 if (cell.row + cell.rowSpan == r) {
-                    boundary = maxOf(boundary, rowY[cell.row] + placeables[i].height + vGap)
+                    boundary = maxOf(boundary, rowY[cell.row] + naturalHeights[i])
                 }
             }
             rowY[r] = boundary
         }
+        for (i in 0 until count) {
+            if (!stretchable[i]) continue
+            val cell = cells[i]
+            val spannedHeight = (rowY[cell.row + cell.rowSpan] - rowY[cell.row] - vGap).coerceAtLeast(0)
+            placeables[i] = measurables[i].measure(
+                Constraints(
+                    minWidth = widths[i],
+                    maxWidth = widths[i],
+                    minHeight = spannedHeight,
+                    maxHeight = spannedHeight,
+                )
+            )
+        }
+        val finalPlaceables = placeables.requireNoNulls()
         val totalHeight = if (rowCount == 0) 0 else (rowY[rowCount] - vGap).coerceAtLeast(0)
         layout(width, totalHeight.coerceIn(constraints.minHeight, constraints.maxHeight)) {
-            placeables.forEachIndexed { i, placeable ->
+            finalPlaceables.forEachIndexed { i, placeable ->
                 placeable.placeRelative(lefts[i], rowY[cells[i].row])
             }
         }
