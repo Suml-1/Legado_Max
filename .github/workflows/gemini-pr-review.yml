@@ -1,0 +1,128 @@
+# 使用 Gemini API（免费档）对 Pull Request 自动评审，并在 PR 内留下评审评论。
+# 需要在仓库 Secrets 中配置 GEMINI_API_KEY（https://aistudio.google.com/apikey 免费生成）。
+# 未配置该 Secret 时本工作流会静默跳过，不影响其它流程。
+
+name: Gemini PR Review
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: gemini-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Skip if no API key
+        id: guard
+        env:
+          KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "未配置 GEMINI_API_KEY，跳过自动评审"
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout base repo
+        if: steps.guard.outputs.has_key == 'true'
+        uses: actions/checkout@v4
+
+      - name: Fetch PR info and diff
+        if: steps.guard.outputs.has_key == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NUM=${{ github.event.pull_request.number }}
+          gh api "repos/${{ github.repository }}/pulls/$NUM" --jq '"标题: \(.title)\n描述: \(.body // "无")"' > pr_meta.txt
+          gh api "repos/${{ github.repository }}/pulls/$NUM/diff" > pr.diff
+          # 超长 diff 截断，避免超出模型上下文
+          MAX=120000
+          SIZE=$(wc -c < pr.diff)
+          if [ "$SIZE" -gt "$MAX" ]; then
+            head -c "$MAX" pr.diff > pr.diff.tmp && mv pr.diff.tmp pr.diff
+            printf '\n\n... (diff 过长，已截断) ...\n' >> pr.diff
+            echo "diff 已从 $SIZE 字节截断到 $MAX 字节"
+          fi
+
+      - name: Call Gemini API
+        if: steps.guard.outputs.has_key == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          CONTEXT=$(head -n 120 CLAUDE.md 2>/dev/null || echo "无项目说明文档")
+          DIFF=$(cat pr.diff)
+          META=$(cat pr_meta.txt)
+
+          jq -n --arg ctx "$CONTEXT" --arg diff "$DIFF" --arg meta "$META" '{
+            contents: [{
+              role: "user",
+              parts: [{ text: (
+                "你是一名资深 Android 工程师，请用简体中文审查以下 Pull Request 的代码改动。\n" +
+                "审查重点：1) 明显的 bug 与空指针/越界风险；2) 线程安全与生命周期泄漏（Android/Compose）；" +
+                "3) 资源与字符串规范（本项目要求多语言资源同步）；4) 与项目约定冲突的地方；" +
+                "5) 是否有破坏现有功能的回归风险。\n" +
+                "输出格式：先给出一行总体结论（可合并 / 建议修改 / 需要讨论），然后按严重程度列出问题，" +
+                "每条注明文件与位置，没有问题的方面不要凑数。语气客观，不要赞美。\n\n" +
+                "## PR 标题与描述\n" + $meta + "\n\n" +
+                "## 项目约定（CLAUDE.md 节选）\n" + $ctx + "\n\n" +
+                "## 改动 Diff\n```diff\n" + $diff + "\n```"
+              )}]
+            }],
+            generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
+          }' > request.json
+
+          HTTP=$(curl -s -o response.json -w "%{http_code}" \
+            -X POST \
+            -H "Content-Type: application/json" \
+            -H "x-goog-api-key: $GEMINI_API_KEY" \
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent" \
+            --data @request.json)
+          if [ "$HTTP" != "200" ]; then
+            echo "Gemini API 调用失败: HTTP $HTTP"
+            cat response.json
+            exit 1
+          fi
+
+          jq -r '.candidates[0].content.parts[0].text // empty' response.json > review.md
+          if [ ! -s review.md ]; then
+            echo "Gemini 未返回评审内容"
+            cat response.json
+            exit 1
+          fi
+
+      - name: Post review comment
+        if: steps.guard.outputs.has_key == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NUM=${{ github.event.pull_request.number }}
+          MARKER='<!-- gemini-pr-review -->'
+          {
+            echo "$MARKER"
+            echo "## 🤖 Gemini 自动评审"
+            echo ""
+            cat review.md
+            echo ""
+            echo "---"
+            echo "<sub>由 Gemini 2.5 Flash 自动生成，仅供参考，不阻塞合并。</sub>"
+          } > comment.md
+
+          EXISTING=$(gh api "repos/${{ github.repository }}/issues/$NUM/comments" --paginate \
+            --arg marker "$MARKER" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id' \
+            | tail -1)
+          if [ -n "$EXISTING" ]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/$EXISTING" -F body=@comment.md --jq '.id'
+          else
+            gh pr comment "$NUM" --body-file comment.md
+          fi
