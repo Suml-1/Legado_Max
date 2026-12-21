@@ -21,7 +21,9 @@ import io.legado.app.ui.theme.composeActionShape
 /**
  * 发现页分类胶囊（url / button / toggle 三类共用的外观）。
  *
- * 观感对齐原 `item_fillet_text.xml`：圆角胶囊 + 次要容器色填充 + 14sp 主文本，
+ * 观感对齐 MD3-main ExploreKindItem 的 KindText：文字无水平 padding——
+ * 分类胶囊按 6 列 span 网格分配槽位，去掉水平 padding 才能让四字分类名尽量完整显示；
+ * 字号维持 bodyMedium(14sp) 不随 MD3 降档（MD3 是 labelMedium 12sp）。
  * 圆角走 [composeActionShape]（与 XML 侧 `ui_action_radius` 同源）。
  */
 @Composable
@@ -36,10 +38,7 @@ internal fun ExploreKindChip(
             .clip(composeActionShape())
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
-            .padding(
-                horizontal = AppDimens.exploreKindHorizontalPadding,
-                vertical = AppDimens.exploreKindVerticalPadding,
-            ),
+            .padding(vertical = AppDimens.exploreKindVerticalPadding),
         contentAlignment = horizontalAlignment.toBoxAlignment(),
     ) {
         Text(

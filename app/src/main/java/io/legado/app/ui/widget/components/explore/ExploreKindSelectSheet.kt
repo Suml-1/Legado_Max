@@ -76,7 +76,6 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.ui.widget.components.card.GlassCard
-import kotlin.math.roundToInt
 
 // ---- 公共 API ----
 
@@ -122,7 +121,7 @@ fun ExploreKindSelectSheet(
         }
     }
 
-    // 6 列加权网格行计算（对标 MD3-main calculateExploreKindRows，含 flexBasisPercent / wrapBefore / tailFill）
+    // 6 列加权网格行计算（共享实现见 ExploreKindLayout.calculateExploreKindRows）
     // 行计算还消费 kind.style()，而 ExploreKind 的判等已覆盖 style，按 filteredKinds 记忆是安全的
     val kindRows = remember(filteredKinds) {
         calculateExploreKindRows(filteredKinds, maxSpan = 6)
@@ -330,88 +329,6 @@ private fun RowScope.KindChip(
 }
 
 // ---- 辅助函数 ----
-
-/**
- * 计算分类在网格中的行布局
- *
- * 对标 MD3-main ExploreKindLayout.calculateExploreKindRows 完整算法：
- * - 读取 ExploreKind.style().layout_flexBasisPercent 决定 span
- *   - flexBasisPercent >= 1.0f → 占满整行 (span = maxSpan)
- *   - flexBasisPercent > 0 → 按比例分配 span
- *   - flexGrow > 0 → 默认 3 列
- *   - 其他 → 默认 2 列
- * - layout_wrapBefore → 强制换行
- * - 尾部填充（tailFill）：均匀或尾部扩展以填满 maxSpan
- *
- * @param kinds 分类列表（含样式）
- * @param maxSpan 每行最大列数
- * @return 行列表，每行由 (分类, span) 组成
- */
-private fun calculateExploreKindRows(
-    kinds: List<ExploreKind>,
-    maxSpan: Int,
-): List<List<Pair<ExploreKind, Int>>> {
-    val rows = mutableListOf<MutableList<Pair<ExploreKind, Int>>>()
-    var currentRow = mutableListOf<Pair<ExploreKind, Int>>()
-    var currentSpan = 0
-
-    // 尾部填充：均匀扩展或尾部扩展以填满 maxSpan
-    fun fillCurrentRowTail() {
-        if (currentRow.isEmpty()) return
-        val remain = maxSpan - currentSpan
-        if (remain <= 0) return
-        val allSameSpan = currentRow.map { it.second }.distinct().size == 1
-        if (allSameSpan && currentRow.size > 1) {
-            // 均匀分配剩余空间
-            val addEach = remain / currentRow.size
-            var extra = remain % currentRow.size
-            currentRow.indices.forEach { index ->
-                val (kind, span) = currentRow[index]
-                val add = addEach + if (extra > 0) {
-                    extra -= 1
-                    1
-                } else {
-                    0
-                }
-                currentRow[index] = kind to (span + add)
-            }
-        } else {
-            // 尾部扩展
-            val (lastKind, lastSpan) = currentRow.last()
-            currentRow[currentRow.lastIndex] = lastKind to (lastSpan + remain)
-        }
-        currentSpan += remain
-    }
-
-    kinds.forEach { kind ->
-        val style = kind.style()
-        val span = when {
-            style.layout_wrapBefore || style.layout_flexBasisPercent >= 1.0f -> maxSpan
-            style.layout_flexBasisPercent > 0 -> (maxSpan * style.layout_flexBasisPercent).roundToInt()
-                .coerceIn(1, maxSpan)
-            style.layout_flexGrow > 0f -> 3
-            else -> 2
-        }
-        if ((style.layout_wrapBefore && currentRow.isNotEmpty()) || (currentSpan + span > maxSpan)) {
-            fillCurrentRowTail()
-            rows.add(currentRow)
-            currentRow = mutableListOf()
-            currentSpan = 0
-        }
-        currentRow.add(kind to span)
-        currentSpan += span
-        if (currentSpan >= maxSpan) {
-            rows.add(currentRow)
-            currentRow = mutableListOf()
-            currentSpan = 0
-        }
-    }
-    if (currentRow.isNotEmpty()) {
-        fillCurrentRowTail()
-        rows.add(currentRow)
-    }
-    return rows
-}
 
 /**
  * 获取分类的唯一标识符（URL 优先，回退到标题）

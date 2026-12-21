@@ -1,20 +1,30 @@
 package io.legado.app.ui.main.explore.compose
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.ui.theme.AppDimens
-import io.legado.app.ui.widget.components.FlexWrapItemSpec
-import io.legado.app.ui.widget.components.FlexWrapLayout
+import io.legado.app.ui.widget.components.explore.calculateExploreKindRows
 
 /**
  * 展开书源的分类区。
  *
- * 布局对齐原 `flexbox`（`flexWrap=wrap` + `flexDirection=row`），由 [FlexWrapLayout] 复刻：
- * 基准宽度、断行与 `flexGrow` 行内分配都按书源声明的 `FlexChildStyle` 计算；
- * html / select 两类在 View 版里本身是 match_parent，这里声明为整行。
+ * 布局对齐 MD3-main 的 6 列加权网格（[calculateExploreKindRows]）：书源声明的
+ * `flexBasisPercent` 量化成整数 span，列距从行宽中先扣除再按 `weight(span)` 分配。
+ * 不再用 [io.legado.app.ui.widget.components.FlexWrapLayout] 的"精确基准宽 + 间距另加"口径——
+ * 它会让 6×1/6 的声明行溢出成 5+5+2，四字分类名在 1/6 槽位里被截成省略号；
+ * span 网格下同一行必然放得下 span 总和 = 6 的项。
+ *
+ * 与 FlexWrapLayout 的其余消费方（「发现页管理」表单、分组展开弹窗）口径有意不同：
+ * 那两处保留精确 flex 语义，分类区按 MD3 观感走 span 网格。
  */
 @Composable
 internal fun ExploreKindsContent(
@@ -26,31 +36,44 @@ internal fun ExploreKindsContent(
 ) {
     val kinds = kindsState.kinds
     if (kinds.isEmpty()) return
-    FlexWrapLayout(
+    // 行计算消费 kind.style()，而 ExploreKind 的判等已覆盖 style，按 kinds 记忆是安全的
+    val kindRows = remember(kinds) {
+        calculateExploreKindRows(kinds, maxSpan = 6) { it.type == ExploreKind.Type.html }
+    }
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(
-                start = AppDimens.exploreKindsHorizontalPadding,
-                end = AppDimens.exploreKindsHorizontalPadding,
-                top = AppDimens.exploreKindsTopSpacing,
-            ),
-        items = kinds.map { kind ->
-            FlexWrapItemSpec(
-                style = kind.style(),
-                // 只有 html 在 View 版里本身是 match_parent；select 跟随书源声明的基准宽度，
-                // 强制独占整行会破坏 createFilter 这类"一行放 2-3 个筛选"的布局
-                fillLine = kind.type == ExploreKind.Type.html,
-            )
-        },
-        horizontalSpacing = AppDimens.exploreKindSpacing,
-        verticalSpacing = AppDimens.exploreKindSpacing,
-    ) { index ->
-        ExploreKindItem(
-            kind = kinds[index],
-            sourceUrl = sourceUrl,
-            controller = controller,
-            actions = actions,
-        )
+            // 不再加水平内边距：分类区的左右边缘与书源名行（外层 16dp）对齐，
+            // 原来的额外 11dp 缩进会让分类区比标题行多缩一截（用户要求对齐侧边距）
+            .padding(top = AppDimens.exploreKindsTopSpacing),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.exploreKindGridSpacing),
+    ) {
+        kindRows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.exploreKindGridSpacing),
+            ) {
+                rowItems.forEach { (kind, span) ->
+                    // propagateMinConstraints 让分类项撑满分到的格子（weight 的分配语义）
+                    Box(
+                        modifier = Modifier.weight(span.toFloat()),
+                        propagateMinConstraints = true,
+                    ) {
+                        ExploreKindItem(
+                            kind = kind,
+                            sourceUrl = sourceUrl,
+                            controller = controller,
+                            actions = actions,
+                        )
+                    }
+                }
+                // 填充剩余列（对齐效果；行计算已含 tailFill，这里通常不会触发）
+                val totalSpan = rowItems.sumOf { it.second }
+                if (totalSpan < 6) {
+                    Spacer(modifier = Modifier.weight((6 - totalSpan).toFloat()))
+                }
+            }
+        }
     }
 }
 
