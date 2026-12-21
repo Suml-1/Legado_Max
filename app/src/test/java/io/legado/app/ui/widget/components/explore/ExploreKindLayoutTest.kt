@@ -208,4 +208,58 @@ class ExploreKindLayoutTest {
         assertEquals(EXPLORE_KIND_MAX_ROWS, cells[0].rowSpan)
         assertEquals(EXPLORE_KIND_MAX_ROWS, cells[1].row)
     }
+
+    @Test
+    fun `均匀 tailFill 后重排列位置不重叠`() {
+        // 哔哩哔哩搜索区：两个 0.4 项一行，tailFill 各扩到 0.5，第二项 col 必须同步右移到 0.5
+        val cells = cellsOf(
+            kind("搜索类型", flexBasisPercent = 0.4f, flexGrow = 1f),
+            kind("搜索排序", flexBasisPercent = 0.4f, flexGrow = 1f),
+        )
+        assertEquals(
+            listOf(
+                ExploreKindCell(row = 0, col = 0f, weight = 0.5f, rowSpan = 1),
+                ExploreKindCell(row = 0, col = 0.5f, weight = 0.5f, rowSpan = 1),
+            ),
+            cells,
+        )
+    }
+
+    @Test
+    fun `六分之一基准宽均匀 tailFill 后各列首尾相接`() {
+        // 哔哩哔哩可选一行 6 个：0.15×6 = 0.9，tailFill 各扩到 1/6，各列依次为 0、1/6、2/6…
+        val cells = cellsOf(*(1..12).map { kind("项$it", flexBasisPercent = 0.15f) }.toTypedArray())
+        assertEquals(listOf(6, 6), rowSizes(cells))
+        cells.take(6).forEachIndexed { index, cell ->
+            assertTrue(
+                "第 $index 项列起点应为 ${index / 6f}，实际 ${cell.col}",
+                abs(cell.col - index / 6f) < 1e-3f,
+            )
+            assertTrue(
+                "第 $index 项宽度应为 1/6，实际 ${cell.weight}",
+                abs(cell.weight - 1f / 6f) < 1e-3f,
+            )
+        }
+    }
+
+    @Test
+    fun `普通行摊满后各列不重叠且覆盖整行`() {
+        val rows = listOf(
+            List(2) { kind("混合$it", flexBasisPercent = 0.4f) },
+            List(3) { kind("均分$it", flexBasisPercent = 0.3f) },
+            listOf(kind("尾扩", flexBasisPercent = 0.15f), kind("尾扩二", flexBasisPercent = 0.6f)),
+        )
+        rows.forEach { kinds ->
+            val cells = cellsOf(*kinds.toTypedArray()).take(kinds.size)
+            var expectedCol = 0f
+            cells.forEach { cell ->
+                assertTrue(
+                    "col=${cell.col} 应紧接上一项末尾 $expectedCol",
+                    abs(cell.col - expectedCol) < 1e-3f,
+                )
+                expectedCol += cell.weight
+            }
+            assertTrue("行尾应正好到 1.0，实际 $expectedCol", abs(expectedCol - 1f) < 1e-3f)
+        }
+    }
 }

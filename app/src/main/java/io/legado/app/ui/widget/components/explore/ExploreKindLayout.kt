@@ -142,13 +142,19 @@ private fun tailFillPlainRows(cells: MutableList<ExploreKindCell>): List<Explore
         if (remain <= ROW_WEIGHT_EPSILON) continue
         val allSameWeight = indices.map { result[it].weight }.distinct().size == 1
         if (allSameWeight && indices.size > 1) {
-            val addEach = remain / indices.size
-            indices.forEach { i ->
+            // 均匀摊满必须同步重排这一行的 col：否则前一项扩宽后会压到后一项的起始位置
+            // （如哔哩哔哩 0.4×2 的行，两项各扩到 0.5 但第二项 col 仍停在 0.4 → 重叠 0.1 行宽）
+            val ordered = indices.sortedBy { result[it].col }
+            val addEach = remain / ordered.size
+            var cursor = 0f
+            ordered.forEach { i ->
                 val cell = result[i]
-                result[i] = cell.copy(weight = cell.weight + addEach)
+                val newWeight = cell.weight + addEach
+                result[i] = cell.copy(col = cursor, weight = newWeight)
+                cursor += newWeight
             }
         } else {
-            val i = indices.last()
+            val i = indices.maxByOrNull { result[it].col } ?: indices.last()
             val cell = result[i]
             result[i] = cell.copy(weight = cell.weight + remain)
         }
