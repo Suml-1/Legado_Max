@@ -12,16 +12,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.ui.theme.AppDimens
-import io.legado.app.ui.widget.components.explore.EXPLORE_GRID_MAX_SPAN
 import io.legado.app.ui.widget.components.explore.calculateExploreKindRows
 
 /**
  * 展开书源的分类区。
  *
- * 布局采用 MD3-main 的加权网格（[calculateExploreKindRows]），但归一化列数取
- * [EXPLORE_GRID_MAX_SPAN]（24）而非 MD3 的 6：书源声明的 `flexBasisPercent` 量化成
- * 整数 span，列距从行宽中先扣除再按 `weight(span)` 分配；24 列分辨率下 0.24 / 0.25
- * 这类相邻声明都稳定映射到 4 个每行，不会像 6 列网格那样在 6 个 / 3 个之间跳变。
+ * 布局采用行权重网格（[calculateExploreKindRows]）：每项权重 = 书源声明的行宽占比
+ * （`cols` 参数或 `flexBasisPercent`），按累计权重 ≤1 装箱断行，列距从行宽中先扣除
+ * 再按 `weight(权重)` 分配。0.24 / 0.25 稳定映射到 4 个每行、0.2 映射到 5 个每行、
+ * 1/6 映射到 6 个每行，不存在整数 span 量化（round(6p) / round(24p)）的跳变。
  * 不再用 [io.legado.app.ui.widget.components.FlexWrapLayout] 的"精确基准宽 + 间距另加"口径——
  * 它会让 6×1/6 的声明行溢出成 5+5+2，四字分类名在 1/6 槽位里被截成省略号。
  *
@@ -55,10 +54,10 @@ internal fun ExploreKindsContent(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.exploreKindGridSpacing),
             ) {
-                rowItems.forEach { (kind, span) ->
+                rowItems.forEach { (kind, weight) ->
                     // propagateMinConstraints 让分类项撑满分到的格子（weight 的分配语义）
                     Box(
-                        modifier = Modifier.weight(span.toFloat()),
+                        modifier = Modifier.weight(weight),
                         propagateMinConstraints = true,
                     ) {
                         ExploreKindItem(
@@ -69,10 +68,10 @@ internal fun ExploreKindsContent(
                         )
                     }
                 }
-                // 填充剩余列（对齐效果；行计算已含 tailFill，这里通常不会触发）
-                val totalSpan = rowItems.sumOf { it.second }
-                if (totalSpan < EXPLORE_GRID_MAX_SPAN) {
-                    Spacer(modifier = Modifier.weight((EXPLORE_GRID_MAX_SPAN - totalSpan).toFloat()))
+                // 填充剩余行宽（对齐效果；行计算已含 tailFill，这里通常不会触发）
+                val totalWeight = rowItems.sumOf { it.second.toDouble() }.toFloat()
+                if (totalWeight < 1f) {
+                    Spacer(modifier = Modifier.weight(1f - totalWeight))
                 }
             }
         }

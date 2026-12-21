@@ -4,8 +4,8 @@
  * 作用：发现分类选择底部弹窗组件。
  *
  * 视觉规范对标 MD3-main 分支：
- * - 布局：加权网格（24 列归一化，见 ExploreKindLayout），读取 ExploreKind.style.layout_flexBasisPercent
- *   （flexBasisPercent >= 1 时占满整行，wrapBefore 时换行）
+ * - 布局：行权重网格（见 ExploreKindLayout，权重 = 声明行宽占比），读取 ExploreKind.style
+ *   的 layout_flexBasisPercent / cols（cols >= 1 时按 1/cols 权重，wrapBefore 时换行）
  * - 选中反馈：背景色从 surfaceVariant 过渡到 primaryContainer（无 Checkbox）
  * - 动效：animateColorAsState 200ms FastOutSlowInEasing
  * - 主题：通过 MaterialTheme.colorScheme 自动适配深色/浅色
@@ -232,13 +232,13 @@ fun ExploreKindSelectSheet(
                             .padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        rowItems.forEach { (kind, span) ->
+                        rowItems.forEach { (kind, weight) ->
                             val key = kindUrl(kind)
                             val isSelected = key in selectedUrls
                             KindChip(
                                 text = kind.title,
                                 isSelected = isSelected,
-                                spanWeight = span.toFloat(),
+                                spanWeight = weight,
                                 onClick = {
                                     if (multiple) {
                                         selectedUrls = if (isSelected) {
@@ -253,10 +253,10 @@ fun ExploreKindSelectSheet(
                                 },
                             )
                         }
-                        // 填充剩余列（对齐效果）
-                        val totalSpan = rowItems.sumOf { it.second }
-                        if (totalSpan < EXPLORE_GRID_MAX_SPAN) {
-                            Spacer(modifier = Modifier.weight((EXPLORE_GRID_MAX_SPAN - totalSpan).toFloat()))
+                        // 填充剩余行宽（对齐效果；行计算已含 tailFill，通常不会触发）
+                        val totalWeight = rowItems.sumOf { it.second.toDouble() }.toFloat()
+                        if (totalWeight < 1f) {
+                            Spacer(modifier = Modifier.weight(1f - totalWeight))
                         }
                     }
                 }

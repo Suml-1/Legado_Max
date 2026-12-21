@@ -10,7 +10,14 @@ data class FlexChildStyle(
     val layout_flexBasisPercent: Float = -1F,
     val layout_wrapBefore: Boolean = false,
     /** 自定义的内部水平对齐属性 **/
-    val layout_justifySelf: String = "auto"
+    val layout_justifySelf: String = "auto",
+    /**
+     * 一行放几项（对齐 huajideshutiao/legado 新增的 `cols` 参数）。
+     *
+     * 优先级高于 [layout_flexBasisPercent]：声明后按 `1/cols` 权重装箱，
+     * cols=1 为整行、cols=5 为一行五个。为 null 时回退到百分比与默认档。
+     */
+    val cols: Int? = null,
 ) {
 
     fun alignSelf(): Int {
