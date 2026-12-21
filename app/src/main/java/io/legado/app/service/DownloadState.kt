@@ -45,6 +45,12 @@ enum class DownloadStatus {
     FAILED        // 下载失败
 }
 
+/** 是否属于「进行中」：等待、下载中、暂停都算未完成，统一口径避免各处重复罗列状态。 */
+val DownloadStatus.isInProgress: Boolean
+    get() = this == DownloadStatus.PENDING ||
+        this == DownloadStatus.RUNNING ||
+        this == DownloadStatus.PAUSED
+
 /**
  * 下载状态管理单例
  * 负责管理下载任务的内存存储和状态更新

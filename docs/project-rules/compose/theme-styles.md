@@ -1,7 +1,7 @@
 # Compose UI 规范 — 主题与样式
 
 > 原 `UI-ARCHITECTURE.md`（2026-08-19）拆分产物：§7，章节编号沿用原编号，跨文件引用按「文件名 §编号」格式书写。生效范围、执行方式、老代码策略等通用约定见 [README.md](./README.md)。
-> **最后更新**：2026-10-11
+> **最后更新**：2026-12-20
 
 ---
 
@@ -252,5 +252,48 @@ TopAppBar(
 - 滤镜作用在绘图层而不是解码结果上：同一个 Bitmap 关掉开关后仍是彩色的，不要为了墨水屏清 Glide 缓存，也不要在 Glide 请求上挂 `BitmapTransformation`（会多一份磁盘缓存副本）。
 - 日/夜都用同一套灰阶、**不做反相**：主流墨水屏设备前光开启时图片也仍是灰阶，反相会把封面变成底片。
 - 成本实测（1440×2560 模拟器、书架连续滚动 12 次）：平均帧耗时 12.78ms → 15.05ms（+2.27ms/帧），janky 帧仍为 0。整窗一层是这个开关的固有代价，改渲染方案前请重新测这条。
+
+### 7.11 数量角标（Badge）
+
+> 背景：Material3 的 `Badge` 只有 content-lambda 重载 `Badge(modifier, containerColor, contentColor, content)`，**没有** `count` / `maxCount` 参数、不内置 "99+" 截断——放进去几位数就显示几位数（测试中出现的 "999+" 是调用方自己传的字符串）。角标"显示不全"的根因从来不是截断，而是**布局挤压**：TabRow / Row 在空间不足时压缩子项，把 Badge 挤窄。下载管理 tab 已踩过并加固（基准实现 `ui/download/DownloadManageScreen.kt`）。
+
+- **禁止**自行给角标数字加截断（"超过 99 显示 99+"）：Badge 不截断，人为截断丢信息，角标数字应是真实数量。
+- **必须** `count <= 0` 时不显示角标，不要显示 "0"。
+- **字体**用 `labelSmall` 档位（§7.4），**颜色**走 `MaterialTheme.colorScheme`（§7.1）；纯数字直接 `count.toString()`，不走 `stringResource`（§7.5 针对需翻译的文案）。
+- **布局（强制）**：角标处于 Tab / 列表项等等宽或空间受限容器时——
+  - 标签 `Text` 必须 `Modifier.weight(1f)` + `maxLines = 1` + `overflow = TextOverflow.Ellipsis`；
+  - `Badge` 不加 `weight`，按内容自然宽度测量；
+  - 空间不足时先省略标签文字，角标数字始终完整。
+- **原理**：TabRow 用统一 tab 宽度（有限约束）重新测量每个 tab，`text` slot 里的 Row 拿到的是有限宽度，`weight` 才生效；外层若是无限宽度约束则 `weight` 失效。
+- **禁止**配合固定高度容器硬裁文字（见 `accessibility.md` §15.4），字号放大时靠省略号而非裁切。
+
+```kotlin
+// ✅ 正确：标签可收缩省略，Badge 保持自然宽度，任意位数完整显示
+Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(
+        text = stringResource(tab.labelRes),
+        style = MaterialTheme.typography.bodySmall,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f)
+    )
+    if (count > 0) {
+        Spacer(modifier = Modifier.width(4.dp))
+        Badge(containerColor = MaterialTheme.colorScheme.primary) {
+            Text(text = count.toString(), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+```
+
+### 7.12 卡片容器色（壁纸上的卡片）
+
+> 背景：本项目页面普遍压在主界面壁纸上（`AppScaffold` 容器色为 `Transparent`，由 `LegadoBackgroundBox` 兜底）。成组卡片/面板若用**不透明实色**，会像一块块灰矩形盖在壁纸上，产生"遮罩感"，且与首页/设置页观感割裂。调试工具页曾因 `Card` 用实色 `surfaceVariant` + 2dp `elevation` 出现该问题，改用统一口径后消失（基准实现 `ui/debug/DebugToolsScreen.kt`、`ui/widget/components/settings/AppSettingsPanel.kt`）。
+
+- **必须**：壁纸上的成组卡片、面板容器色走 `pagePanelContainerColor()`（`ui/theme/CommonPageColors.kt`）——半透明 `surfaceVariant.copy(alpha = 0.7f)`，让壁纸透出，与首页 `GlassCard` 同一口径。
+- **禁止**：在这类卡片上直接写 `MaterialTheme.colorScheme.surfaceVariant`（实色盖出遮罩）或自行 `surfaceVariant.copy(alpha = X.f)`（透明度散落、与首页漂移）。该函数内部仍取 `colorScheme.surfaceVariant` 再调 alpha，符合 §7.1——走它是为了统一口径，不是绕过主题系统。
+- **禁止**：这类卡片默认加 `elevation`（`CardDefaults.cardElevation` / `shadow`）——阴影与色调叠加会加重遮罩感，与首页卡片不一致。确需分层必须注释设计理由并与首页对齐。
+- **口径边界**：`CommonPageColors.kt` 里另有两个近实色函数 `pageCardContainerColor()`（`surfaceVariant` 实色）与 `pageCardElevatedContainerColor()`（近实色），用于**不压壁纸**的独立卡片。判断标准只有一条：卡片下方是否透出壁纸——透壁纸一律 `pagePanelContainerColor()`。
+- 仍受 §7.2 约束：dimens / shapes 不裸写，圆角经 `composePanelShape()` 取自 `UiCorner`。
 
 ---

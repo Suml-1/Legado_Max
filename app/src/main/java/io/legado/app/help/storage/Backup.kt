@@ -397,51 +397,136 @@ object Backup {
     }
 
     /**
-     * 判断是否需要执行自动备份
-     * 距离上次备份超过24小时才执行
-     * 
-     * @return true表示需要备份，false表示不需要
+     * 本地自动备份是否到期：距上次本地备份成功超过 24 小时。
      */
-    private fun shouldBackup(): Boolean {
-        if (!AppConfig.autoBackup) {
-            // 用户关闭了自动备份开关，跳过。不清时间戳，避免下次打开时立即触发。
+    private fun shouldLocalBackup(now: Long): Boolean {
+        val day = TimeUnit.DAYS.toMillis(1)
+        return LocalConfig.lastLocalBackupSuccess + day < now
+    }
+
+    /**
+     * 云端自动备份是否到期：配置了 WebDAV 且距上次云端成功超过 24 小时。
+     * 上传失败时按 1h/6h/24h 退避重试，不因一次失败就静默 24 小时。
+     */
+    private fun shouldCloudBackup(now: Long): Boolean {
+        if (!AppWebDav.isOk) {
             return false
         }
-        val now = System.currentTimeMillis()
         val day = TimeUnit.DAYS.toMillis(1)
-        // 本地：24 小时内成功过就跳过
-        if (LocalConfig.lastLocalBackupSuccess + day < now) {
-            return true
+        if (LocalConfig.lastCloudBackupSuccess + day >= now) {
+            return false
         }
-        // 云端：配置了 WebDAV 且 24 小时没有成功备份时重试，失败按 1h/6h/24h 退避
-        if (AppWebDav.isOk && LocalConfig.lastCloudBackupSuccess + day < now) {
-            val wait = when (LocalConfig.backupRetryCount) {
-                0 -> 0L
-                1 -> TimeUnit.HOURS.toMillis(1)
-                2 -> TimeUnit.HOURS.toMillis(6)
-                else -> day
-            }
-            return LocalConfig.lastBackupAttempt + wait < now
+        val wait = when (LocalConfig.backupRetryCount) {
+            0 -> 0L
+            1 -> TimeUnit.HOURS.toMillis(1)
+            2 -> TimeUnit.HOURS.toMillis(6)
+            else -> day
         }
-        return false
+        return LocalConfig.lastBackupAttempt + wait < now
     }
 
     /**
      * 自动备份入口。
      *
-     * 频率由「本地/云端上次成功时间」控制（见 [shouldBackup]）；
-     * 失败时按 1h/6h/24h 退避重试，不再因为一次上传失败就静默 24 小时。
+     * [AppConfig.autoBackup] 为总开关；关闭时完全跳过，且不改动时间戳，
+     * 避免下次打开时立即触发。[AppConfig.autoBackupLocal] 与
+     * [AppConfig.autoBackupCloud] 分别控制本地、云端两路，互不影响：
+     * 只开一路时仅执行该路，勾选内容也各自独立（见 [BackupSelectorConfig.Scope]）。
      */
     fun autoBack(context: Context) {
-        if (shouldBackup()) {
-            Coroutine.async {
-                workMutex.withLock {
-                    if (shouldBackup()) {
-                        runBackup(context, AppConfig.backupPath, localOnly = false, onProgress = null)
-                    }
+        if (!AppConfig.autoBackup) {
+            return
+        }
+        val now = System.currentTimeMillis()
+        val wantLocal = AppConfig.autoBackupLocal && shouldLocalBackup(now)
+        val wantCloud = AppConfig.autoBackupCloud && shouldCloudBackup(now)
+        if (!wantLocal && !wantCloud) {
+            return
+        }
+        Coroutine.async {
+            workMutex.withLock {
+                // 二次检查，避免等待锁期间其它备份已更新时间戳
+                val nowLocked = System.currentTimeMillis()
+                val doLocal = AppConfig.autoBackupLocal && shouldLocalBackup(nowLocked)
+                val doCloud = AppConfig.autoBackupCloud && shouldCloudBackup(nowLocked)
+                if (doLocal || doCloud) {
+                    runAutoBackup(context, doLocal, doCloud)
                 }
-            }.onError {
-                AppLog.put("自动备份失败\n${it.localizedMessage}")
+            }
+        }.onError {
+            AppLog.put("自动备份失败\n${it.localizedMessage}")
+        }
+    }
+
+    /**
+     * 按本地/云两个子开关的组合执行自动备份。
+     *
+     * 两路都到期时复用勾选一致性优化：勾选相同只打包一次，本地保存与云端上传共用
+     * 同一个包；勾选不同则分别打包。只开一路时仅打包对应那份数据，避免写入
+     * 另一路的时间戳（[LocalConfig.lastLocalBackupSuccess] /
+     * [LocalConfig.lastCloudBackupSuccess]）而干扰其独立的到期判断。
+     */
+    private suspend fun runAutoBackup(
+        context: Context,
+        backupLocal: Boolean,
+        backupCloud: Boolean,
+        onProgress: ((String) -> Unit)? = null
+    ) {
+        val localScope = BackupSelectorConfig.Scope.Local
+        val webDavScope = BackupSelectorConfig.Scope.WebDav
+        when {
+            backupLocal && backupCloud && BackupSelectorConfig.isSameSelection() -> {
+                // 勾选一致：一次打包，本地保存 + 云端上传共用同一个包
+                backup(
+                    context = context,
+                    path = AppConfig.backupPath,
+                    localOnly = false,
+                    scope = localScope,
+                    copyToLocal = true,
+                    onProgress = onProgress
+                )
+            }
+
+            backupLocal && backupCloud -> {
+                // 勾选不同：分别打包，各自只包含自己选中的内容
+                backup(
+                    context = context,
+                    path = AppConfig.backupPath,
+                    localOnly = true,
+                    scope = localScope,
+                    copyToLocal = true,
+                    onProgress = onProgress
+                )
+                backup(
+                    context = context,
+                    path = null,
+                    localOnly = false,
+                    scope = webDavScope,
+                    copyToLocal = false,
+                    onProgress = onProgress
+                )
+            }
+
+            backupLocal -> {
+                backup(
+                    context = context,
+                    path = AppConfig.backupPath,
+                    localOnly = true,
+                    scope = localScope,
+                    copyToLocal = true,
+                    onProgress = onProgress
+                )
+            }
+
+            backupCloud -> {
+                backup(
+                    context = context,
+                    path = null,
+                    localOnly = false,
+                    scope = webDavScope,
+                    copyToLocal = false,
+                    onProgress = onProgress
+                )
             }
         }
     }

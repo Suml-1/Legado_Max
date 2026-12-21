@@ -14,11 +14,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.R
+import io.legado.app.service.DownloadService
 import io.legado.app.service.DownloadState
 import io.legado.app.ui.theme.initLegadoComposeTheme
 import io.legado.app.ui.theme.setLegadoContent
 import io.legado.app.utils.toastOnUi
 import kotlinx.coroutines.launch
+import splitties.systemservices.notificationManager
 
 class DownloadManageActivity : AppCompatActivity() {
 
@@ -44,7 +46,7 @@ class DownloadManageActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { viewModel.events.collect(::handleEvent) }
-                launch { viewModel.toasts.collect { toastOnUi(it.msgRes) } }
+                launch { viewModel.toasts.collect { showToast(it) } }
             }
         }
     }
@@ -54,7 +56,26 @@ class DownloadManageActivity : AppCompatActivity() {
             is DownloadEvent.OpenFile -> openFile(event.taskId)
             is DownloadEvent.OpenFolder -> openFolder()
             is DownloadEvent.CopyPath -> copyPathToClipboard(event.path)
-            is DownloadEvent.Toast -> toastOnUi(event.msgRes)
+            is DownloadEvent.Toast -> showToast(event)
+            is DownloadEvent.ClearCompleted -> clearCompleted(event)
+        }
+    }
+
+    /**
+     * 即时取消通知（Activity 侧平台操作），并通知 DownloadService 从 downloads 集合移除，
+     * 双保险避免 queryState 轮询让通知复活（§4.1 平台操作下沉）。
+     */
+    private fun clearCompleted(event: DownloadEvent.ClearCompleted) {
+        event.notificationIds.forEach { notificationManager.cancel(it) }
+        DownloadService.clearCompletedTasks(event.ids)
+    }
+
+    /** 按事件参数展示 Toast（StorageManageActivity 同款带参写法） */
+    private fun showToast(event: DownloadEvent.Toast) {
+        if (event.args.isEmpty()) {
+            toastOnUi(event.msgRes)
+        } else {
+            toastOnUi(getString(event.msgRes, *event.args.toTypedArray()))
         }
     }
 

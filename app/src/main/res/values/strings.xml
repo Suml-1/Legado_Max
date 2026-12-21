@@ -1807,7 +1807,11 @@
     <string name="add_books_success">Successfully added %d books</string>
     <string name="all_books_in_shelf">All books in list are already on shelf</string>
     <string name="auto_backup_title">Auto Backup</string>
-    <string name="auto_backup_summary">Auto WebDAV and local backup when exiting (24h cooldown)</string>
+    <string name="auto_backup_summary">Auto backup selected targets when exiting (24h cooldown)</string>
+    <string name="auto_backup_targets_title">Auto Backup Targets</string>
+    <string name="auto_backup_targets_summary">Choose which targets run on auto backup (local / cloud)</string>
+    <string name="auto_backup_targets_none">No target enabled</string>
+    <string name="auto_backup_targets_master_off">Master switch is off, no auto backup</string>
 
     <string name="auto_check_new_backup_t">Auto Check New Backup</string>
     <string name="auto_check_new_backup_s">Check for new backup when opening app, prompt to update if found</string>
@@ -2604,6 +2608,7 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <!-- Permission manage -->
     <string name="permission_manage">Permission Management</string>
     <string name="permission_manage_summary">Manage permissions for cookies, book objects, APIs and Toast</string>
+    <string name="permission_manage_not_open">This page is not available yet</string>
     <string name="perm_section_cookie">Cookie Management</string>
     <string name="perm_section_book">Book Object Management</string>
     <string name="perm_section_java">Java API</string>
@@ -2639,18 +2644,13 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="perm_toast_duration_desc">Control Toast display duration</string>
     <!-- Precise manage: download management -->
     <string name="download_manage_title">Download Management</string>
-    <string name="download_manage_stats">Downloading: %1$d  Completed: %2$d  Failed: %3$d</string>
+    <string name="download_manage_stats">In progress: %1$d  Completed: %2$d  Failed: %3$d</string>
     <string name="download_manage_clear_completed">Clear completed</string>
-    <string name="download_tab_downloading">Downloading</string>
-    <string name="download_tab_paused">Paused</string>
+    <string name="download_tab_in_progress">In progress</string>
     <string name="download_tab_completed">Completed</string>
     <string name="download_tab_failed">Failed</string>
-    <string name="download_empty_all_title">No downloads</string>
-    <string name="download_empty_all_subtitle">Files downloaded in the browser will appear here</string>
-    <string name="download_empty_downloading_title">No active downloads</string>
-    <string name="download_empty_downloading_subtitle">There are no downloads in progress</string>
-    <string name="download_empty_paused_title">No paused downloads</string>
-    <string name="download_empty_paused_subtitle">There are no paused downloads</string>
+    <string name="download_empty_in_progress_title">No downloads in progress</string>
+    <string name="download_empty_in_progress_subtitle">Files downloaded in the browser will appear here</string>
     <string name="download_empty_completed_title">No completed downloads</string>
     <string name="download_empty_completed_subtitle">There are no completed downloads</string>
     <string name="download_empty_failed_title">No failed downloads</string>
@@ -2665,6 +2665,8 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
     <string name="download_status_completed">Completed</string>
     <string name="download_status_failed">Failed</string>
     <string name="download_path_copied">Path copied</string>
+    <string name="download_clear_completed_done">Cleared %1$d download task(s)</string>
+    <string name="download_path_display">Download file path: %1$s</string>
     <string name="download_open_file_failed">Cannot open file</string>
     <string name="download_open_folder_failed">Cannot open folder</string>
     <string name="download_source_label">Source: %1$s</string>
@@ -2709,11 +2711,11 @@ Night: %5$s / %6$s / %7$s / %8$s</string>
 
     <!-- Cache manage: book/audio/video/manga caches -->
     <string name="cache_manage_title">Cache manager</string>
-    <string name="cache_manage_summary">Manage book, audio, video and manga caches in one place</string>
+    <string name="cache_manage_summary">Manage book, audio, video and image caches in one place</string>
     <string name="cache_manage_books">Books</string>
     <string name="cache_manage_audio">Audio</string>
     <string name="cache_manage_video">Video</string>
-    <string name="cache_manage_manga">Manga</string>
+    <string name="cache_manage_manga">Image</string>
     <string name="cache_manage_stats">Stats</string>
     <string name="cache_manage_empty">No %1$s cache</string>
     <string name="cache_manage_cached_count_with_size">Cached %1$d/%2$d · %3$s</string>

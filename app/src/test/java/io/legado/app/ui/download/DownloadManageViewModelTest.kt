@@ -71,6 +71,13 @@ class DownloadManageViewModelTest {
     )
 
     @Test
+    fun `下载目录路径暴露为注入的提供器返回值`() = runTest(mainDispatcherRule.dispatcher) {
+        withViewModel { viewModel ->
+            assertEquals("/downloads", viewModel.downloadsDirPath.value)
+        }
+    }
+
+    @Test
     fun `轮询启动后任务列表来自数据源`() = runTest(mainDispatcherRule.dispatcher) {
         taskSource.tasks = listOf(task(1L, DownloadStatus.RUNNING))
         withViewModel { viewModel ->
@@ -102,8 +109,9 @@ class DownloadManageViewModelTest {
         taskSource.tasks = listOf(
             task(1L, DownloadStatus.RUNNING),
             task(2L, DownloadStatus.PAUSED),
-            task(3L, DownloadStatus.SUCCESSFUL),
-            task(4L, DownloadStatus.FAILED)
+            task(3L, DownloadStatus.PENDING),
+            task(4L, DownloadStatus.SUCCESSFUL),
+            task(5L, DownloadStatus.FAILED)
         )
         withViewModel { viewModel ->
             runCurrent()
@@ -111,19 +119,17 @@ class DownloadManageViewModelTest {
             viewModel.filteredTasks.test {
                 // stateIn 首次订阅先发射初始值，跳过后才是 combine 真实结果
                 skipItems(1)
-                assertEquals(4, awaitItem().size)
-
-                viewModel.selectTab(DownloadTab.DOWNLOADING)
-                assertEquals(listOf(1L), awaitItem().map { it.id })
-
-                viewModel.selectTab(DownloadTab.PAUSED)
-                assertEquals(listOf(2L), awaitItem().map { it.id })
+                // 默认进入「进行中」：下载中 + 已暂停 + 等待中
+                assertEquals(listOf(1L, 2L, 3L), awaitItem().map { it.id })
 
                 viewModel.selectTab(DownloadTab.COMPLETED)
-                assertEquals(listOf(3L), awaitItem().map { it.id })
+                assertEquals(listOf(4L), awaitItem().map { it.id })
 
                 viewModel.selectTab(DownloadTab.FAILED)
-                assertEquals(listOf(4L), awaitItem().map { it.id })
+                assertEquals(listOf(5L), awaitItem().map { it.id })
+
+                viewModel.selectTab(DownloadTab.IN_PROGRESS)
+                assertEquals(listOf(1L, 2L, 3L), awaitItem().map { it.id })
 
                 cancelAndIgnoreRemainingEvents()
             }
@@ -144,7 +150,7 @@ class DownloadManageViewModelTest {
     }
 
     @Test
-    fun `清除已完成只移除成功与失败任务`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `清除已完成只移除成功与失败任务并抛出清理与提示事件`() = runTest(mainDispatcherRule.dispatcher) {
         taskSource.tasks = listOf(
             task(1L, DownloadStatus.RUNNING),
             task(2L, DownloadStatus.SUCCESSFUL),
@@ -157,6 +163,32 @@ class DownloadManageViewModelTest {
             viewModel.clearCompletedTasks()
 
             assertEquals(listOf(2L, 3L), taskSource.removed)
+            viewModel.events.test {
+                assertEquals(
+                    DownloadEvent.ClearCompleted(ids = listOf(2L, 3L), notificationIds = listOf(2, 3)),
+                    awaitItem()
+                )
+            }
+            viewModel.toasts.test {
+                assertEquals(
+                    DownloadEvent.Toast(R.string.download_clear_completed_done, listOf(2)),
+                    awaitItem()
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `清除已完成在没有可清理任务时不抛事件`() = runTest(mainDispatcherRule.dispatcher) {
+        taskSource.tasks = listOf(task(1L, DownloadStatus.RUNNING))
+        withViewModel { viewModel ->
+            runCurrent()
+
+            viewModel.clearCompletedTasks()
+
+            assertEquals(emptyList<Long>(), taskSource.removed)
+            viewModel.events.test { expectNoEvents() }
+            viewModel.toasts.test { expectNoEvents() }
         }
     }
 

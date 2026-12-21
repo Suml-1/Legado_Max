@@ -1743,7 +1743,11 @@
     <string name="add_books_success">成功添加 %d 本书</string>
     <string name="all_books_in_shelf">列表书籍已全部在书架</string>
     <string name="auto_backup_title">自动备份</string>
-    <string name="auto_backup_summary">退出 APP 时自动 Webdav备份和本地备份（距上次备份超过24小时）</string>
+    <string name="auto_backup_summary">退出 APP 时自动备份所选目标（距上次备份超过24小时）</string>
+    <string name="auto_backup_targets_title">自动备份目标</string>
+    <string name="auto_backup_targets_summary">选择参与自动备份的目标（本地或云）</string>
+    <string name="auto_backup_targets_none">未选择任何目标，不会自动备份</string>
+    <string name="auto_backup_targets_master_off">总开关已关闭，不会自动备份</string>
 
     <string name="auto_check_new_backup_t">自动检查新备份</string>
     <string name="auto_check_new_backup_s">打开软件时检查是否有新备份，有新备份时提示是否更新</string>
@@ -2588,6 +2592,7 @@
     <!-- 权限管理 -->
     <string name="permission_manage">权限管理</string>
     <string name="permission_manage_summary">管理Cookie、Book对象、API和Toast的访问权限</string>
+    <string name="permission_manage_not_open">此页面未开放</string>
     <string name="perm_section_cookie">Cookie管理</string>
     <string name="perm_section_book">Book对象管理</string>
     <string name="perm_section_java">Java API</string>
@@ -2623,18 +2628,13 @@
     <string name="perm_toast_duration_desc">控制Toast显示时长</string>
     <!-- 精准管理：下载管理 -->
     <string name="download_manage_title">下载管理</string>
-    <string name="download_manage_stats">下载中: %1$d  已完成: %2$d  失败: %3$d</string>
+    <string name="download_manage_stats">进行中: %1$d  已完成: %2$d  失败: %3$d</string>
     <string name="download_manage_clear_completed">清除已完成</string>
-    <string name="download_tab_downloading">下载中</string>
-    <string name="download_tab_paused">已暂停</string>
+    <string name="download_tab_in_progress">进行中</string>
     <string name="download_tab_completed">已完成</string>
     <string name="download_tab_failed">失败</string>
-    <string name="download_empty_all_title">暂无下载任务</string>
-    <string name="download_empty_all_subtitle">在浏览器中下载的文件会显示在这里</string>
-    <string name="download_empty_downloading_title">暂无正在下载的任务</string>
-    <string name="download_empty_downloading_subtitle">当前没有下载中的任务</string>
-    <string name="download_empty_paused_title">暂无已暂停的任务</string>
-    <string name="download_empty_paused_subtitle">没有被暂停的下载任务</string>
+    <string name="download_empty_in_progress_title">暂无进行中的任务</string>
+    <string name="download_empty_in_progress_subtitle">在浏览器中下载的文件会显示在这里</string>
     <string name="download_empty_completed_title">暂无已完成的任务</string>
     <string name="download_empty_completed_subtitle">没有已完成的下载任务</string>
     <string name="download_empty_failed_title">暂无下载失败的任务</string>
@@ -2649,6 +2649,8 @@
     <string name="download_status_completed">已完成</string>
     <string name="download_status_failed">下载失败</string>
     <string name="download_path_copied">已复制路径</string>
+    <string name="download_clear_completed_done">已清空 %1$d 个下载任务</string>
+    <string name="download_path_display">下载的文件路径：%1$s</string>
     <string name="download_open_file_failed">无法打开文件</string>
     <string name="download_open_folder_failed">无法打开文件夹</string>
     <string name="download_source_label">来源: %1$s</string>
@@ -2693,11 +2695,11 @@
 
     <!-- 缓存管理：书籍/音频/视频/漫画缓存 -->
     <string name="cache_manage_title">缓存管理</string>
-    <string name="cache_manage_summary">统一管理书籍、音频、视频、漫画的离线缓存</string>
+    <string name="cache_manage_summary">统一管理书籍、音频、视频、图片的离线缓存</string>
     <string name="cache_manage_books">书籍</string>
     <string name="cache_manage_audio">音频</string>
     <string name="cache_manage_video">视频</string>
-    <string name="cache_manage_manga">漫画</string>
+    <string name="cache_manage_manga">图片</string>
     <string name="cache_manage_stats">统计</string>
     <string name="cache_manage_empty">暂无%1$s缓存</string>
     <string name="cache_manage_cached_count_with_size">已缓存 %1$d/%2$d · %3$s</string>

@@ -1404,7 +1404,11 @@
     <string name="enable_manga_gray">啟用圖片灰色</string>
     <string name="sure_cache_book">是否確認開始快存？</string>
     <string name="auto_backup_title">自動備份</string>
-    <string name="auto_backup_summary">退出 APP 時自動 Webdav備份和本地備份（距上次備份超過24小時）</string>
+    <string name="auto_backup_summary">退出 APP 時自動備份所選目標（距上次備份超過24小時）</string>
+    <string name="auto_backup_targets_title">自動備份目標</string>
+    <string name="auto_backup_targets_summary">選擇參與自動備份的目標（本機或雲端）</string>
+    <string name="auto_backup_targets_none">未選擇任何目標，不會自動備份</string>
+    <string name="auto_backup_targets_master_off">總開關已關閉，不會自動備份</string>
 
     <string name="auto_check_new_backup_t">自動檢查新備份</string>
     <string name="auto_check_new_backup_s">打開軟體時檢查是否有新備份，有新備份時提示是否更新</string>
@@ -2209,6 +2213,7 @@
     <!-- 權限管理 -->
     <string name="permission_manage">權限管理</string>
     <string name="permission_manage_summary">管理Cookie、Book物件、API和Toast的存取權限</string>
+    <string name="permission_manage_not_open">此頁面未開放</string>
     <string name="perm_section_cookie">Cookie管理</string>
     <string name="perm_section_book">Book物件管理</string>
     <string name="perm_section_java">Java API</string>
@@ -2245,11 +2250,11 @@
 
     <!-- 快取管理：書籍/音訊/影片/漫畫快取 -->
     <string name="cache_manage_title">快取管理</string>
-    <string name="cache_manage_summary">統一管理書籍、音訊、影片、漫畫的離線快取</string>
+    <string name="cache_manage_summary">統一管理書籍、音訊、影片、圖片的離線快取</string>
     <string name="cache_manage_books">書籍</string>
     <string name="cache_manage_audio">音訊</string>
     <string name="cache_manage_video">影片</string>
-    <string name="cache_manage_manga">漫畫</string>
+    <string name="cache_manage_manga">圖片</string>
     <string name="cache_manage_stats">統計</string>
     <string name="cache_manage_empty">暫無%1$s快取</string>
     <string name="cache_manage_cached_count_with_size">已快取 %1$d/%2$d · %3$s</string>

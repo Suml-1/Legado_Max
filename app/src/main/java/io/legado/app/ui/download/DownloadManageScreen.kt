@@ -31,10 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.R
 import io.legado.app.service.DownloadStatus
+import io.legado.app.service.isInProgress
 import io.legado.app.ui.download.components.DownloadTaskCard
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageTopBarBackground
@@ -56,10 +58,11 @@ fun DownloadManageScreen(
     val allTasks by viewModel.tasks.collectAsStateWithLifecycle()
     val filteredTasks by viewModel.filteredTasks.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
+    val downloadsDirPath by viewModel.downloadsDirPath.collectAsStateWithLifecycle()
 
     val topBarColors = pageTopBarColors()
 
-    val activeCount = allTasks.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PENDING }
+    val activeCount = allTasks.count { it.status.isInProgress }
     val completedCount = allTasks.count { it.status == DownloadStatus.SUCCESSFUL }
     val failedCount = allTasks.count { it.status == DownloadStatus.FAILED }
 
@@ -93,9 +96,7 @@ fun DownloadManageScreen(
                 ) {
                     tabs.forEach { tab ->
                         val count = when (tab) {
-                            DownloadTab.ALL -> allTasks.size
-                            DownloadTab.DOWNLOADING -> activeCount
-                            DownloadTab.PAUSED -> allTasks.count { it.status == DownloadStatus.PAUSED }
+                            DownloadTab.IN_PROGRESS -> activeCount
                             DownloadTab.COMPLETED -> completedCount
                             DownloadTab.FAILED -> failedCount
                         }
@@ -104,7 +105,14 @@ fun DownloadManageScreen(
                             onClick = { viewModel.selectTab(tab) },
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = stringResource(tab.labelRes), style = MaterialTheme.typography.bodySmall)
+                                    // 标签可收缩省略，Badge 独占内容宽度不被挤压，保证角标任意位数都完整显示
+                                    Text(
+                                        text = stringResource(tab.labelRes),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
                                     if (count > 0) {
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Badge(containerColor = MaterialTheme.colorScheme.primary) {
@@ -135,9 +143,7 @@ fun DownloadManageScreen(
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         val (emptyTitleRes, emptySubtitleRes) = when (selectedTab) {
-                            DownloadTab.ALL -> R.string.download_empty_all_title to R.string.download_empty_all_subtitle
-                            DownloadTab.DOWNLOADING -> R.string.download_empty_downloading_title to R.string.download_empty_downloading_subtitle
-                            DownloadTab.PAUSED -> R.string.download_empty_paused_title to R.string.download_empty_paused_subtitle
+                            DownloadTab.IN_PROGRESS -> R.string.download_empty_in_progress_title to R.string.download_empty_in_progress_subtitle
                             DownloadTab.COMPLETED -> R.string.download_empty_completed_title to R.string.download_empty_completed_subtitle
                             DownloadTab.FAILED -> R.string.download_empty_failed_title to R.string.download_empty_failed_subtitle
                         }
@@ -149,6 +155,12 @@ fun DownloadManageScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(emptySubtitleRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.download_path_display, downloadsDirPath),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )

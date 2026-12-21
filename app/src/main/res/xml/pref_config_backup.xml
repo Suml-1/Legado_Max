@@ -141,6 +141,12 @@
             app:allowDividerAbove="false"
             app:iconSpaceReserved="false" />
 
+        <io.legado.app.lib.prefs.Preference
+            android:key="autoBackupTargets"
+            android:summary="@string/auto_backup_targets_summary"
+            android:title="@string/auto_backup_targets_title"
+            app:iconSpaceReserved="false" />
+
         <io.legado.app.lib.prefs.SwitchPreference
             android:defaultValue="true"
             android:key="preRestoreSnapshot"

@@ -171,6 +171,7 @@ class BackupConfigFragment : PreferenceFragment(),
         upPreferenceSummary(PreferKey.webDavDir, AppConfig.webDavDir)
         upPreferenceSummary(PreferKey.webDavDeviceName, AppConfig.webDavDeviceName)
         upPreferenceSummary(PreferKey.backupPath, getPrefString(PreferKey.backupPath))
+        upAutoBackupTargetsSummary()
         findPreference<io.legado.app.lib.prefs.Preference>("web_dav_backup")
             ?.onLongClick {
                 appCtx.toastOnUi(R.string.backup_local_only)
@@ -229,6 +230,9 @@ class BackupConfigFragment : PreferenceFragment(),
             }
 
             PreferKey.webDavDeviceName -> upPreferenceSummary(key, getPrefString(key))
+            PreferKey.autoBackup,
+            PreferKey.autoBackupLocal,
+            PreferKey.autoBackupCloud -> upAutoBackupTargetsSummary()
         }
     }
 
@@ -284,6 +288,7 @@ class BackupConfigFragment : PreferenceFragment(),
         when (preference.key) {
             PreferKey.backupPath -> selectBackupPath.launch()
             PreferKey.restoreIgnore -> backupIgnore()
+            PreferKey.autoBackupTargets -> showAutoBackupTargetsDialog()
             "backup_selector" -> showBackupSelector()
             "book_cache_selector" -> showBookCacheSelector()
             "web_dav_backup" -> backup()
@@ -309,6 +314,47 @@ class BackupConfigFragment : PreferenceFragment(),
             onDismiss {
                 BackupConfig.saveIgnoreConfig()
             }
+        }
+    }
+
+    /**
+     * 自动备份目标设置。
+     *
+     * 总开关 [PreferKey.autoBackup] 之上再分「本地 / 云」两个子开关：
+     * 只有总开关开启时这里选中的目标才会在退出时自动备份。
+     * 用传统多选弹窗一次勾选两个目标，勾选即时生效。
+     */
+    private fun showAutoBackupTargetsDialog() {
+        val titles = arrayOf(
+            getString(R.string.backup_scope_local),
+            getString(R.string.backup_scope_webdav)
+        )
+        val checked = booleanArrayOf(AppConfig.autoBackupLocal, AppConfig.autoBackupCloud)
+        alert(R.string.auto_backup_targets_title) {
+            multiChoiceItems(titles, checked) { _, which, isChecked ->
+                when (which) {
+                    0 -> AppConfig.autoBackupLocal = isChecked
+                    1 -> AppConfig.autoBackupCloud = isChecked
+                }
+            }
+            okButton()
+        }
+    }
+
+    /**
+     * 刷新「自动备份目标」入口的摘要，显示当前已开启的目标。
+     * 两个都未开启时给出提示，避免用户误以为仍在自动备份。
+     */
+    private fun upAutoBackupTargetsSummary() {
+        val preference = findPreference<Preference>(PreferKey.autoBackupTargets) ?: return
+        val local = getString(R.string.backup_scope_local)
+        val cloud = getString(R.string.backup_scope_webdav)
+        preference.summary = when {
+            !AppConfig.autoBackup -> getString(R.string.auto_backup_targets_master_off)
+            AppConfig.autoBackupLocal && AppConfig.autoBackupCloud -> "$local、$cloud"
+            AppConfig.autoBackupLocal -> local
+            AppConfig.autoBackupCloud -> cloud
+            else -> getString(R.string.auto_backup_targets_none)
         }
     }
 
