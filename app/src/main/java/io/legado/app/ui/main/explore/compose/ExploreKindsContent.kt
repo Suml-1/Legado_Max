@@ -50,8 +50,9 @@ internal fun ExploreKindsContent(
     ) {
         kinds.forEach { kind ->
             // 每项包一层 Box，保证"一个分类项 = 恰好一个布局节点"（html 项在内容解析完成前
-            // 可能一个节点都不发，直接用子项下标对齐 cells 会错位）
-            Box {
+            // 可能一个节点都不发，直接用子项下标对齐 cells 会错位）；
+            // propagateMinConstraints 让胶囊撑满分到的格子（Layout 固定宽约束透传下去）
+            Box(propagateMinConstraints = true) {
                 ExploreKindItem(
                     kind = kind,
                     sourceUrl = sourceUrl,
