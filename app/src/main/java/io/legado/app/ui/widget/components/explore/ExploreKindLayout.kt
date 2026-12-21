@@ -1,7 +1,14 @@
 package io.legado.app.ui.widget.components.explore
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.data.entities.rule.FlexChildStyle
+import kotlin.math.roundToInt
 
 /**
  * `cols` 参数允许的最大每行项数。
@@ -12,89 +19,204 @@ import io.legado.app.data.entities.rule.FlexChildStyle
  */
 internal const val EXPLORE_KIND_MAX_COLS = 12
 
-/** 浮点权重装箱的累计容差：0.2×5 = 1.0000001 这类浮点尾差不触发提前断行 */
+/** `rows` 参数允许的最大纵跨行数，兜住书源异常大值导致的高度爆炸 */
+internal const val EXPLORE_KIND_MAX_ROWS = 12
+
+/** 浮点权重装箱的累计容差：0.2×5 = 1.0000001 这类浮点尾差不触发提前换行 */
 private const val ROW_WEIGHT_EPSILON = 1e-4f
 
 /**
- * 计算分类在行权重网格中的行布局。
+ * 分类项在网格中的占位。
  *
- * 每项权重即其声明的行宽占比（和为 1 表示整行），按"累计权重 ≤ 1"装箱断行——
- * 与 flexbox 的断行语义一致，但渲染端用 `Row + weight(权重)` 分配槽位：
- * 间距从行宽中先扣除，不会像"精确基准宽 + 间距另加"那样让行溢出。
+ * @param row 起始网格行
+ * @param col 行内起始位置（0..1 的行宽占比）
+ * @param weight 行宽占比（1 = 整行）
+ * @param rowSpan 纵向跨几行（`style.rows`，默认 1）
+ */
+internal data class ExploreKindCell(
+    val row: Int,
+    val col: Float,
+    val weight: Float,
+    val rowSpan: Int,
+)
+
+/**
+ * 给分类清单计算二维占格（对齐 huajideshutiao/legado `GridPackLayout.packGridCells` 的思路，
+ * 但用浮点列宽替代 12 列整数网格，任意每行个数都能精确表达）。
  *
- * 权重解析（按书源声明的 [FlexChildStyle]）：
+ * 权重（行宽占比）解析，按书源声明的 [FlexChildStyle]：
  * - [fullRowAt] 命中、`wrapBefore` 或 `flexBasisPercent >= 1` → 1（整行）
- * - `cols`（对齐 huajideshutiao/legado 的参数，一行 N 项）→ `1/cols`，cols 取 1..[EXPLORE_KIND_MAX_COLS]
- * - `flexBasisPercent > 0` → 直接用声明的百分比做权重：
- *   每行能放 `floor(1/percent)` 个同声明项，0.24/0.25 都放 4 个、0.2 放 5 个、1/6 放 6 个；
- *   每行数量随 percent 增大单调不增，不存在整数 span 量化（round(6p) / round(24p)）的跳变
+ * - `cols`（一行 N 项）→ `1/cols`，cols 取 1..[EXPLORE_KIND_MAX_COLS]
+ * - `flexBasisPercent > 0` → 直接用百分比做权重：每行能放 `floor(1/percent)` 个同声明项，
+ *   0.24/0.25 都放 4 个、0.2 放 5 个、1/6 放 6 个，每行数量随 percent 增大单调不增
  * - 未声明时按 MD3-main 默认档：`flexGrow > 0` → 1/2，其余 → 1/3
  *
- * 不满 1 的行做 tailFill：同行权重相同且多于一项时均匀摊满，否则扩给末项，行尾不留空列。
+ * 纵跨（`rows`）占位规则：光标 (行, 列) 只前进不回退；先按 `[col, col+weight)` 检查
+ * 所跨各行的已占区间，被占则跳到冲突区间末尾，行尾放不下就换行；
+ * 占位的行数抬到下方，后续项绕开被占格子。`wrapBefore` 强制换到下一行。
  *
- * @param fullRowAt 额外按整行处理的判定。发现页分类区用它让 html 项独占一行
- *   （对齐 View 版 html 容器 match_parent 的行为）；分类选择弹窗不需要，保持默认。
+ * 只有整行都没有纵跨项的网格行才做 tailFill（同行同权重均匀摊满，否则扩给末项）；
+ * 被纵跨项穿过/起始的行保持声明宽度、右侧留白——扩宽可能压到跨行项占用的列。
  */
-internal fun calculateExploreKindRows(
+internal fun packExploreKindCells(
     kinds: List<ExploreKind>,
     fullRowAt: (ExploreKind) -> Boolean = { false },
-): List<List<Pair<ExploreKind, Float>>> {
-    fun weightOf(kind: ExploreKind): Float {
-        val style = kind.style()
-        return when {
-            fullRowAt(kind) || style.layout_wrapBefore || style.layout_flexBasisPercent >= 1.0f -> 1f
-            style.cols != null -> 1f / style.cols.coerceIn(1, EXPLORE_KIND_MAX_COLS)
-            style.layout_flexBasisPercent > 0 -> style.layout_flexBasisPercent
-            style.layout_flexGrow > 0f -> 0.5f
-            else -> 1f / 3f
-        }
+): List<ExploreKindCell> {
+    if (kinds.isEmpty()) return emptyList()
+    // 每个网格行已占区间（[start, end) 行宽占比），rowSpan > 1 时用来绕开被占列
+    val occupied = mutableListOf<MutableList<Pair<Float, Float>>>()
+    fun rowIntervals(r: Int): MutableList<Pair<Float, Float>> {
+        while (occupied.size <= r) occupied.add(mutableListOf())
+        return occupied[r]
     }
-
-    val rows = mutableListOf<MutableList<Pair<ExploreKind, Float>>>()
-    var currentRow = mutableListOf<Pair<ExploreKind, Float>>()
-    var currentWeight = 0f
-
-    // 尾部填充：均匀摊满或扩给末项，使行权重和为 1
-    fun fillCurrentRowTail() {
-        if (currentRow.isEmpty()) return
-        val remain = 1f - currentWeight
-        if (remain <= ROW_WEIGHT_EPSILON) return
-        val allSameWeight = currentRow.map { it.second }.distinct().size == 1
-        if (allSameWeight && currentRow.size > 1) {
-            val addEach = remain / currentRow.size
-            currentRow.indices.forEach { index ->
-                val (kind, weight) = currentRow[index]
-                currentRow[index] = kind to (weight + addEach)
-            }
-        } else {
-            val (lastKind, lastWeight) = currentRow.last()
-            currentRow[currentRow.lastIndex] = lastKind to (lastWeight + remain)
-        }
-        currentWeight = 1f
-    }
+    val cells = mutableListOf<ExploreKindCell>()
+    var cursorRow = 0
+    var cursorCol = 0f
 
     kinds.forEach { kind ->
         val style = kind.style()
-        val weight = weightOf(kind)
-        if ((style.layout_wrapBefore && currentRow.isNotEmpty()) ||
-            (currentRow.isNotEmpty() && currentWeight + weight > 1f + ROW_WEIGHT_EPSILON)
-        ) {
-            fillCurrentRowTail()
-            rows.add(currentRow)
-            currentRow = mutableListOf()
-            currentWeight = 0f
+        val weight = weightOf(kind, fullRowAt)
+        val rowSpan = style.rows.coerceIn(1, EXPLORE_KIND_MAX_ROWS)
+        if (style.layout_wrapBefore && (cursorCol > ROW_WEIGHT_EPSILON || rowIntervals(cursorRow).isNotEmpty())) {
+            cursorRow++
+            cursorCol = 0f
         }
-        currentRow.add(kind to weight)
-        currentWeight += weight
-        if (currentWeight >= 1f - ROW_WEIGHT_EPSILON) {
-            rows.add(currentRow)
-            currentRow = mutableListOf()
-            currentWeight = 0f
+        // 找能容纳 [cursorCol, cursorCol + weight) 的起始位置
+        while (true) {
+            if (cursorCol + weight > 1f + ROW_WEIGHT_EPSILON) {
+                cursorRow++
+                cursorCol = 0f
+                continue
+            }
+            var blockedEnd = -1f
+            for (r in cursorRow until cursorRow + rowSpan) {
+                for ((start, end) in rowIntervals(r)) {
+                    if (cursorCol < end - ROW_WEIGHT_EPSILON &&
+                        start < cursorCol + weight - ROW_WEIGHT_EPSILON &&
+                        end > blockedEnd
+                    ) {
+                        blockedEnd = end
+                    }
+                }
+            }
+            if (blockedEnd < 0f) break
+            cursorCol = blockedEnd
+        }
+        for (r in cursorRow until cursorRow + rowSpan) {
+            rowIntervals(r).add(cursorCol to (cursorCol + weight))
+        }
+        cells.add(ExploreKindCell(cursorRow, cursorCol, weight, rowSpan))
+        cursorCol += weight
+        if (cursorCol >= 1f - ROW_WEIGHT_EPSILON) {
+            cursorRow++
+            cursorCol = 0f
         }
     }
-    if (currentRow.isNotEmpty()) {
-        fillCurrentRowTail()
-        rows.add(currentRow)
+    return tailFillPlainRows(cells)
+}
+
+/** 权重（行宽占比）；整行判定的优先级与 KDoc 一致 */
+private fun weightOf(kind: ExploreKind, fullRowAt: (ExploreKind) -> Boolean): Float {
+    val style = kind.style()
+    return when {
+        fullRowAt(kind) || style.layout_wrapBefore || style.layout_flexBasisPercent >= 1.0f -> 1f
+        style.cols != null -> 1f / style.cols.coerceIn(1, EXPLORE_KIND_MAX_COLS)
+        style.layout_flexBasisPercent > 0 -> style.layout_flexBasisPercent
+        style.layout_flexGrow > 0f -> 0.5f
+        else -> 1f / 3f
     }
-    return rows
+}
+
+/** 只对没有纵跨项的普通行做 tailFill，使其权重和为 1（行尾不留空列） */
+private fun tailFillPlainRows(cells: MutableList<ExploreKindCell>): List<ExploreKindCell> {
+    if (cells.isEmpty()) return cells
+    val rowCount = cells.maxOf { it.row + it.rowSpan }
+    val result = cells.toMutableList()
+    for (r in 0 until rowCount) {
+        val touchesSpan = result.any { it.rowSpan > 1 && r >= it.row && r < it.row + it.rowSpan }
+        if (touchesSpan) continue
+        val indices = result.indices.filter { result[it].row == r }
+        if (indices.isEmpty()) continue
+        val total = indices.sumOf { result[it].weight.toDouble() }.toFloat()
+        val remain = 1f - total
+        if (remain <= ROW_WEIGHT_EPSILON) continue
+        val allSameWeight = indices.map { result[it].weight }.distinct().size == 1
+        if (allSameWeight && indices.size > 1) {
+            val addEach = remain / indices.size
+            indices.forEach { i ->
+                val cell = result[i]
+                result[i] = cell.copy(weight = cell.weight + addEach)
+            }
+        } else {
+            val i = indices.last()
+            val cell = result[i]
+            result[i] = cell.copy(weight = cell.weight + remain)
+        }
+    }
+    return result
+}
+
+/**
+ * 按 [packExploreKindCells] 的占格结果摆放内容（单次测量，不依赖 intrinsic）。
+ *
+ * 列边界用 `width × 占比` 取整，间距以半间距内缩进各自格子（首尾贴边）；
+ * 行高由"跨到该行的项的自然高 + 行距"求解，纵跨项高度不足时按自然高顶对齐。
+ * 内容节点个数必须与 [cells] 一一对应（调用方用 Box 包一层，避免内容暂缺导致节点错位）。
+ */
+@Composable
+internal fun ExploreKindGridLayout(
+    cells: List<ExploreKindCell>,
+    modifier: Modifier = Modifier,
+    horizontalSpacing: Dp = 0.dp,
+    verticalSpacing: Dp = 0.dp,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val count = minOf(measurables.size, cells.size)
+        val hGap = horizontalSpacing.roundToPx()
+        val vGap = verticalSpacing.roundToPx()
+        val halfGap = hGap / 2
+        fun colX(x: Float): Int = (width * x).roundToInt()
+
+        val lefts = IntArray(count)
+        val widths = IntArray(count)
+        for (i in 0 until count) {
+            val cell = cells[i]
+            val leftEdge = colX(cell.col)
+            val rightEdge = colX(cell.col + cell.weight)
+            val insetStart = if (cell.col > ROW_WEIGHT_EPSILON) halfGap else 0
+            val insetEnd = if (cell.col + cell.weight < 1f - ROW_WEIGHT_EPSILON) halfGap else 0
+            lefts[i] = leftEdge + insetStart
+            widths[i] = (rightEdge - leftEdge - insetStart - insetEnd).coerceAtLeast(0)
+        }
+        val placeables = List(count) { i ->
+            measurables[i].measure(
+                Constraints(
+                    minWidth = widths[i],
+                    maxWidth = widths[i],
+                    minHeight = 0,
+                    maxHeight = constraints.maxHeight,
+                )
+            )
+        }
+        val rowCount = cells.subList(0, count).maxOfOrNull { it.row + it.rowSpan } ?: 0
+        val rowY = IntArray(rowCount + 1)
+        for (r in 1..rowCount) {
+            var boundary = rowY[r - 1]
+            for (i in 0 until count) {
+                val cell = cells[i]
+                if (cell.row + cell.rowSpan == r) {
+                    boundary = maxOf(boundary, rowY[cell.row] + placeables[i].height + vGap)
+                }
+            }
+            rowY[r] = boundary
+        }
+        val totalHeight = if (rowCount == 0) 0 else (rowY[rowCount] - vGap).coerceAtLeast(0)
+        layout(width, totalHeight.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            placeables.forEachIndexed { i, placeable ->
+                placeable.placeRelative(lefts[i], rowY[cells[i].row])
+            }
+        }
+    }
 }

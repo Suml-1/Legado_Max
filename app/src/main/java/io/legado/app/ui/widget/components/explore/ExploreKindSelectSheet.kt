@@ -4,8 +4,8 @@
  * 作用：发现分类选择底部弹窗组件。
  *
  * 视觉规范对标 MD3-main 分支：
- * - 布局：行权重网格（见 ExploreKindLayout，权重 = 声明行宽占比），读取 ExploreKind.style
- *   的 layout_flexBasisPercent / cols（cols >= 1 时按 1/cols 权重，wrapBefore 时换行）
+ * - 布局：二维占格网格（见 ExploreKindLayout，浮点权重 = 声明行宽占比），读取 ExploreKind.style
+ *   的 layout_flexBasisPercent / cols（一行几项）/ rows（纵跨行数），wrapBefore 时换行
  * - 选中反馈：背景色从 surfaceVariant 过渡到 primaryContainer（无 Checkbox）
  * - 动效：animateColorAsState 200ms FastOutSlowInEasing
  * - 主题：通过 MaterialTheme.colorScheme 自动适配深色/浅色
@@ -17,7 +17,8 @@
  * - labelMedium 居中显示，padding(vertical = 8.dp)
  * - ModalBottomSheet 搭配 skipPartiallyExpanded = true
  * - 多选确认按钮置于标题栏右侧
- * - calculateExploreKindRows 完全对标 MD3-main 逻辑（含 flexBasisPercent / wrapBefore / tailFill）
+ * - 行布局与发现页分类区共用 packExploreKindCells（对齐 huajideshutiao/legado 的占格思路，
+ *   浮点列宽表达任意每行个数，补上 MD3 6 列整数网格表达不了 5 个每行的问题）
  */
 package io.legado.app.ui.widget.components.explore
 
@@ -26,16 +27,13 @@ import io.legado.app.lib.theme.eInkGrayscale
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
@@ -43,7 +41,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -121,10 +118,10 @@ fun ExploreKindSelectSheet(
         }
     }
 
-    // 加权网格行计算（共享实现见 ExploreKindLayout.calculateExploreKindRows）
+    // 二维占格计算（共享实现见 ExploreKindLayout.packExploreKindCells）
     // 行计算还消费 kind.style()，而 ExploreKind 的判等已覆盖 style，按 filteredKinds 记忆是安全的
-    val kindRows = remember(filteredKinds) {
-        calculateExploreKindRows(filteredKinds)
+    val cells = remember(filteredKinds) {
+        packExploreKindCells(filteredKinds)
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -221,24 +218,23 @@ fun ExploreKindSelectSheet(
                     .padding(bottom = 8.dp),
             )
 
-            // ---- 分类网格列表（对标 MD3-main 6 列加权网格） ----
+            // ---- 分类网格（二维占格，见 ExploreKindLayout） ----
             LazyColumn(
                 contentPadding = PaddingValues(vertical = 8.dp),
             ) {
-                items(kindRows) { rowItems ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                item {
+                    ExploreKindGridLayout(
+                        cells = cells,
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalSpacing = 8.dp,
+                        verticalSpacing = 8.dp,
                     ) {
-                        rowItems.forEach { (kind, weight) ->
+                        filteredKinds.forEach { kind ->
                             val key = kindUrl(kind)
                             val isSelected = key in selectedUrls
                             KindChip(
                                 text = kind.title,
                                 isSelected = isSelected,
-                                spanWeight = weight,
                                 onClick = {
                                     if (multiple) {
                                         selectedUrls = if (isSelected) {
@@ -252,11 +248,6 @@ fun ExploreKindSelectSheet(
                                     }
                                 },
                             )
-                        }
-                        // 填充剩余行宽（对齐效果；行计算已含 tailFill，通常不会触发）
-                        val totalWeight = rowItems.sumOf { it.second.toDouble() }.toFloat()
-                        if (totalWeight < 1f) {
-                            Spacer(modifier = Modifier.weight(1f - totalWeight))
                         }
                     }
                 }
@@ -277,10 +268,9 @@ fun ExploreKindSelectSheet(
  * - 无 Checkbox，纯背景色变化表示选中状态
  */
 @Composable
-private fun RowScope.KindChip(
+private fun KindChip(
     text: String,
     isSelected: Boolean,
-    spanWeight: Float,
     onClick: () -> Unit,
 ) {
     val backgroundColor by animateColorAsState(
@@ -307,7 +297,7 @@ private fun RowScope.KindChip(
         cornerRadius = 12.dp,
         containerColor = backgroundColor,
         contentColor = contentColor,
-        modifier = Modifier.weight(spanWeight),
+        modifier = Modifier.fillMaxSize(),
     ) {
         Box(
             modifier = Modifier

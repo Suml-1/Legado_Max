@@ -216,6 +216,32 @@ infoMap.save();
 ]
 ```
 
+- 发现分类的每行个数与纵跨行数（`cols` / `rows`）
+
+> 发现页分类网格支持在 `style` 里用 `cols` 指定每行放几个分类（取值 1~12），`rows` 指定该项纵向跨几行（默认 1，取值 1~12）\
+> `cols` 优先级高于 `layout_flexBasisPercent`；未填 `cols` 时按旧字段换算：每行个数 = `floor(1 / layout_flexBasisPercent)`（如 0.25 或 0.24 每行 4 个、0.2 每行 5 个、1/6 每行 6 个），未填百分比时默认每行 3 个（声明 `layout_flexGrow > 0` 时默认每行 2 个）\
+> `rows > 1` 的项纵向占住多行，后面的分类会绕开它占用的格子；被纵跨项占用的行右侧可能留白
+
+```
+[
+  {
+    "title": "玄幻小说",
+    "url": "xxx",
+    "style": { "cols": 5 }
+  },
+  {
+    "title": "热门推荐",
+    "url": "xxx",
+    "style": { "cols": 2, "rows": 2 }
+  },
+  {
+    "title": "男生",
+    "url": "",
+    "style": { "cols": 1 }
+  }
+]
+```
+
 - 请求头,支持http代理,socks4 socks5代理设置
 
 > 注意请求头的key是区分大小写的\

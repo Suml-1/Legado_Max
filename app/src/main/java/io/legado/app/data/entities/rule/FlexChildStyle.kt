@@ -18,6 +18,12 @@ data class FlexChildStyle(
      * cols=1 为整行、cols=5 为一行五个。为 null 时回退到百分比与默认档。
      */
     val cols: Int? = null,
+    /**
+     * 占据的行数（对齐 huajideshutiao/legado 的 `rows` 参数，默认 1）。
+     *
+     * 大于 1 时该项纵向跨多行，后续项会绕开它占用的格子（二维占格，见 ExploreKindLayout）。
+     */
+    val rows: Int = 1,
 ) {
 
     fun alignSelf(): Int {
