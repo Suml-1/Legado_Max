@@ -12,16 +12,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.ui.theme.AppDimens
+import io.legado.app.ui.widget.components.explore.EXPLORE_GRID_MAX_SPAN
 import io.legado.app.ui.widget.components.explore.calculateExploreKindRows
 
 /**
  * 展开书源的分类区。
  *
- * 布局对齐 MD3-main 的 6 列加权网格（[calculateExploreKindRows]）：书源声明的
- * `flexBasisPercent` 量化成整数 span，列距从行宽中先扣除再按 `weight(span)` 分配。
+ * 布局采用 MD3-main 的加权网格（[calculateExploreKindRows]），但归一化列数取
+ * [EXPLORE_GRID_MAX_SPAN]（24）而非 MD3 的 6：书源声明的 `flexBasisPercent` 量化成
+ * 整数 span，列距从行宽中先扣除再按 `weight(span)` 分配；24 列分辨率下 0.24 / 0.25
+ * 这类相邻声明都稳定映射到 4 个每行，不会像 6 列网格那样在 6 个 / 3 个之间跳变。
  * 不再用 [io.legado.app.ui.widget.components.FlexWrapLayout] 的"精确基准宽 + 间距另加"口径——
- * 它会让 6×1/6 的声明行溢出成 5+5+2，四字分类名在 1/6 槽位里被截成省略号；
- * span 网格下同一行必然放得下 span 总和 = 6 的项。
+ * 它会让 6×1/6 的声明行溢出成 5+5+2，四字分类名在 1/6 槽位里被截成省略号。
  *
  * 与 FlexWrapLayout 的其余消费方（「发现页管理」表单、分组展开弹窗）口径有意不同：
  * 那两处保留精确 flex 语义，分类区按 MD3 观感走 span 网格。
@@ -38,7 +40,7 @@ internal fun ExploreKindsContent(
     if (kinds.isEmpty()) return
     // 行计算消费 kind.style()，而 ExploreKind 的判等已覆盖 style，按 kinds 记忆是安全的
     val kindRows = remember(kinds) {
-        calculateExploreKindRows(kinds, maxSpan = 6) { it.type == ExploreKind.Type.html }
+        calculateExploreKindRows(kinds) { it.type == ExploreKind.Type.html }
     }
     Column(
         modifier = modifier
@@ -69,8 +71,8 @@ internal fun ExploreKindsContent(
                 }
                 // 填充剩余列（对齐效果；行计算已含 tailFill，这里通常不会触发）
                 val totalSpan = rowItems.sumOf { it.second }
-                if (totalSpan < 6) {
-                    Spacer(modifier = Modifier.weight((6 - totalSpan).toFloat()))
+                if (totalSpan < EXPLORE_GRID_MAX_SPAN) {
+                    Spacer(modifier = Modifier.weight((EXPLORE_GRID_MAX_SPAN - totalSpan).toFloat()))
                 }
             }
         }

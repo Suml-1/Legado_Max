@@ -4,7 +4,7 @@
  * 作用：发现分类选择底部弹窗组件。
  *
  * 视觉规范对标 MD3-main 分支：
- * - 布局：6 列加权网格，读取 ExploreKind.style.layout_flexBasisPercent
+ * - 布局：加权网格（24 列归一化，见 ExploreKindLayout），读取 ExploreKind.style.layout_flexBasisPercent
  *   （flexBasisPercent >= 1 时占满整行，wrapBefore 时换行）
  * - 选中反馈：背景色从 surfaceVariant 过渡到 primaryContainer（无 Checkbox）
  * - 动效：animateColorAsState 200ms FastOutSlowInEasing
@@ -121,10 +121,10 @@ fun ExploreKindSelectSheet(
         }
     }
 
-    // 6 列加权网格行计算（共享实现见 ExploreKindLayout.calculateExploreKindRows）
+    // 加权网格行计算（共享实现见 ExploreKindLayout.calculateExploreKindRows）
     // 行计算还消费 kind.style()，而 ExploreKind 的判等已覆盖 style，按 filteredKinds 记忆是安全的
     val kindRows = remember(filteredKinds) {
-        calculateExploreKindRows(filteredKinds, maxSpan = 6)
+        calculateExploreKindRows(filteredKinds)
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -255,8 +255,8 @@ fun ExploreKindSelectSheet(
                         }
                         // 填充剩余列（对齐效果）
                         val totalSpan = rowItems.sumOf { it.second }
-                        if (totalSpan < 6) {
-                            Spacer(modifier = Modifier.weight((6 - totalSpan).toFloat()))
+                        if (totalSpan < EXPLORE_GRID_MAX_SPAN) {
+                            Spacer(modifier = Modifier.weight((EXPLORE_GRID_MAX_SPAN - totalSpan).toFloat()))
                         }
                     }
                 }
