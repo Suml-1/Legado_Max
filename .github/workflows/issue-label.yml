@@ -1,0 +1,72 @@
+name: Issue 自动打标 / Auto Label
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 根据所选模块打中文标签
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const body = issue.body || '';
+            const action = context.payload.action;
+            const current = issue.labels.map(l => l.name);
+
+            const MODULE_LABELS = [
+              '阅读界面',
+              '书源与发现',
+              '听书与朗读',
+              '缓存与导出',
+              '备份与同步',
+              '主题与外观',
+              'Web服务',
+              '其他',
+            ];
+
+            // 解析模板下拉框渲染出的段落：### 问题模块 / Module\n\n<选项>
+            const m = body.match(/### 问题模块 \/ Module\s*\r?\n\s*\r?\n*([^\r\n]+)/);
+            const picked = m ? m[1].trim() : '';
+            const valid = MODULE_LABELS.includes(picked);
+
+            const toAdd = [];
+            if (valid && !current.includes(picked)) toAdd.push(picked);
+            if (current.length === 0 && !valid && !current.includes('待分类')) toAdd.push('待分类');
+
+            if (toAdd.length > 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                labels: toAdd,
+              });
+            }
+
+            // 已选定模块后移除「待分类」
+            if (valid && current.includes('待分类')) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  name: '待分类',
+                });
+              } catch (e) { /* 标签可能已被移除 */ }
+            }
+
+            // 提交时未选择模块：提醒（仅评论一次，编辑时不再刷屏）
+            if (action === 'opened' && !valid) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                body: '⚠️ 未识别到有效的「问题模块」选择（可能绕过了模板提交），已暂时标记为「待分类」。请编辑本 issue，在「问题模块」下拉框中选择对应模块，标签会自动更新。',
+              });
+            }

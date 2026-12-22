@@ -14,6 +14,22 @@ body:
         - label: 此问题和Xposed、Lsposed、Magisk、手机主题、浏览器插件、无障碍服务等无关 / Make sure your machine is not touched by hook frameworks, plugins, accessibility etc
           required: true
 
+  - type: dropdown
+    attributes:
+      label: 问题模块 / Module
+      description: 请选择问题所属模块，提交后会自动打上对应中文标签
+      options:
+        - 请选择模块
+        - 阅读界面
+        - 书源与发现
+        - 听书与朗读
+        - 缓存与导出
+        - 备份与同步
+        - 主题与外观
+        - Web服务
+        - 其他
+    validations:
+      required: true
   - type: textarea
     attributes:
       label: 问题描述 / Describe Bugs
