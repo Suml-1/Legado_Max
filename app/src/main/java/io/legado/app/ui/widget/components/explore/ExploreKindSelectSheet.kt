@@ -5,7 +5,8 @@
  *
  * 视觉规范对标 MD3-main 分支：
  * - 布局：二维占格网格（见 ExploreKindLayout，浮点权重 = 声明行宽占比），读取 ExploreKind.style
- *   的 layout_flexBasisPercent / cols（一行几项）/ rows（纵跨行数），wrapBefore 时换行
+ *   的 layout_flexBasisPercent / cols（一行几项）/ rows（纵跨行数），wrapBefore 时换行；
+ *   两者都未声明时按分类标题内容宽度自动排版（flexGrow 只吸收行内余量）
  * - 选中反馈：背景色从 surfaceVariant 过渡到 primaryContainer（无 Checkbox）
  * - 动效：animateColorAsState 200ms FastOutSlowInEasing
  * - 主题：通过 MaterialTheme.colorScheme 自动适配深色/浅色
@@ -28,6 +29,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -68,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.data.entities.rule.ExploreKind
@@ -115,12 +118,6 @@ fun ExploreKindSelectSheet(
                     (kind.url?.contains(query, ignoreCase = true) == true)
             }
         }
-    }
-
-    // 二维占格计算（共享实现见 ExploreKindLayout.packExploreKindCells）
-    // 行计算还消费 kind.style()，而 ExploreKind 的判等已覆盖 style，按 filteredKinds 记忆是安全的
-    val cells = remember(filteredKinds) {
-        packExploreKindCells(filteredKinds)
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -217,36 +214,60 @@ fun ExploreKindSelectSheet(
                     .padding(bottom = 8.dp),
             )
 
-            // ---- 分类网格（二维占格，见 ExploreKindLayout） ----
+            // ---- 分类网格（二维占格，见 ExploreKindLayout；未声明样式的项按标题内容定宽） ----
             LazyColumn(
                 contentPadding = PaddingValues(vertical = 8.dp),
             ) {
                 item {
-                    ExploreKindGridLayout(
-                        cells = cells,
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalSpacing = 8.dp,
-                        verticalSpacing = 8.dp,
-                    ) {
-                        filteredKinds.forEach { kind ->
-                            val key = kindUrl(kind)
-                            val isSelected = key in selectedUrls
-                            KindChip(
-                                text = kind.title,
-                                isSelected = isSelected,
-                                onClick = {
-                                    if (multiple) {
-                                        selectedUrls = if (isSelected) {
-                                            selectedUrls - key
-                                        } else {
-                                            selectedUrls + key
-                                        }
-                                    } else {
-                                        onSelected(listOf(kind))
-                                        onDismissRequest()
-                                    }
+                    val textMeasurer = rememberTextMeasurer()
+                    val chipStyle = MaterialTheme.typography.labelMedium
+                    val densityNow = LocalDensity.current
+                    // 胶囊自然环境宽度 = 标题文字宽 + Text 的 4dp 左右内边距
+                    val naturalWidths = remember(filteredKinds, densityNow, chipStyle) {
+                        filteredKinds.map { kind ->
+                            val textWidth = if (kind.title.isEmpty()) 0 else {
+                                textMeasurer.measure(kind.title, chipStyle).size.width
+                            }
+                            textWidth + with(densityNow) { 8.dp.toPx() }
+                        }
+                    }
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val rowWidthPx = constraints.maxWidth
+                        val gapPx = with(densityNow) { 8.dp.toPx() }
+                        val cells = remember(filteredKinds, naturalWidths, rowWidthPx, gapPx) {
+                            packExploreKindCells(
+                                kinds = filteredKinds,
+                                autoWeightAt = { index, _ ->
+                                    if (rowWidthPx <= 0) 1f else (naturalWidths[index] + gapPx) / rowWidthPx
                                 },
                             )
+                        }
+                        ExploreKindGridLayout(
+                            cells = cells,
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalSpacing = 8.dp,
+                            verticalSpacing = 8.dp,
+                        ) {
+                            filteredKinds.forEach { kind ->
+                                val key = kindUrl(kind)
+                                val isSelected = key in selectedUrls
+                                KindChip(
+                                    text = kind.title,
+                                    isSelected = isSelected,
+                                    onClick = {
+                                        if (multiple) {
+                                            selectedUrls = if (isSelected) {
+                                                selectedUrls - key
+                                            } else {
+                                                selectedUrls + key
+                                            }
+                                        } else {
+                                            onSelected(listOf(kind))
+                                            onDismissRequest()
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }

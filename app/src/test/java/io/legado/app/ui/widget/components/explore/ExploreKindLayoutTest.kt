@@ -12,6 +12,7 @@ import kotlin.math.abs
  *
  * 权重 = 声明行宽占比：`cols`（一行 N 项）→ 1/N；`flexBasisPercent` → 直接作权重，
  * 每行能放 floor(1/percent) 个同声明项（0.24/0.25→4 个，0.2→5 个，1/6→6 个）；
+ * 未声明样式的项按 [autoWeight] 给出的内容自然宽度装箱，`flexGrow` 只吸收行内余量；
  * `rows` > 1 时纵跨多行，后续项绕开被占格子。
  */
 class ExploreKindLayoutTest {
@@ -34,8 +35,11 @@ class ExploreKindLayoutTest {
         ),
     )
 
-    private fun cellsOf(vararg kinds: ExploreKind): List<ExploreKindCell> =
-        packExploreKindCells(kinds.toList())
+    private fun cellsOf(
+        vararg kinds: ExploreKind,
+        autoWeight: (ExploreKind) -> Float = { 1f / 3f },
+    ): List<ExploreKindCell> =
+        packExploreKindCells(kinds.toList(), autoWeightAt = { _, kind -> autoWeight(kind) })
 
     private fun assertWeightsEqual(expected: Float, cells: List<ExploreKindCell>) {
         cells.forEach { cell ->
@@ -103,11 +107,24 @@ class ExploreKindLayoutTest {
     }
 
     @Test
-    fun `无样式的分类默认占三分之一行且末行 tailFill 扩满`() {
-        val cells = cellsOf(kind("a"), kind("b"), kind("c"), kind("d"))
-        assertEquals(listOf(3, 1), rowSizes(cells))
-        assertWeightsEqual(1f / 3f, cells.take(3))
-        assertWeightsEqual(1f, cells.drop(3))
+    fun `未声明样式的分类按内容宽度装箱且行尾不强行拉宽`() {
+        // 每项自然宽 0.12 行宽：8 个刚好 0.96，第 9 个溢出换行；无 flexGrow 时保持自然宽度
+        val kinds = (1..9).map { kind("分类$it") }
+        val cells = cellsOf(*kinds.toTypedArray(), autoWeight = { 0.12f })
+        assertEquals(listOf(8, 1), rowSizes(cells))
+        assertWeightsEqual(0.12f, cells)
+        cells.take(8).forEachIndexed { index, cell ->
+            assertTrue("第 $index 项 col 应为 ${index * 0.12f}，实际 ${cell.col}", abs(cell.col - index * 0.12f) < 1e-3f)
+        }
+    }
+
+    @Test
+    fun `未声明样式的分类行数随内容宽度变化`() {
+        // 短分类 0.1 自然宽 → 一行 10 个；长分类 0.35 → 一行 2 个
+        val shortKinds = (1..10).map { kind("短$it") }
+        assertEquals(listOf(10), rowSizes(cellsOf(*shortKinds.toTypedArray(), autoWeight = { 0.1f })))
+        val longKinds = (1..2).map { kind("很长的分类$it") }
+        assertEquals(listOf(2), rowSizes(cellsOf(*longKinds.toTypedArray(), autoWeight = { 0.35f })))
     }
 
     @Test
@@ -123,30 +140,59 @@ class ExploreKindLayoutTest {
     }
 
     @Test
-    fun `wrapBefore 强制换行且前行被 tailFill 扩满`() {
+    fun `wrapBefore 强制换行且只负责换行不改权重`() {
         val cells = cellsOf(
             kind("a", flexBasisPercent = 1f / 6f),
-            kind("b", wrapBefore = true),
+            kind("b", wrapBefore = true, flexBasisPercent = 1f / 4f),
         )
         assertEquals(listOf(0, 1), cells.map { it.row })
         assertWeightsEqual(1f, cells)
     }
 
     @Test
-    fun `只有 flexGrow 的分类占半行`() {
-        val cells = cellsOf(kind("a", flexGrow = 1f), kind("b", flexGrow = 1f))
-        assertEquals(listOf(0, 0), cells.map { it.row })
-        assertWeightsEqual(0.5f, cells)
+    fun `wrapBefore 不把未声明样式的项撑成整行`() {
+        val cells = cellsOf(
+            kind("a"),
+            kind("b", wrapBefore = true),
+            autoWeight = { 0.2f },
+        )
+        assertEquals(listOf(0, 1), cells.map { it.row })
+        assertWeightsEqual(0.2f, cells)
+    }
+
+    @Test
+    fun `flexGrow 只吸收行内余量不写死基础宽度`() {
+        // 两项自然宽各 0.2，flexGrow 均为 1 → 余量 0.6 平分，各 0.5
+        val both = cellsOf(
+            kind("a", flexGrow = 1f),
+            kind("b", flexGrow = 1f),
+            autoWeight = { 0.2f },
+        )
+        assertEquals(listOf(0, 0), both.map { it.row })
+        assertWeightsEqual(0.5f, both)
+
+        // 只有 b 有 flexGrow：a 保持 0.2，b 吸收全部余量到 0.8
+        val mixed = cellsOf(
+            kind("a"),
+            kind("b", flexGrow = 1f),
+            autoWeight = { 0.2f },
+        )
+        assertTrue(abs(mixed[0].weight - 0.2f) < 1e-3f)
+        assertTrue(abs(mixed[1].weight - 0.8f) < 1e-3f)
+        assertTrue(abs(mixed[1].col - 0.2f) < 1e-3f)
     }
 
     @Test
     fun `html 分类按 fullRowAt 判定独占整行`() {
         val html = ExploreKind(title = "html", type = ExploreKind.Type.html)
-        val cells = packExploreKindCells(listOf(kind("a"), html, kind("b"))) {
-            it.type == ExploreKind.Type.html
-        }
+        val cells = packExploreKindCells(
+            kinds = listOf(kind("a"), html, kind("b")),
+            autoWeightAt = { _, _ -> 1f / 3f },
+            fullRowAt = { it.type == ExploreKind.Type.html },
+        )
         assertEquals(listOf(0, 1, 2), cells.map { it.row })
-        assertWeightsEqual(1f, cells)
+        assertTrue(abs(cells[1].weight - 1f) < 1e-3f)
+        assertTrue(abs(cells[0].weight - 1f / 3f) < 1e-3f)
     }
 
     @Test
@@ -165,7 +211,7 @@ class ExploreKindLayoutTest {
         val html = ExploreKind(title = "html", type = ExploreKind.Type.html)
         val cells = cellsOf(kind("a"), html)
         assertEquals(listOf(0, 0), cells.map { it.row })
-        assertWeightsEqual(0.5f, cells)
+        assertWeightsEqual(1f / 3f, cells)
     }
 
     @Test

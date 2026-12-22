@@ -45,47 +45,130 @@ internal data class ExploreKindCell(
  * 但用浮点列宽替代 12 列整数网格，任意每行个数都能精确表达）。
  *
  * 权重（行宽占比）解析，按书源声明的 [FlexChildStyle]：
- * - [fullRowAt] 命中、`wrapBefore` 或 `flexBasisPercent >= 1` → 1（整行）
+ * - [fullRowAt] 命中或 `flexBasisPercent >= 1` → 1（整行）
  * - `cols`（一行 N 项）→ `1/cols`，cols 取 1..[EXPLORE_KIND_MAX_COLS]
  * - `flexBasisPercent > 0` → 直接用百分比做权重：每行能放 `floor(1/percent)` 个同声明项，
  *   0.24/0.25 都放 4 个、0.2 放 5 个、1/6 放 6 个，每行数量随 percent 增大单调不增
- * - 未声明时按 MD3-main 默认档：`flexGrow > 0` → 1/2，其余 → 1/3
+ * - 以上都没声明 → 内容定宽：由 [autoWeightAt] 给出按实际内容（文字/字段内容）测算的自然宽度占比，
+ *   每行能放几个由内容决定（不再写死 1/3、flexGrow 1/2）
  *
  * 纵跨（`rows`）占位规则：光标 (行, 列) 只前进不回退；先按 `[col, col+weight)` 检查
  * 所跨各行的已占区间，被占则跳到冲突区间末尾，行尾放不下就换行；
- * 占位的行数抬到下方，后续项绕开被占格子。`wrapBefore` 强制换到下一行。
+ * 占位的行数抬到下方，后续项绕开被占格子。`wrapBefore` 只负责强制换到下一行，不改变权重。
  *
- * 只有整行都没有纵跨项的网格行才做 tailFill（同行同权重均匀摊满，否则扩给末项）；
- * 被纵跨项穿过/起始的行保持声明宽度、右侧留白——扩宽可能压到跨行项占用的列。
+ * 行内余量分配（仅整行都没有纵跨项的普通行）：
+ * - 行内有 `layout_flexGrow > 0` 的项 → 余量按 flexGrow 比例分给这些项（flex 语义）
+ * - 否则整行都是显式声明宽度的项 → tailFill：同行同权重均匀摊满，其余扩给末项
+ * - 否则（内容定宽行且没有 flexGrow）→ 保持自然宽度，行尾留白
+ * 任何改权重的情况都会重排该行各列的 [ExploreKindCell.col]，保证首尾相接不重叠。
+ *
+ * @param autoWeightAt 未声明样式的项按内容测算的自然宽度占行宽比例（0..1）。
  */
 internal fun packExploreKindCells(
     kinds: List<ExploreKind>,
+    autoWeightAt: (index: Int, kind: ExploreKind) -> Float,
     fullRowAt: (ExploreKind) -> Boolean = { false },
 ): List<ExploreKindCell> {
     if (kinds.isEmpty()) return emptyList()
+    val weights = FloatArray(kinds.size)
+    val spans = IntArray(kinds.size)
+    val autoFlags = BooleanArray(kinds.size)
+    val flexGrows = FloatArray(kinds.size)
+    for (i in kinds.indices) {
+        val kind = kinds[i]
+        val style = kind.style()
+        spans[i] = style.rows.coerceIn(1, EXPLORE_KIND_MAX_ROWS)
+        flexGrows[i] = if (style.layout_flexGrow > 0f) style.layout_flexGrow else 0f
+        val explicit = when {
+            fullRowAt(kind) || style.layout_flexBasisPercent >= 1.0f -> 1f
+            style.cols != null -> 1f / style.cols.coerceIn(1, EXPLORE_KIND_MAX_COLS)
+            style.layout_flexBasisPercent > 0f -> style.layout_flexBasisPercent
+            else -> null
+        }
+        if (explicit != null) {
+            weights[i] = explicit
+        } else {
+            autoFlags[i] = true
+            weights[i] = autoWeightAt(i, kind).coerceIn(1e-4f, 1f)
+        }
+    }
+
     // 每个网格行已占区间（[start, end) 行宽占比），rowSpan > 1 时用来绕开被占列
     val occupied = mutableListOf<MutableList<Pair<Float, Float>>>()
     fun rowIntervals(r: Int): MutableList<Pair<Float, Float>> {
         while (occupied.size <= r) occupied.add(mutableListOf())
         return occupied[r]
     }
-    val cells = mutableListOf<ExploreKindCell>()
+
+    class Draft(val kindIndex: Int, val row: Int, var col: Float, var weight: Float, val rowSpan: Int)
+    val cells = mutableListOf<Draft>()
     var cursorRow = 0
     var cursorCol = 0f
+    var groupStart = 0
 
-    kinds.forEach { kind ->
+    // 结束当前逻辑行：分配行内余量并同步列位置
+    fun finishRow() {
+        if (groupStart >= cells.size) return
+        val row = cells[groupStart].row
+        val group = cells.subList(groupStart, cells.size)
+        val touchesSpan = cells.any { it.rowSpan > 1 && row >= it.row && row < it.row + it.rowSpan }
+        if (!touchesSpan) {
+            val total = group.sumOf { it.weight.toDouble() }.toFloat()
+            val remain = 1f - total
+            if (remain > ROW_WEIGHT_EPSILON) {
+                val growTotal = group.sumOf { c ->
+                    flexGrows[c.kindIndex].toDouble().takeIf { it > 0.0 } ?: 0.0
+                }.toFloat()
+                val hasAuto = group.any { autoFlags[it.kindIndex] }
+                var modified = false
+                if (growTotal > 0f) {
+                    group.forEach { c ->
+                        val fg = flexGrows[c.kindIndex]
+                        if (fg > 0f) {
+                            c.weight += remain * (fg / growTotal)
+                            modified = true
+                        }
+                    }
+                } else if (!hasAuto) {
+                    val allSame = group.map { it.weight }.distinct().size == 1
+                    if (allSame && group.size > 1) {
+                        val addEach = remain / group.size
+                        group.forEach { c -> c.weight += addEach }
+                    } else {
+                        group.maxByOrNull { it.col }?.let { it.weight += remain }
+                    }
+                    modified = true
+                }
+                if (modified) {
+                    // 改权重后必须重排 col：否则扩宽后的前一项会压到后一项的起点（重叠）
+                    var col = group.first().col
+                    group.forEach { c ->
+                        c.col = col
+                        col += c.weight
+                    }
+                }
+            }
+        }
+    }
+
+    fun closeGroupAndAdvance() {
+        finishRow()
+        groupStart = cells.size
+        cursorRow++
+        cursorCol = 0f
+    }
+
+    kinds.forEachIndexed { i, kind ->
         val style = kind.style()
-        val weight = weightOf(kind, fullRowAt)
-        val rowSpan = style.rows.coerceIn(1, EXPLORE_KIND_MAX_ROWS)
+        val weight = weights[i]
+        val rowSpan = spans[i]
         if (style.layout_wrapBefore && (cursorCol > ROW_WEIGHT_EPSILON || rowIntervals(cursorRow).isNotEmpty())) {
-            cursorRow++
-            cursorCol = 0f
+            closeGroupAndAdvance()
         }
         // 找能容纳 [cursorCol, cursorCol + weight) 的起始位置
         while (true) {
             if (cursorCol + weight > 1f + ROW_WEIGHT_EPSILON) {
-                cursorRow++
-                cursorCol = 0f
+                closeGroupAndAdvance()
                 continue
             }
             var blockedEnd = -1f
@@ -105,61 +188,14 @@ internal fun packExploreKindCells(
         for (r in cursorRow until cursorRow + rowSpan) {
             rowIntervals(r).add(cursorCol to (cursorCol + weight))
         }
-        cells.add(ExploreKindCell(cursorRow, cursorCol, weight, rowSpan))
+        cells.add(Draft(i, cursorRow, cursorCol, weight, rowSpan))
         cursorCol += weight
         if (cursorCol >= 1f - ROW_WEIGHT_EPSILON) {
-            cursorRow++
-            cursorCol = 0f
+            closeGroupAndAdvance()
         }
     }
-    return tailFillPlainRows(cells)
-}
-
-/** 权重（行宽占比）；整行判定的优先级与 KDoc 一致 */
-private fun weightOf(kind: ExploreKind, fullRowAt: (ExploreKind) -> Boolean): Float {
-    val style = kind.style()
-    return when {
-        fullRowAt(kind) || style.layout_wrapBefore || style.layout_flexBasisPercent >= 1.0f -> 1f
-        style.cols != null -> 1f / style.cols.coerceIn(1, EXPLORE_KIND_MAX_COLS)
-        style.layout_flexBasisPercent > 0 -> style.layout_flexBasisPercent
-        style.layout_flexGrow > 0f -> 0.5f
-        else -> 1f / 3f
-    }
-}
-
-/** 只对没有纵跨项的普通行做 tailFill，使其权重和为 1（行尾不留空列） */
-private fun tailFillPlainRows(cells: MutableList<ExploreKindCell>): List<ExploreKindCell> {
-    if (cells.isEmpty()) return cells
-    val rowCount = cells.maxOf { it.row + it.rowSpan }
-    val result = cells.toMutableList()
-    for (r in 0 until rowCount) {
-        val touchesSpan = result.any { it.rowSpan > 1 && r >= it.row && r < it.row + it.rowSpan }
-        if (touchesSpan) continue
-        val indices = result.indices.filter { result[it].row == r }
-        if (indices.isEmpty()) continue
-        val total = indices.sumOf { result[it].weight.toDouble() }.toFloat()
-        val remain = 1f - total
-        if (remain <= ROW_WEIGHT_EPSILON) continue
-        val allSameWeight = indices.map { result[it].weight }.distinct().size == 1
-        if (allSameWeight && indices.size > 1) {
-            // 均匀摊满必须同步重排这一行的 col：否则前一项扩宽后会压到后一项的起始位置
-            // （如哔哩哔哩 0.4×2 的行，两项各扩到 0.5 但第二项 col 仍停在 0.4 → 重叠 0.1 行宽）
-            val ordered = indices.sortedBy { result[it].col }
-            val addEach = remain / ordered.size
-            var cursor = 0f
-            ordered.forEach { i ->
-                val cell = result[i]
-                val newWeight = cell.weight + addEach
-                result[i] = cell.copy(col = cursor, weight = newWeight)
-                cursor += newWeight
-            }
-        } else {
-            val i = indices.maxByOrNull { result[it].col } ?: indices.last()
-            val cell = result[i]
-            result[i] = cell.copy(weight = cell.weight + remain)
-        }
-    }
-    return result
+    finishRow()
+    return cells.map { ExploreKindCell(row = it.row, col = it.col, weight = it.weight, rowSpan = it.rowSpan) }
 }
 
 /**
