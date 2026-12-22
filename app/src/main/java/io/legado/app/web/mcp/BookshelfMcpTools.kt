@@ -28,7 +28,6 @@ import io.legado.app.model.ReadBook
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.runBlocking
 import splitties.init.appCtx
-import java.security.MessageDigest
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
@@ -2576,9 +2575,6 @@ object BookshelfMcpTools {
         }
     }
 
-    private fun String.sha256Hex(): String {
-        return MessageDigest.getInstance("SHA-256")
-            .digest(toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte) }
-    }
+    // 与 MCP 大字段分片共用同一份实现，避免两处各写一遍摘要逻辑
+    private fun String.sha256Hex(): String = McpSourceFieldWindow.mcpSha256Hex(this)
 }

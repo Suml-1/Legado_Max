@@ -699,7 +699,9 @@ object McpServer {
             .coerceIn(1, MAX_BOOK_SOURCE_LIMIT)
         val keyword = arguments.asStringOrNull("keyword")?.trim()?.takeIf { it.isNotEmpty() }
         val enabled = arguments.asBooleanOrNull("enabled")
-        val filtered = appDb.bookSourceDao.all
+        // 走 Lite 投影过滤：mainJs/jsLib 等大文本列只在 SQL 里算成布尔位，
+        // 否则列一次全量书源就要把所有源的脚本内容读进内存
+        val filtered = appDb.bookSourceDao.allListLite
             .asSequence()
             .filter { enabled == null || it.enabled == enabled }
             .filter {
@@ -718,7 +720,7 @@ object McpServer {
                 "bookSourceType" to it.bookSourceType,
                 "bookSourceUrl" to it.bookSourceUrl,
                 "enabled" to it.enabled,
-                "isJsSource" to it.isJsSource()
+                "isJsSource" to it.hasMainJs
             )
         }
         return toolResult(

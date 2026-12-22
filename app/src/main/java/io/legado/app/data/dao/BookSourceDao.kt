@@ -10,6 +10,7 @@ import androidx.room.Update
 import io.legado.app.constant.AppPattern
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.BookSourceExploreLite
+import io.legado.app.data.entities.BookSourceListLite
 import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.help.config.SourceConfig
 import io.legado.app.utils.cnCompare
@@ -225,6 +226,13 @@ interface BookSourceDao {
 
     @get:Query("select * from book_sources order by customOrder asc")
     val all: List<BookSource>
+
+    @get:Query(
+        """select bookSourceUrl, bookSourceName, bookSourceGroup, bookSourceComment, bookSourceType, enabled,
+        (mainJs is not null and trim(mainJs) <> '') hasMainJs
+        from book_sources order by customOrder asc""",
+    )
+    val allListLite: List<BookSourceListLite>
 
     @get:Query("select * from book_sources_part order by customOrder asc")
     val allPart: List<BookSourcePart>
