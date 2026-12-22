@@ -24,6 +24,15 @@ data/repository/BookTagRepository   标签用例层（MCP 工具与标签管理�
 - **协议内核与工具分离**。`McpServer` 只懂协议；模块工具各自持有 schema 与实现，`McpServer` 通过
   `moduleToolProviders` 聚合 `tools()`、通过 `callModuleTool` 链式分发。一个工具不可能"出现在
   tools/list 却调用不到"（同一份清单）。
+- **大字段走分片契约，不赌客户端上限**。MCP 客户端对超长工具结果普遍整段截断，所以：
+  1. 结果信封的 `text` 与 `structuredContent` 是同一份 JSON 的重复序列化，超过 128K 字符时省略
+     `structuredContent`（`MAX_STRUCTURED_CONTENT_CHARS`），响应体积减半；
+  2. `book_source_get` 不再透传 `ReturnData`（raw_upstream 里会再带一份完整实体，叠加双序列化
+     曾把 jsLib 放大四倍），改为专用实现：超过 `McpSourceFieldWindow.INLINE_FIELD_CHAR_LIMIT`
+     (32K) 的字符串字段不内联，只在 `large_fields` 给长度，用 `field` + `offset`/`max_chars`
+     分页拉全文，`sha256`/`total_chars`/`next_offset=null` 供完整性校验（窗口复用 `mcpTextWindow`，
+     不切 UTF-16 代理对）；`book_source_list` 把「空结果/翻页越界」从 ok=false 改为 ok=true，
+     避免 AI 把正常翻页终止当成工具失败而无限重试。
 - **模块开关单点生效**。`PreferKey.mcpDisabledToolModules` 只存被禁用的模块 id（空 = 全开）。
   `McpServer.tools()` 按 `McpToolCatalog.moduleOf` 过滤；`tools/call` 在分发前先
   `requireModuleEnabled`。目录里查不到的工具 fail-open 保留，避免目录遗漏把工具"藏没了"。

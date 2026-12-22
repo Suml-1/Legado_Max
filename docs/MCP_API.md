@@ -1,14 +1,14 @@
 # MCP 接口手册
 
 > 适用范围：本分支原生 MCP 服务（`web/mcp/`）。工具清单由代码自动核对（`McpToolCatalogTest`），本文与代码不一致时**以代码为准**，`tools/list` 是唯一权威来源。
-> 更新时间：2026-12-10 · 共 115 个工具 · 协议版本 `2025-06-18`
+> 更新时间：2026-12-22 · 共 115 个工具 · 协议版本 `2025-06-18`
 
 ## 服务与协议
 
 - 传输：独立 NanoHTTPD，`POST /mcp`（也接受 `/`）；未开启服务时返回 404。不支持 GET/SSE 流式。
 - JSON-RPC 方法：`initialize`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/templates/list`、`resources/read`、`prompts/list`（空）；支持批量请求；无 `id` 的通知返回 HTTP 202。
 - 开关：Debug 包默认开启；Release 包需在「精准管理 → MCP 服务管理」打开开关（`PreferKey.mcpService`）。
-- 统一结果信封：`{ok, upstream_endpoint, normalized_data, raw_upstream, warnings, session_id}`，外层再包 `{content:[{type:text,text}], structuredContent, isError}`。
+- 统一结果信封：`{ok, upstream_endpoint, normalized_data, raw_upstream, warnings, session_id}`，外层再包 `{content:[{type:text,text}], structuredContent, isError}`。序列化文本超过 128K 字符时省略 `structuredContent`（text 已是同一份 JSON，重复内嵌会把响应翻倍、触发客户端输出截断）。
 - 资源：`legado://api/mcp`、`legado://schema/book-source`、`legado://schema/bookshelf`、`legado://schema/settings`、`legado://schema/discovery-subscription`。
 - 模块开关：任一模块可在管理页关闭；关闭后该模块工具从 `tools/list` 消失，`tools/call` 返回 `MCP tool module is disabled: <id>`。
 
@@ -37,8 +37,8 @@
 | `book_source_debug` | 调试书源，返回收集到的调试日志。 |
 | `book_source_delete` | 按 bookSourceUrl 删除书源（可批量）。 |
 | `book_source_explore_kinds_get` | 在应用内运行 `BookSource.exploreKinds()`，返回解析出的发现分类；`render_role` 与发现页使用的渲染角色一致。 |
-| `book_source_get` | 按 bookSourceUrl 读取单个书源。 |
-| `book_source_list` | 列出书源，仅含身份字段；默认分页，避免单次结果过大。 |
+| `book_source_get` | 按 bookSourceUrl 读取单个书源。超过 32K 字符的字符串字段（典型是 jsLib）不随默认响应内联，改在 `large_fields` 里给出字段名与字符数；再次调用时传 `field=<字段名>` 并用 `offset`/`max_chars` 分页，直到 `next_offset` 为 null，用 `sha256` + `total_chars` 校验完整性。 |
+| `book_source_list` | 列出书源，仅含身份字段；默认分页（limit ≤ 300），按 customOrder 稳定排序，`has_more` + `next_offset` 翻页。查询成功但无匹配/翻页越界也返回 ok=true（total=0、has_more=false），不当作错误。 |
 | `book_source_save` | 保存（覆盖）单个书源。 |
 | `book_source_set_enabled` | 按 bookSourceUrl 启用或停用书源。 |
 | `book_source_stats_get` | 返回轻量统计：按启用状态、源类型、分组与能力维度计数。 |

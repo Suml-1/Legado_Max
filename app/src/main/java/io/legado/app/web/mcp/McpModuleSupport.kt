@@ -1,9 +1,11 @@
 package io.legado.app.web.mcp
 
+import com.google.gson.Gson
 import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import java.security.MessageDigest
 
 /** Shared wire validation for the discovery/subscription tools. Identifiers are never trimmed. */
 internal object McpModuleSupport {
@@ -115,4 +117,69 @@ internal fun mcpTextWindow(body: String, offset: Int, maxChars: Int): Map<String
     }
     return mapOf("content" to body.substring(start, end), "total_chars" to body.length,
         "offset" to start, "next_offset" to end.takeIf { it < body.length })
+}
+
+/**
+ * 书源大字段（jsLib 等）的分片读取契约，纯 JVM 可测。
+ *
+ * MCP 客户端对超长工具结果普遍整段截断，数百 KB 的 jsLib 一次性内联必然截断；
+ * 所以默认响应只带 `large_fields` 长度清单，完整内容用 [readField] 按字符窗口
+ * 分页拉取，`sha256` + `total_chars` + `next_offset=null` 让调用方校验「拉全了没有」。
+ */
+internal object McpSourceFieldWindow {
+
+    /** 非字符串字段的 JSON 序列化用本地 Gson，避免单测触到 App 侧 GSON 的初始化。 */
+    private val plainGson = Gson()
+
+    /** 单个字符串字段超过该长度时不再内联进默认响应，改走分片读取。 */
+    const val INLINE_FIELD_CHAR_LIMIT = 32_768
+
+    /** [readField] 的默认与最大窗口长度。 */
+    const val DEFAULT_FIELD_WINDOW_CHARS = 20_000
+    const val MAX_FIELD_WINDOW_CHARS = 100_000
+
+    /** 超过 [minChars] 的顶层字符串字段 → 字符数；其余字段不参与大字段契约。 */
+    fun largeStringFields(
+        source: JsonObject,
+        minChars: Int = INLINE_FIELD_CHAR_LIMIT
+    ): Map<String, Int> = source.entrySet().mapNotNull { (name, element) ->
+        if (element.isJsonPrimitive && element.asJsonPrimitive.isString) {
+            element.asString.length.takeIf { it > minChars }?.let { name to it }
+        } else {
+            null
+        }
+    }.toMap()
+
+    /**
+     * 读取单个字段的字符窗口；字段不存在返回 null。
+     * 非字符串字段（规则容器等对象）按其 JSON 序列化文本处理，作为兜底通道。
+     * 窗口偏移复用 [mcpTextWindow]，UTF-16 代理对不会被切开。
+     */
+    fun readField(
+        source: JsonObject,
+        field: String,
+        offset: Int,
+        maxChars: Int
+    ): Map<String, Any?>? {
+        val element = source.get(field) ?: return null
+        val text = if (element.isJsonPrimitive && element.asJsonPrimitive.isString) {
+            element.asString
+        } else {
+            plainGson.toJson(element)
+        }
+        val window = mcpTextWindow(text, offset.coerceAtLeast(0), maxChars)
+        return mapOf(
+            "field" to field,
+            "content" to window["content"],
+            "offset" to window["offset"],
+            "next_offset" to window["next_offset"],
+            "total_chars" to window["total_chars"],
+            "sha256" to mcpSha256Hex(text)
+        )
+    }
+
+    fun mcpSha256Hex(text: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
 }

@@ -84,6 +84,13 @@ object McpServer {
     private const val MAX_DEBUG_LOG_STACK_CHARS = 64 * 1024
 
     /**
+     * 工具结果的 text 已经是同一份 JSON 的序列化；超过该长度时不再重复内嵌
+     * structuredContent，否则数百 KB 的书源规则会在一次响应里出现两遍，
+     * 直接触发 MCP 客户端的输出上限被整段截断。
+     */
+    private const val MAX_STRUCTURED_CONTENT_CHARS = 128 * 1024
+
+    /**
      * 串行化所有调试类工具（书源/订阅源调试共用同一个 [Debug.callback] 单例），
      * 两个调试请求并发时后来者必须失败而不是互相覆盖回调。
      */
@@ -262,8 +269,17 @@ object McpServer {
         ),
         tool(
             name = "book_source_get",
-            description = "Get one Legado book source by bookSourceUrl.",
-            properties = mapOf("url" to stringSchema("BookSource.bookSourceUrl")),
+            description = "Get one Legado book source by bookSourceUrl. String fields larger than 32k chars (typically jsLib) are NOT inlined; they are listed in large_fields with char counts. Call again with field=<name> and page via offset/max_chars until next_offset is null; verify completeness with sha256 and total_chars.",
+            properties = mapOf(
+                "url" to stringSchema("BookSource.bookSourceUrl"),
+                "field" to stringSchema("Read one top-level field only (e.g. jsLib), paged with offset/max_chars"),
+                "offset" to mapOf("type" to "number", "default" to 0),
+                "max_chars" to mapOf(
+                    "type" to "number",
+                    "default" to McpSourceFieldWindow.DEFAULT_FIELD_WINDOW_CHARS,
+                    "maximum" to McpSourceFieldWindow.MAX_FIELD_WINDOW_CHARS
+                )
+            ),
             required = listOf("url")
         ),
         tool(
@@ -544,10 +560,7 @@ object McpServer {
             )
             "book_source_list" -> listBookSources(arguments)
             "book_source_stats_get" -> getBookSourceStats()
-            "book_source_get" -> normalizeReturnData(
-                "/getBookSource",
-                BookSourceController.getSource(mapOf("url" to listOf(arguments.asRequiredString("url"))))
-            )
+            "book_source_get" -> getBookSource(arguments)
             "book_source_explore_kinds_get" -> getBookSourceExploreKinds(arguments)
             "book_source_save" -> normalizeReturnData(
                 "/saveBookSource",
@@ -569,16 +582,19 @@ object McpServer {
                 ?: throw IllegalArgumentException("Unknown tool: $name")
         }
         val text = GSON.toJson(result)
-        return mapOf(
+        val envelope = linkedMapOf<String, Any?>(
             "content" to listOf(
                 mapOf(
                     "type" to "text",
                     "text" to text
                 )
             ),
-            "structuredContent" to result,
             "isError" to (result["ok"] != true)
         )
+        if (text.length <= MAX_STRUCTURED_CONTENT_CHARS) {
+            envelope["structuredContent"] = result
+        }
+        return envelope
     }
 
     /**
@@ -706,7 +722,7 @@ object McpServer {
             )
         }
         return toolResult(
-            ok = filtered.isNotEmpty(),
+            ok = true,
             upstreamEndpoint = "native://bookSourceList",
             normalizedData = mapOf(
                 "sources" to sources,
@@ -716,6 +732,74 @@ object McpServer {
                 "has_more" to (offset + sources.size < filtered.size)
             ),
             warnings = if (filtered.isEmpty()) listOf("书源列表为空或没有匹配结果") else emptyList()
+        )
+    }
+
+    /**
+     * 全量规则读取走分片契约：默认响应里超过 [McpSourceFieldWindow.INLINE_FIELD_CHAR_LIMIT]
+     * 的字符串字段（典型是 jsLib）不内联，只在 `large_fields` 给出长度与指引；
+     * AI 用 `field` + `offset`/`max_chars` 分页取回全文，`sha256` 校验完整性。
+     *
+     * raw_upstream 恒为 null：ReturnData 里会再带一份完整实体，叠加 text/
+     * structuredContent 双序列化后同一份 jsLib 被放大四倍，是客户端截断的直接根因。
+     */
+    private fun getBookSource(arguments: JsonObject): Map<String, Any?> {
+        val url = arguments.asRequiredString("url")
+        val source = appDb.bookSourceDao.getBookSource(url)
+            ?: return toolResult(
+                ok = false,
+                upstreamEndpoint = "native://bookSourceGet",
+                normalizedData = null,
+                warnings = listOf("未找到源，请检查书源地址")
+            )
+        val sourceJson = GSON.toJsonTree(source).asJsonObject
+        val field = arguments.asStringOrNull("field")?.trim()?.takeIf { it.isNotEmpty() }
+        if (field != null) {
+            val maxChars = (arguments.asIntOrNull("max_chars")
+                ?: McpSourceFieldWindow.DEFAULT_FIELD_WINDOW_CHARS)
+                .coerceIn(1, McpSourceFieldWindow.MAX_FIELD_WINDOW_CHARS)
+            val window = McpSourceFieldWindow.readField(
+                sourceJson,
+                field,
+                offset = (arguments.asIntOrNull("offset") ?: 0).coerceAtLeast(0),
+                maxChars = maxChars
+            ) ?: return toolResult(
+                ok = false,
+                upstreamEndpoint = "native://bookSourceField",
+                normalizedData = null,
+                warnings = listOf("书源没有字段 $field")
+            )
+            return toolResult(
+                ok = true,
+                upstreamEndpoint = "native://bookSourceField",
+                normalizedData = window
+            )
+        }
+        val largeFields = McpSourceFieldWindow.largeStringFields(sourceJson)
+        val inline = if (largeFields.isEmpty()) {
+            sourceJson
+        } else {
+            JsonObject().apply {
+                sourceJson.entrySet().forEach { (name, element) ->
+                    if (name !in largeFields) add(name, element)
+                }
+            }
+        }
+        return toolResult(
+            ok = true,
+            upstreamEndpoint = "native://bookSourceGet",
+            normalizedData = mapOf(
+                "source" to inline,
+                "large_fields" to largeFields,
+                "field_read_hint" to if (largeFields.isEmpty()) {
+                    null
+                } else {
+                    "book_source_get(url=..., field=<large_fields 键名>, offset=<next_offset>, max_chars=<窗口长度>)"
+                }
+            ),
+            warnings = largeFields.map { (name, chars) ->
+                "字段 $name 共 $chars 字符，为避免客户端截断未随默认响应内联；用 field=\"$name\" 分页拉取全文"
+            }
         )
     }
 
