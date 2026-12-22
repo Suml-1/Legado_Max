@@ -1,6 +1,7 @@
 package io.legado.app.ui.widget.components.explore
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -24,6 +25,34 @@ internal const val EXPLORE_KIND_MAX_ROWS = 12
 
 /** 浮点权重装箱的累计容差：0.2×5 = 1.0000001 这类浮点尾差不触发提前换行 */
 private const val ROW_WEIGHT_EPSILON = 1e-4f
+
+/**
+ * 分类胶囊的水平内边距（每侧，默认 8dp）。
+ *
+ * 由调用方按格子实际可用宽度逐项提供：内容定宽或宽槽位（4 列及以下）给满 8dp，
+ * 窄槽位（5/6 列且标题较长）自动收窄，避免多出的 padding 挤占文字导致截断；
+ * 未提供时（如「发现页管理」表单）沿用 8dp。
+ */
+internal val LocalExploreKindChipPadding = compositionLocalOf { 8.dp }
+
+/**
+ * 计算某个占格在 [rowWidthPx] 行宽下的实际绘制区域（与 [ExploreKindGridLayout] 同一套取整与半间距内缩口径），
+ * 供调用方在组合期预判胶囊可用宽度、自适应水平内边距。
+ */
+internal fun exploreCellLeftPx(cell: ExploreKindCell, rowWidthPx: Int, gapPx: Int): Int {
+    val halfGap = gapPx / 2
+    val leftEdge = (rowWidthPx * cell.col).roundToInt()
+    return leftEdge + if (cell.col > ROW_WEIGHT_EPSILON) halfGap else 0
+}
+
+internal fun exploreCellWidthPx(cell: ExploreKindCell, rowWidthPx: Int, gapPx: Int): Int {
+    val halfGap = gapPx / 2
+    val leftEdge = (rowWidthPx * cell.col).roundToInt()
+    val rightEdge = (rowWidthPx * (cell.col + cell.weight)).roundToInt()
+    val insetStart = if (cell.col > ROW_WEIGHT_EPSILON) halfGap else 0
+    val insetEnd = if (cell.col + cell.weight < 1f - ROW_WEIGHT_EPSILON) halfGap else 0
+    return (rightEdge - leftEdge - insetStart - insetEnd).coerceAtLeast(0)
+}
 
 /**
  * 分类项在网格中的占位。
@@ -230,13 +259,8 @@ internal fun ExploreKindGridLayout(
         val lefts = IntArray(count)
         val widths = IntArray(count)
         for (i in 0 until count) {
-            val cell = cells[i]
-            val leftEdge = colX(cell.col)
-            val rightEdge = colX(cell.col + cell.weight)
-            val insetStart = if (cell.col > ROW_WEIGHT_EPSILON) halfGap else 0
-            val insetEnd = if (cell.col + cell.weight < 1f - ROW_WEIGHT_EPSILON) halfGap else 0
-            lefts[i] = leftEdge + insetStart
-            widths[i] = (rightEdge - leftEdge - insetStart - insetEnd).coerceAtLeast(0)
+            lefts[i] = exploreCellLeftPx(cells[i], width, hGap)
+            widths[i] = exploreCellWidthPx(cells[i], width, hGap)
         }
         // 单次测量：普通项直接测量取自然高；纵跨项先用 intrinsic 高度预估参与行高求解，
         // 行高求解后再按"跨行总高"固定高度测量（每个 measurable 只允许测一次）

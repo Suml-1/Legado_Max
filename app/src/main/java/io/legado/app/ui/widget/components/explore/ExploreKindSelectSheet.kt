@@ -57,6 +57,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.ui.widget.components.card.GlassCard
+import kotlin.math.roundToInt
 
 // ---- 公共 API ----
 
@@ -222,25 +224,39 @@ fun ExploreKindSelectSheet(
                     val textMeasurer = rememberTextMeasurer()
                     val chipStyle = MaterialTheme.typography.labelMedium
                     val densityNow = LocalDensity.current
-                    // 胶囊自然环境宽度 = 标题文字宽 + Text 的 4dp 左右内边距
-                    val naturalWidths = remember(filteredKinds, densityNow, chipStyle) {
+                    val maxPadPx = with(densityNow) { 8.dp.toPx() }
+                    // 胶囊标题文字宽；自然宽度含两侧最大水平内边距（自适应回缩）
+                    val textWidths = remember(filteredKinds, densityNow, chipStyle) {
                         filteredKinds.map { kind ->
-                            val textWidth = if (kind.title.isEmpty()) 0 else {
-                                textMeasurer.measure(kind.title, chipStyle).size.width
+                            if (kind.title.isEmpty()) 0f else {
+                                textMeasurer.measure(kind.title, chipStyle).size.width.toFloat()
                             }
-                            textWidth + with(densityNow) { 8.dp.toPx() }
                         }
+                    }
+                    val naturalWidths = remember(textWidths, maxPadPx) {
+                        textWidths.map { it + maxPadPx * 2 }
                     }
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         val rowWidthPx = constraints.maxWidth
-                        val gapPx = with(densityNow) { 8.dp.toPx() }
-                        val cells = remember(filteredKinds, naturalWidths, rowWidthPx, gapPx) {
+                        val gapPxFloat = with(densityNow) { 8.dp.toPx() }
+                        val gapPx = gapPxFloat.roundToInt()
+                        val cells = remember(filteredKinds, naturalWidths, rowWidthPx, gapPxFloat) {
                             packExploreKindCells(
                                 kinds = filteredKinds,
                                 autoWeightAt = { index, _ ->
-                                    if (rowWidthPx <= 0) 1f else (naturalWidths[index] + gapPx) / rowWidthPx
+                                    if (rowWidthPx <= 0) 1f else (naturalWidths[index] + gapPxFloat) / rowWidthPx
                                 },
                             )
+                        }
+                        val chipPaddings = remember(textWidths, cells, rowWidthPx, gapPx, maxPadPx) {
+                            filteredKinds.indices.map { index ->
+                                val cell = cells.getOrNull(index)
+                                if (cell == null) 8.dp else {
+                                    val drawn = exploreCellWidthPx(cell, rowWidthPx, gapPx).toFloat()
+                                    val padPx = ((drawn - textWidths[index]) / 2f).coerceIn(0f, maxPadPx)
+                                    with(densityNow) { padPx.toDp() }
+                                }
+                            }
                         }
                         ExploreKindGridLayout(
                             cells = cells,
@@ -248,25 +264,29 @@ fun ExploreKindSelectSheet(
                             horizontalSpacing = 8.dp,
                             verticalSpacing = 8.dp,
                         ) {
-                            filteredKinds.forEach { kind ->
+                            filteredKinds.forEachIndexed { index, kind ->
                                 val key = kindUrl(kind)
                                 val isSelected = key in selectedUrls
-                                KindChip(
-                                    text = kind.title,
-                                    isSelected = isSelected,
-                                    onClick = {
-                                        if (multiple) {
-                                            selectedUrls = if (isSelected) {
-                                                selectedUrls - key
+                                CompositionLocalProvider(
+                                    LocalExploreKindChipPadding provides chipPaddings[index],
+                                ) {
+                                    KindChip(
+                                        text = kind.title,
+                                        isSelected = isSelected,
+                                        onClick = {
+                                            if (multiple) {
+                                                selectedUrls = if (isSelected) {
+                                                    selectedUrls - key
+                                                } else {
+                                                    selectedUrls + key
+                                                }
                                             } else {
-                                                selectedUrls + key
+                                                onSelected(listOf(kind))
+                                                onDismissRequest()
                                             }
-                                        } else {
-                                            onSelected(listOf(kind))
-                                            onDismissRequest()
-                                        }
-                                    },
-                                )
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -332,7 +352,7 @@ private fun KindChip(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp),
+                modifier = Modifier.padding(horizontal = LocalExploreKindChipPadding.current),
             )
         }
     }

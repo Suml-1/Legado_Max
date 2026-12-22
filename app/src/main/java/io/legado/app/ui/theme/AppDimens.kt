@@ -301,7 +301,12 @@ object AppDimens {
      */
     val exploreKindSpacing: Dp = 14.dp
 
-    /** 分类项左右内边距（原 item_fillet_* 的 12dp，收紧到 8dp 让胶囊内能显示更多文字） */
+    /**
+     * 分类项左右内边距上限（原 item_fillet_* 的 12dp 收紧到 8dp）。
+     *
+     * 输入框/下拉项固定取此值；分类胶囊按格子可用宽度自适应收窄（最多 8dp），
+     * 5/6 列窄槽不会因 padding 挤占文字导致截断（见 ExploreKindLayout.LocalExploreKindChipPadding）。
+     */
     val exploreKindHorizontalPadding: Dp = 8.dp
 
     /**

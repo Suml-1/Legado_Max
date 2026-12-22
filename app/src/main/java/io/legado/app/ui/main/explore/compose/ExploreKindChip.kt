@@ -17,12 +17,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import io.legado.app.data.entities.rule.ExploreKind
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.composeActionShape
+import io.legado.app.ui.widget.components.explore.LocalExploreKindChipPadding
 
 /**
  * 发现页分类胶囊（url / button / toggle 三类共用的外观）。
  *
- * 观感对齐 MD3-main ExploreKindItem 的 KindText：文字无水平 padding——
- * 分类胶囊按 6 列 span 网格分配槽位，去掉水平 padding 才能让四字分类名尽量完整显示；
+ * 文字左右内边距由 [LocalExploreKindChipPadding] 提供（默认 8dp）：分类区按格子可用宽度
+ * 自适应收窄，保证内容定宽的行有舒服的 8dp 留白、5/6 列窄槽又不会因 padding 挤占文字而截断。
  * 字号维持 bodyMedium(14sp) 不随 MD3 降档（MD3 是 labelMedium 12sp）。
  * 圆角走 [composeActionShape]（与 XML 侧 `ui_action_radius` 同源）。
  */
@@ -38,7 +39,10 @@ internal fun ExploreKindChip(
             .clip(composeActionShape())
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
-            .padding(vertical = AppDimens.exploreKindVerticalPadding),
+            .padding(
+                horizontal = LocalExploreKindChipPadding.current,
+                vertical = AppDimens.exploreKindVerticalPadding,
+            ),
         contentAlignment = horizontalAlignment.toBoxAlignment(),
     ) {
         Text(
