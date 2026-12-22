@@ -85,11 +85,10 @@ internal data class ExploreKindCell(
  * 所跨各行的已占区间，被占则跳到冲突区间末尾，行尾放不下就换行；
  * 占位的行数抬到下方，后续项绕开被占格子。`wrapBefore` 只负责强制换到下一行，不改变权重。
  *
- * 行内余量分配（仅整行都没有纵跨项的普通行）：
- * - 行内有 `layout_flexGrow > 0` 的项 → 余量按 flexGrow 比例分给这些项（flex 语义）
- * - 否则整行都是显式声明宽度的项 → tailFill：同行同权重均匀摊满，其余扩给末项
- * - 否则（内容定宽行且没有 flexGrow）→ 保持自然宽度，行尾留白
- * 任何改权重的情况都会重排该行各列的 [ExploreKindCell.col]，保证首尾相接不重叠。
+ * 行内余量分配（仅整行都没有纵跨项的普通行）：只由 `layout_flexGrow > 0` 的项按比例吸收
+ * （flex 语义）；没有声明 flexGrow 的项保持声明百分比或内容宽度，行尾留白不拉伸
+ * （例如 0.29×3 的行保持 29% 宽，不摊成 33%）。改权重时会重排该行各列的
+ * [ExploreKindCell.col]，保证首尾相接不重叠。
  *
  * @param autoWeightAt 未声明样式的项按内容测算的自然宽度占行宽比例（0..1）。
  */
@@ -101,7 +100,6 @@ internal fun packExploreKindCells(
     if (kinds.isEmpty()) return emptyList()
     val weights = FloatArray(kinds.size)
     val spans = IntArray(kinds.size)
-    val autoFlags = BooleanArray(kinds.size)
     val flexGrows = FloatArray(kinds.size)
     for (i in kinds.indices) {
         val kind = kinds[i]
@@ -117,7 +115,6 @@ internal fun packExploreKindCells(
         if (explicit != null) {
             weights[i] = explicit
         } else {
-            autoFlags[i] = true
             weights[i] = autoWeightAt(i, kind).coerceIn(1e-4f, 1f)
         }
     }
@@ -135,7 +132,7 @@ internal fun packExploreKindCells(
     var cursorCol = 0f
     var groupStart = 0
 
-    // 结束当前逻辑行：分配行内余量并同步列位置
+    // 结束当前逻辑行：只有 flexGrow > 0 的项按比例吸收行内余量，其余保持声明/内容宽度（行尾留白）
     fun finishRow() {
         if (groupStart >= cells.size) return
         val row = cells[groupStart].row
@@ -148,27 +145,13 @@ internal fun packExploreKindCells(
                 val growTotal = group.sumOf { c ->
                     flexGrows[c.kindIndex].toDouble().takeIf { it > 0.0 } ?: 0.0
                 }.toFloat()
-                val hasAuto = group.any { autoFlags[it.kindIndex] }
-                var modified = false
                 if (growTotal > 0f) {
                     group.forEach { c ->
                         val fg = flexGrows[c.kindIndex]
                         if (fg > 0f) {
                             c.weight += remain * (fg / growTotal)
-                            modified = true
                         }
                     }
-                } else if (!hasAuto) {
-                    val allSame = group.map { it.weight }.distinct().size == 1
-                    if (allSame && group.size > 1) {
-                        val addEach = remain / group.size
-                        group.forEach { c -> c.weight += addEach }
-                    } else {
-                        group.maxByOrNull { it.col }?.let { it.weight += remain }
-                    }
-                    modified = true
-                }
-                if (modified) {
                     // 改权重后必须重排 col：否则扩宽后的前一项会压到后一项的起点（重叠）
                     var col = group.first().col
                     group.forEach { c ->

@@ -58,12 +58,12 @@ class ExploreKindLayoutTest {
     }
 
     @Test
-    fun `0_24 与 0_25 相邻声明一致映射到每行四个`() {
+    fun `0_24 与 0_25 相邻声明一致映射到每行四个且不拉伸`() {
         listOf(0.24f, 0.25f).forEach { percent ->
             val cells = cellsOf(*(1..8).map { kind("分类$it", flexBasisPercent = percent) }.toTypedArray())
             assertEquals("flexBasisPercent=$percent 应稳定为两行各 4 个", listOf(4, 4), rowSizes(cells))
-            // tailFill 把 0.96/1.0 的行摊成等宽的 1/4
-            assertWeightsEqual(0.25f, cells)
+            // 未声明 flexGrow 时保持声明宽度：0.24 的行保留 4% 留白，不摊成 0.25
+            assertWeightsEqual(percent, cells)
         }
     }
 
@@ -128,15 +128,17 @@ class ExploreKindLayoutTest {
     }
 
     @Test
-    fun `整行声明的分类各自独占一行`() {
+    fun `整行声明的分类各自独占一行且未声明的百分比保持原宽`() {
         val cells = cellsOf(
             kind("男生", flexBasisPercent = 1f),
             kind("玄幻小说", flexBasisPercent = 1f / 6f),
             kind("女生", flexBasisPercent = 1.5f),
         )
-        // 玄幻小说单独一行时被 tailFill 扩成整行
+        // 玄幻小说单独一行但没声明 flexGrow：保持 1/6 宽，行尾留白，不拉伸
         assertEquals(listOf(0, 1, 2), cells.map { it.row })
-        assertWeightsEqual(1f, cells)
+        assertTrue(abs(cells[0].weight - 1f) < 1e-3f)
+        assertTrue(abs(cells[1].weight - 1f / 6f) < 1e-3f)
+        assertTrue(abs(cells[2].weight - 1f) < 1e-3f)
     }
 
     @Test
@@ -146,7 +148,8 @@ class ExploreKindLayoutTest {
             kind("b", wrapBefore = true, flexBasisPercent = 1f / 4f),
         )
         assertEquals(listOf(0, 1), cells.map { it.row })
-        assertWeightsEqual(1f, cells)
+        assertTrue(abs(cells[0].weight - 1f / 6f) < 1e-3f)
+        assertTrue(abs(cells[1].weight - 1f / 4f) < 1e-3f)
     }
 
     @Test
@@ -196,14 +199,22 @@ class ExploreKindLayoutTest {
     }
 
     @Test
-    fun `行尾 tailFill 同行同权重时均匀扩展`() {
-        // 5 个 1/6 后接 1/3 溢出：首行 5 项均匀摊满留白，末行单项扩满
-        val cells = cellsOf(
-            *(1..6).map { kind("分类$it", flexBasisPercent = if (it < 6) 1f / 6f else 1f / 3f) }.toTypedArray(),
-        )
-        assertEquals(listOf(5, 1), rowSizes(cells))
-        assertWeightsEqual(0.2f, cells.take(5))
-        assertWeightsEqual(1f, cells.drop(5))
+    fun `未声明 flexGrow 的显式百分比不拉伸`() {
+        // 用户反馈场景：0.29×3 = 0.87 一行，未声明 flexGrow 时保持 29% 宽、行尾留白
+        val cells = cellsOf(*(1..3).map { kind("分类$it", flexBasisPercent = 0.29f, flexGrow = 0f) }.toTypedArray())
+        assertEquals(listOf(3), rowSizes(cells))
+        assertWeightsEqual(0.29f, cells)
+        cells.forEachIndexed { index, cell ->
+            assertTrue("第 $index 项 col 应为 ${index * 0.29f}，实际 ${cell.col}", abs(cell.col - index * 0.29f) < 1e-3f)
+        }
+    }
+
+    @Test
+    fun `同样声明加 flexGrow 才吸收行内余量`() {
+        val cells = cellsOf(*(1..3).map { kind("分类$it", flexBasisPercent = 0.29f, flexGrow = 1f) }.toTypedArray())
+        assertEquals(listOf(3), rowSizes(cells))
+        // 余量 0.13 按 flexGrow 均分：每项 0.29 + 0.13/3 ≈ 0.3333
+        assertWeightsEqual(0.29f + 0.13f / 3f, cells)
     }
 
     @Test
@@ -216,7 +227,7 @@ class ExploreKindLayoutTest {
 
     @Test
     fun `rows 纵跨时后续项绕开被占格子`() {
-        // A 占左半列、跨两行；B 填第一行右半；C 只能落到第二行右半；D 换到第三行并 tailFill 扩满
+        // A 占左半列、跨两行；B 填第一行右半；C 只能落到第二行右半；D 换到第三行保持半行宽
         val cells = cellsOf(
             kind("A", cols = 2, rows = 2),
             kind("B", cols = 2),
@@ -228,7 +239,7 @@ class ExploreKindLayoutTest {
                 ExploreKindCell(row = 0, col = 0f, weight = 0.5f, rowSpan = 2),
                 ExploreKindCell(row = 0, col = 0.5f, weight = 0.5f, rowSpan = 1),
                 ExploreKindCell(row = 1, col = 0.5f, weight = 0.5f, rowSpan = 1),
-                ExploreKindCell(row = 2, col = 0f, weight = 1f, rowSpan = 1),
+                ExploreKindCell(row = 2, col = 0f, weight = 0.5f, rowSpan = 1),
             ),
             cells,
         )
@@ -256,8 +267,8 @@ class ExploreKindLayoutTest {
     }
 
     @Test
-    fun `均匀 tailFill 后重排列位置不重叠`() {
-        // 哔哩哔哩搜索区：两个 0.4 项一行，tailFill 各扩到 0.5，第二项 col 必须同步右移到 0.5
+    fun `flexGrow 摊平后重排列位置不重叠`() {
+        // 哔哩哔哩搜索区：两个 0.4 项一行且都 flexGrow=1，余量 0.2 平分各到 0.5，第二项 col 必须同步右移到 0.5
         val cells = cellsOf(
             kind("搜索类型", flexBasisPercent = 0.4f, flexGrow = 1f),
             kind("搜索排序", flexBasisPercent = 0.4f, flexGrow = 1f),
@@ -272,40 +283,44 @@ class ExploreKindLayoutTest {
     }
 
     @Test
-    fun `六分之一基准宽均匀 tailFill 后各列首尾相接`() {
-        // 哔哩哔哩可选一行 6 个：0.15×6 = 0.9，tailFill 各扩到 1/6，各列依次为 0、1/6、2/6…
+    fun `未声明 flexGrow 的显式行保持原宽且各列首尾相接`() {
+        // 0.15×6 = 0.9 一行：保持 0.15 宽、各列依次为 0、0.15、0.30…
         val cells = cellsOf(*(1..12).map { kind("项$it", flexBasisPercent = 0.15f) }.toTypedArray())
         assertEquals(listOf(6, 6), rowSizes(cells))
         cells.take(6).forEachIndexed { index, cell ->
             assertTrue(
-                "第 $index 项列起点应为 ${index / 6f}，实际 ${cell.col}",
-                abs(cell.col - index / 6f) < 1e-3f,
+                "第 $index 项列起点应为 ${index * 0.15f}，实际 ${cell.col}",
+                abs(cell.col - index * 0.15f) < 1e-3f,
             )
             assertTrue(
-                "第 $index 项宽度应为 1/6，实际 ${cell.weight}",
-                abs(cell.weight - 1f / 6f) < 1e-3f,
+                "第 $index 项宽度应为 0.15，实际 ${cell.weight}",
+                abs(cell.weight - 0.15f) < 1e-3f,
             )
         }
     }
 
     @Test
-    fun `普通行摊满后各列不重叠且覆盖整行`() {
+    fun `显式行各列不重叠且未被拉伸`() {
         val rows = listOf(
             List(2) { kind("混合$it", flexBasisPercent = 0.4f) },
-            List(3) { kind("均分$it", flexBasisPercent = 0.3f) },
-            listOf(kind("尾扩", flexBasisPercent = 0.15f), kind("尾扩二", flexBasisPercent = 0.6f)),
+            List(3) { kind("三三$it", flexBasisPercent = 0.3f) },
+            listOf(kind("宽一", flexBasisPercent = 0.15f), kind("宽二", flexBasisPercent = 0.6f)),
         )
         rows.forEach { kinds ->
             val cells = cellsOf(*kinds.toTypedArray()).take(kinds.size)
             var expectedCol = 0f
-            cells.forEach { cell ->
+            cells.forEachIndexed { index, cell ->
                 assertTrue(
                     "col=${cell.col} 应紧接上一项末尾 $expectedCol",
                     abs(cell.col - expectedCol) < 1e-3f,
                 )
+                assertTrue(
+                    "第 $index 项应保持声明宽度 ${kinds[index].style().layout_flexBasisPercent}，实际 ${cell.weight}",
+                    abs(cell.weight - kinds[index].style().layout_flexBasisPercent) < 1e-3f,
+                )
                 expectedCol += cell.weight
             }
-            assertTrue("行尾应正好到 1.0，实际 $expectedCol", abs(expectedCol - 1f) < 1e-3f)
+            assertTrue("行尾总宽不应超过 1.0，实际 $expectedCol", expectedCol <= 1f + 1e-3f)
         }
     }
 }
