@@ -69,118 +69,121 @@ object VideoPlay : CoroutineScope by MainScope() {
 
     const val VIDEO_PREF_NAME = "video_config"
 
+    // 配置写入用 commit 而非 apply：apply 是异步落盘，进程被立刻杀掉时最后几次
+    // 修改会丢失（配置偶现回落默认值的场景之一）。这里写入频率是用户手动改设置，
+    // 文件极小，同步写无感知
     private val videoPrefs: SharedPreferences by lazy { appCtx.getSharedPreferences(VIDEO_PREF_NAME, MODE_PRIVATE) }
 
     /**  是否自动播放  **/
     var autoPlay
         get() = videoPrefs.getBoolean("autoPlay", true)
         set(value) {
-            videoPrefs.edit { putBoolean("autoPlay", value) }
+            videoPrefs.edit(commit = true) { putBoolean("autoPlay", value) }
         }
 
     /**  直接全屏，需先启用自动播放 **/
     var startFull
         get() = videoPrefs.getBoolean("startFull", false)
         set(value) {
-            videoPrefs.edit { putBoolean("startFull", value) }
+            videoPrefs.edit(commit = true) { putBoolean("startFull", value) }
         }
 
     /**  长按倍速  **/
     var longPressSpeed
         get() = videoPrefs.getInt("longPressSpeed", 30)
         set(value) {
-            videoPrefs.edit { putInt("longPressSpeed", value) }
+            videoPrefs.edit(commit = true) { putInt("longPressSpeed", value) }
         }
 
     /**  全屏底部进度条  **/
     var fullBottomProgressBar
         get() = videoPrefs.getBoolean("fullBottomProgressBar", true)
         set(value) {
-            videoPrefs.edit { putBoolean("fullBottomProgressBar", value) }
+            videoPrefs.edit(commit = true) { putBoolean("fullBottomProgressBar", value) }
         }
 
     /**  静音播放，默认不静音  **/
     var mutePlay
         get() = videoPrefs.getBoolean("mutePlay", false)
         set(value) {
-            videoPrefs.edit { putBoolean("mutePlay", value) }
+            videoPrefs.edit(commit = true) { putBoolean("mutePlay", value) }
         }
 
     /**  边播放边缓存：开启后播放的数据会写进书籍视频缓存目录（看完即可离线），默认关闭  **/
     var playCacheEnabled
         get() = videoPrefs.getBoolean("playCacheEnabled", false)
         set(value) {
-            videoPrefs.edit { putBoolean("playCacheEnabled", value) }
+            videoPrefs.edit(commit = true) { putBoolean("playCacheEnabled", value) }
         }
 
     /**  双击快退/快进功能开关  **/
     var doubleTapSeekEnabled
         get() = videoPrefs.getBoolean("doubleTapSeekEnabled", true)
         set(value) {
-            videoPrefs.edit { putBoolean("doubleTapSeekEnabled", value) }
+            videoPrefs.edit(commit = true) { putBoolean("doubleTapSeekEnabled", value) }
         }
 
     /**  双击跳转秒数  **/
     var doubleTapSeekSeconds
         get() = videoPrefs.getInt("doubleTapSeekSeconds", 10)
         set(value) {
-            videoPrefs.edit { putInt("doubleTapSeekSeconds", value) }
+            videoPrefs.edit(commit = true) { putInt("doubleTapSeekSeconds", value) }
         }
 
     /**  快捷跳转按钮开关  **/
     var quickJumpButtonsEnabled
         get() = videoPrefs.getBoolean("quickJumpButtonsEnabled", false)
         set(value) {
-            videoPrefs.edit { putBoolean("quickJumpButtonsEnabled", value) }
+            videoPrefs.edit(commit = true) { putBoolean("quickJumpButtonsEnabled", value) }
         }
 
     /**  快捷跳转a分钟数  **/
     var quickJumpMinutesA
         get() = videoPrefs.getInt("quickJumpMinutesA", 5)
         set(value) {
-            videoPrefs.edit { putInt("quickJumpMinutesA", value) }
+            videoPrefs.edit(commit = true) { putInt("quickJumpMinutesA", value) }
         }
 
     /**  快捷跳转b分钟数  **/
     var quickJumpMinutesB
         get() = videoPrefs.getInt("quickJumpMinutesB", 1)
         set(value) {
-            videoPrefs.edit { putInt("quickJumpMinutesB", value) }
+            videoPrefs.edit(commit = true) { putInt("quickJumpMinutesB", value) }
         }
 
     /**  左侧滑动调节亮度开关  **/
     var leftSlideBrightnessEnabled
         get() = videoPrefs.getBoolean("leftSlideBrightnessEnabled", true)
         set(value) {
-            videoPrefs.edit { putBoolean("leftSlideBrightnessEnabled", value) }
+            videoPrefs.edit(commit = true) { putBoolean("leftSlideBrightnessEnabled", value) }
         }
 
     /**  右侧滑动调节音量开关  **/
     var rightSlideVolumeEnabled
         get() = videoPrefs.getBoolean("rightSlideVolumeEnabled", true)
         set(value) {
-            videoPrefs.edit { putBoolean("rightSlideVolumeEnabled", value) }
+            videoPrefs.edit(commit = true) { putBoolean("rightSlideVolumeEnabled", value) }
         }
 
     /**  跳过片头片尾开关  **/
     var skipIntroOutroEnabled
         get() = videoPrefs.getBoolean("skipIntroOutroEnabled", false)
         set(value) {
-            videoPrefs.edit { putBoolean("skipIntroOutroEnabled", value) }
+            videoPrefs.edit(commit = true) { putBoolean("skipIntroOutroEnabled", value) }
         }
 
     /**  跳过片头秒数  **/
     var skipIntroSeconds
         get() = videoPrefs.getInt("skipIntroSeconds", 30)
         set(value) {
-            videoPrefs.edit { putInt("skipIntroSeconds", value) }
+            videoPrefs.edit(commit = true) { putInt("skipIntroSeconds", value) }
         }
 
     /**  跳过片尾秒数  **/
     var skipOutroSeconds
         get() = videoPrefs.getInt("skipOutroSeconds", 30)
         set(value) {
-            videoPrefs.edit { putInt("skipOutroSeconds", value) }
+            videoPrefs.edit(commit = true) { putInt("skipOutroSeconds", value) }
         }
 
     /**  弹幕滚动速度  **/
