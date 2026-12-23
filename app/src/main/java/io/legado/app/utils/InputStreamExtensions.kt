@@ -7,11 +7,16 @@ fun InputStream?.isJson(): Boolean {
     this ?: return false
     this.use {
         val byteArray = ByteArray(128)
-        it.read(byteArray)
-        val a = String(byteArray).trim()
-        it.skip(it.available() - 128L)
-        it.read(byteArray)
-        val b = String(byteArray).trim()
+        val firstCount = it.read(byteArray)
+        if (firstCount <= 0) return false
+        val a = String(byteArray, 0, firstCount).trim()
+        // 小于 128 字节时读到的就是全部内容，不能再按尾部长度跳过
+        val remaining = it.available()
+        if (remaining > 128) {
+            it.skip(remaining - 128L)
+        }
+        val secondCount = it.read(byteArray)
+        val b = if (secondCount > 0) String(byteArray, 0, secondCount).trim() else ""
         return (a + b).isJson()
     }
 }

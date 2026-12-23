@@ -591,6 +591,7 @@
 
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- 分享「搜索」入口；「导入」入口在 FileAssociationActivity，两者由系统分享面板聚合供用户选择 -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
 
@@ -631,6 +632,28 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/AppTheme.Transparent">
+            <!-- 分享「导入」入口：与搜索入口并列显示在系统分享面板 -->
+            <intent-filter android:label="@string/receiving_shared_import_label">
+                <action android:name="android.intent.action.SEND" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="application/x-rar-compressed" />
+                <data android:mimeType="application/vnd.rar" />
+                <data android:mimeType="application/x-7z-compressed" />
+                <data android:mimeType="application/mobi" />
+                <data android:mimeType="application/x-mobipocket-ebook" />
+                <data android:mimeType="application/azw" />
+                <data android:mimeType="application/azw3" />
+                <data android:mimeType="application/x-mobi8-ebook" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
             <!-- VIEW (Open with) action -->
             <!-- Works when an app knows the media type of a file, e.g. Gmail or Chrome. -->
             <intent-filter>
