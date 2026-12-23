@@ -90,6 +90,15 @@ class RssSourceEditActivity :
     // 以此区分"本次会话确实保存过"与"未修改直接返回"，避免后者误触发调用方刷新。
     private var initialSource: RssSource? = null
 
+    // 全屏编辑回传进行中的标志：从本页打开 CodeEditActivity 起，到回传结果处理完毕为止。
+    // 期间发起的保存动作先挂起（saveOrDefer），等回传应用到实体后再执行，
+    // 否则保存读到的还是旧实体值——表现为"改了但存的是旧内容"。
+    private var pendingFullscreenResult = false
+    private var deferredSaveAction: (() -> Unit)? = null
+
+    // 回传后待执行的视觉刷新（数据已写入实体，只差画出来）
+    private var pendingVisualRefresh: PendingFieldRefresh? = null
+
     // 最近聚焦的字段标识：字段随列表滚动被回收后焦点会丢失，
     // 全屏编辑等入口需要按 key 回退到这个字段
     private var lastFocusedFieldKey: String = ""
@@ -148,6 +157,34 @@ class RssSourceEditActivity :
 
     // 上次可见时的截断开关值；null 表示尚未走过 onResume，不参与比较
     private var truncateOnLastResume: Boolean? = null
+
+    /**
+     * 窗口焦点回到本页时，执行全屏编辑回传后挂起的视觉刷新（见 updateEditEntityValue）。
+     * 焦点移交意味着编辑器残存窗口已销毁，此时才让大字段重绑定冻结主线程，
+     * 用户返回后的点击要么已在本页处理、要么排队等待，不会再被静默丢弃。
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyPendingVisualRefresh()
+        }
+    }
+
+    /**
+     * 全屏编辑回传期间的保存闸门。
+     *
+     * 编辑器保存返回后、回传结果处理完毕前，`getRssSource()` 读到的还是旧实体值；
+     * 此时若执行保存，会把旧内容存进库并关页，用户的改动被静默丢弃。
+     * 因此回传未处理完时把保存动作挂起，回传处理完毕（textEditLauncher 回调末尾）
+     * 再执行——此时实体已是新值。
+     */
+    private fun saveOrDefer(action: () -> Unit) {
+        if (pendingFullscreenResult) {
+            deferredSaveAction = action
+            return
+        }
+        action()
+    }
 
     override fun finish() {
         if (pendingSaveCount > 0) {
@@ -282,6 +319,13 @@ class RssSourceEditActivity :
                 }
             }
         }
+        // 回传处理完毕（无论成功与否，编辑器都已退出）：
+        // 解除保存闸门并补执行挂起的保存动作（见 saveOrDefer）
+        pendingFullscreenResult = false
+        deferredSaveAction?.let { action ->
+            deferredSaveAction = null
+            action()
+        }
     }
     private fun onFullEditClicked() {
         val view = window.decorView.findFocus()
@@ -299,6 +343,7 @@ class RssSourceEditActivity :
                 putExtra("fieldKey", fieldKey)
                 putExtra("tabKey", getCurrentTabKey())
             }
+            pendingFullscreenResult = true
             textEditLauncher.launch(intent)
         }
         else {
@@ -350,6 +395,7 @@ class RssSourceEditActivity :
             putExtra("fieldKey", editEntity.key)
             putExtra("tabKey", tabKey)
         }
+        pendingFullscreenResult = true
         textEditLauncher.launch(intent)
     }
 
@@ -392,8 +438,41 @@ class RssSourceEditActivity :
 
         for ((entities, tabPosition) in allEntities) {
             val entity = entities.find { it.key == fieldKey } ?: continue
-            value?.let { entity.value = it }
+            if (value == null) {
+                // 只定位不回写（内容未变）：绑定走 unchanged 跳过，成本可忽略，同步执行
+                locateField(entity, entities, tabPosition, cursorPosition)
+                return
+            }
+            // 数据层立即生效：此后任何时机的保存（哪怕发生在视觉刷新之前）读到的都是回传后的新值
+            entity.value = value
+            // 视觉刷新推迟到窗口焦点回到本页（onWindowFocusChanged）再执行：
+            // 重绑定超大字段会产生数百毫秒到数秒的主线程冻结，若发生在焦点移交前，
+            // 编辑器残存窗口会吞掉用户返回后的第一次点击——表现为"立刻点保存没反应/静默不保存"。
+            // 推迟后冻结发生在本页已获焦时，期间到达的点击只会排队，不会被丢弃。
+            pendingVisualRefresh = PendingFieldRefresh(fieldKey, cursorPosition, value)
+            if (binding.recyclerView.hasWindowFocus()) {
+                // 焦点已在本页（如进程重建后回放结果晚于焦点恢复）：立即刷新
+                applyPendingVisualRefresh()
+            }
+            return
+        }
+    }
 
+    /**
+     * 待执行的回传视觉刷新。数据已写入实体，这里只负责把新值画出来（切 Tab / 重绑定 / 滚动定位 / 获焦）。
+     */
+    private fun applyPendingVisualRefresh() {
+        val refresh = pendingVisualRefresh ?: return
+        pendingVisualRefresh = null
+        if (isFinishing || isDestroyed) return
+        val allEntities = listOf(
+            sourceEntities to 0,
+            startEntities to 1,
+            listEntities to 2,
+            webViewEntities to 3
+        )
+        for ((entities, tabPosition) in allEntities) {
+            val entity = entities.find { it.key == refresh.fieldKey } ?: continue
             if (binding.tabLayout.selectedTabPosition != tabPosition) {
                 binding.tabLayout.selectTab(binding.tabLayout.getTabAt(tabPosition))
             }
@@ -403,9 +482,29 @@ class RssSourceEditActivity :
             binding.recyclerView.post {
                 // P4: 用增量更新替代 notifyDataSetChanged
                 adapter.notifyItemRangeChanged(0, adapter.editEntities.size)
-                scrollToFieldAndUpdate(entity, value, cursorPosition)
+                scrollToFieldAndUpdate(entity, refresh.value, refresh.cursorPosition)
             }
             return
+        }
+    }
+
+    private class PendingFieldRefresh(
+        val fieldKey: String,
+        val cursorPosition: Int,
+        val value: String,
+    )
+
+    private fun locateField(entity: EditEntity, entities: ArrayList<EditEntity>, tabPosition: Int, cursorPosition: Int) {
+        if (binding.tabLayout.selectedTabPosition != tabPosition) {
+            binding.tabLayout.selectTab(binding.tabLayout.getTabAt(tabPosition))
+        }
+        if (adapter.editEntities !== entities) {
+            swapEditEntities(entities)
+        }
+        binding.recyclerView.post {
+            // P4: 用增量更新替代 notifyDataSetChanged
+            adapter.notifyItemRangeChanged(0, adapter.editEntities.size)
+            scrollToFieldAndUpdate(entity, null, cursorPosition)
         }
     }
 
@@ -514,23 +613,23 @@ class RssSourceEditActivity :
 
             R.id.menu_edit_json -> showSourceJsonEdit()
 
-            R.id.menu_save -> saveSource(getRssSource()) {
+            R.id.menu_save -> saveOrDefer { saveSource(getRssSource()) {
                 setResult(RESULT_OK)
                 finish()
-            }
+            } }
 
-            R.id.menu_debug_source -> saveSource(getRssSource()) { source ->
+            R.id.menu_debug_source -> saveOrDefer { saveSource(getRssSource()) { source ->
                 startActivity<RssSourceDebugActivity> {
                     putExtra("key", source.sourceUrl)
                 }
-            }
+            } }
 
-            R.id.menu_login -> saveSource(getRssSource()) {
+            R.id.menu_login -> saveOrDefer { saveSource(getRssSource()) {
                 startActivity<SourceLoginActivity> {
                     putExtra("type", "rssSource")
                     putExtra("key", it.sourceUrl)
                 }
-            }
+            } }
 
             R.id.menu_set_source_variable -> setSourceVariable()
             R.id.menu_clear_cookie -> viewModel.clearCookie(getRssSource().sourceUrl)
@@ -847,19 +946,21 @@ class RssSourceEditActivity :
     }
 
     private fun setSourceVariable() {
-        saveSource(getRssSource()) { source ->
-            lifecycleScope.launch {
-                val comment =
-                    source.getDisplayVariableComment("源变量可在js中通过source.getVariable()获取")
-                val variable = withContext(Dispatchers.IO) { source.getVariable() }
-                showDialogFragment(
-                    VariableDialog(
-                        getString(R.string.set_source_variable),
-                        source.getKey(),
-                        variable,
-                        comment
+        saveOrDefer {
+            saveSource(getRssSource()) { source ->
+                lifecycleScope.launch {
+                    val comment =
+                        source.getDisplayVariableComment("源变量可在js中通过source.getVariable()获取")
+                    val variable = withContext(Dispatchers.IO) { source.getVariable() }
+                    showDialogFragment(
+                        VariableDialog(
+                            getString(R.string.set_source_variable),
+                            source.getKey(),
+                            variable,
+                            comment
+                        )
                     )
-                )
+                }
             }
         }
     }

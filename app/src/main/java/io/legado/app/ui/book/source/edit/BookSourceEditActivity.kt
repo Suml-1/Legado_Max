@@ -118,6 +118,15 @@ class BookSourceEditActivity :
     // 避免后者误触发调用方（详情页/换源对话框/阅读页）的刷新逻辑。
     private var initialSource: BookSource? = null
 
+    // 全屏编辑回传进行中的标志：从本页打开 CodeEditActivity 起，到回传结果处理完毕为止。
+    // 期间发起的保存动作先挂起（saveOrDefer），等回传应用到实体后再执行，
+    // 否则保存读到的还是旧实体值——表现为"改了但存的是旧内容"。
+    private var pendingFullscreenResult = false
+    private var deferredSaveAction: (() -> Unit)? = null
+
+    // 回传后待执行的视觉刷新（数据已写入实体，只差画出来）
+    private var pendingVisualRefresh: PendingFieldRefresh? = null
+
     /**
      * JS 书源兜底重定向。
      *
@@ -220,6 +229,18 @@ class BookSourceEditActivity :
     private var truncateOnLastResume: Boolean? = null
 
     /**
+     * 窗口焦点回到本页时，执行全屏编辑回传后挂起的视觉刷新（见 updateEditEntityValue）。
+     * 焦点移交意味着编辑器残存窗口已销毁，此时才让大字段重绑定冻结主线程，
+     * 用户返回后的点击要么已在本页处理、要么排队等待，不会再被静默丢弃。
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyPendingVisualRefresh()
+        }
+    }
+
+    /**
      * JS 单文件书源（mainJs 非空）一律转代码编辑页。
      *
      * @return true 表示已重定向，本页不要再做任何初始化
@@ -305,6 +326,13 @@ class BookSourceEditActivity :
                 }
             }
         }
+        // 回传处理完毕（无论成功与否，编辑器都已退出）：
+        // 解除保存闸门并补执行挂起的保存动作（见 saveOrDefer）
+        pendingFullscreenResult = false
+        deferredSaveAction?.let { action ->
+            deferredSaveAction = null
+            action()
+        }
     }
 
     /**
@@ -322,20 +350,60 @@ class BookSourceEditActivity :
      * @param cursorPosition 光标位置，用于返回后恢复光标
      */
     private fun updateEditEntityValue(tabKey: String, fieldKey: String, value: String, cursorPosition: Int = -1) {
-        scrollToField(tabKey, fieldKey, cursorPosition, value)
+        val entities = entitiesForTab(tabKey) ?: return
+        val entity = entities.find { it.key == fieldKey } ?: return
+        // 数据层立即生效：此后任何时机的保存（哪怕发生在视觉刷新之前）读到的都是回传后的新值
+        entity.value = value
+        // 视觉刷新推迟到窗口焦点回到本页（onWindowFocusChanged）再执行：
+        // 重绑定超大字段会产生数百毫秒到数秒的主线程冻结，若发生在焦点移交前，
+        // 编辑器残存窗口会吞掉用户返回后的第一次点击——表现为"立刻点保存没反应/静默不保存"。
+        // 推迟后冻结发生在本页已获焦时，期间到达的点击只会排队，不会被丢弃。
+        pendingVisualRefresh = PendingFieldRefresh(tabKey, fieldKey, cursorPosition, value)
+        if (binding.recyclerView.hasWindowFocus()) {
+            // 焦点已在本页（如进程重建后回放结果晚于焦点恢复）：立即刷新
+            applyPendingVisualRefresh()
+        }
     }
+
+    /**
+     * 待执行的回传视觉刷新。数据已写入实体，这里只负责把新值画出来（切 Tab / 重绑定 / 滚动定位 / 获焦）。
+     */
+    private fun applyPendingVisualRefresh() {
+        val refresh = pendingVisualRefresh ?: return
+        pendingVisualRefresh = null
+        if (isFinishing || isDestroyed) return
+        val tabPosition = getTabPosition(refresh.tabKey)
+        if (binding.tabLayout.selectedTabPosition != tabPosition) {
+            binding.tabLayout.selectTab(binding.tabLayout.getTabAt(tabPosition))
+        }
+        val entities = entitiesForTab(refresh.tabKey) ?: return
+        val entity = entities.find { it.key == refresh.fieldKey } ?: return
+        if (adapter.editEntities !== entities) {
+            swapEditEntities(entities)
+        }
+        binding.recyclerView.post {
+            // P4: 用增量更新替代 notifyDataSetChanged
+            adapter.notifyItemRangeChanged(0, adapter.editEntities.size)
+            scrollToEntity(entity, refresh.cursorPosition, refresh.value)
+        }
+    }
+
+    private class PendingFieldRefresh(
+        val tabKey: String,
+        val fieldKey: String,
+        val cursorPosition: Int,
+        val value: String,
+    )
 
     private fun scrollToField(
         tabKey: String,
         fieldKey: String,
-        cursorPosition: Int = -1,
-        value: String? = null
+        cursorPosition: Int = -1
     ) {
         val tabPosition = getTabPosition(tabKey)
         val entities = entitiesForTab(tabKey) ?: return
 
         val entity = entities.find { it.key == fieldKey } ?: return
-        value?.let { entity.value = it }
 
         if (binding.tabLayout.selectedTabPosition != tabPosition) {
             binding.tabLayout.selectTab(binding.tabLayout.getTabAt(tabPosition))
@@ -346,7 +414,7 @@ class BookSourceEditActivity :
         binding.recyclerView.post {
             // P4: 用增量更新替代 notifyDataSetChanged
             adapter.notifyItemRangeChanged(0, adapter.editEntities.size)
-            scrollToEntity(entity, cursorPosition, value)
+            scrollToEntity(entity, cursorPosition, null)
         }
     }
 
@@ -447,6 +515,7 @@ class BookSourceEditActivity :
             putExtra("fieldKey", editEntity.key)
             putExtra("tabKey", tabKey)
         }
+        pendingFullscreenResult = true
         textEditLauncher.launch(intent)
     }
 
@@ -468,6 +537,7 @@ class BookSourceEditActivity :
             putExtra("fieldKey", "mainJs")
             putExtra("tabKey", "js")
         }
+        pendingFullscreenResult = true
         textEditLauncher.launch(intent)
     }
 
@@ -494,6 +564,7 @@ class BookSourceEditActivity :
                 putExtra("fieldKey", fieldKey)
                 putExtra("tabKey", tabKey)
             }
+            pendingFullscreenResult = true
             textEditLauncher.launch(intent)
         }
         else {
@@ -558,23 +629,25 @@ class BookSourceEditActivity :
             R.id.menu_edit_json -> showSourceJsonEdit()
 
             R.id.menu_save -> {
-                saveSource(getSource()) {
-                    setResult(RESULT_OK, Intent().putExtra("origin", it.bookSourceUrl))
-                    finish()
+                saveOrDefer {
+                    saveSource(getSource()) {
+                        setResult(RESULT_OK, Intent().putExtra("origin", it.bookSourceUrl))
+                        finish()
+                    }
                 }
             }
 
-            R.id.menu_debug_source -> saveSource(getSource()) { source ->
+            R.id.menu_debug_source -> saveOrDefer { saveSource(getSource()) { source ->
                 startActivity<BookSourceDebugActivity> {
                     putExtra("key", source.bookSourceUrl)
                 }
-            }
+            } }
 
-            R.id.menu_used_api -> saveSource(getSource()) { source ->
+            R.id.menu_used_api -> saveOrDefer { saveSource(getSource()) { source ->
                 startActivity<SourceUsedApiActivity> {
                     putExtra("sourceUrl", source.bookSourceUrl)
                 }
-            }
+            } }
 
             R.id.menu_clear_cookie -> viewModel.clearCookie(getSource().bookSourceUrl)
             R.id.menu_auto_complete -> viewModel.autoComplete = !viewModel.autoComplete
@@ -591,17 +664,17 @@ class BookSourceEditActivity :
             R.id.menu_log -> showDialogFragment<AppLogDialog>()
             R.id.menu_source_info -> showSourceInfo()
             R.id.menu_help -> showHelp("ruleHelp")
-            R.id.menu_login -> saveSource(getSource()) { source ->
+            R.id.menu_login -> saveOrDefer { saveSource(getSource()) { source ->
                 startActivity<SourceLoginActivity> {
                     putExtra("type", "bookSource")
                     putExtra("key", source.bookSourceUrl)
                 }
-            }
+            } }
 
             R.id.menu_set_source_variable -> setSourceVariable()
-            R.id.menu_search -> saveSource(getSource()) { source ->
+            R.id.menu_search -> saveOrDefer { saveSource(getSource()) { source ->
                 SearchActivity.start(this, source)
-            }
+            } }
 
         }
         return super.onCompatOptionsItemSelected(item)
@@ -920,6 +993,22 @@ class BookSourceEditActivity :
 //        }
         binding.tabLayout.selectTab(binding.tabLayout.getTabAt(0))
         setEditEntities(0)
+    }
+
+    /**
+     * 全屏编辑回传期间的保存闸门。
+     *
+     * 编辑器保存返回后、回传结果处理完毕前，`getSource()` 读到的还是旧实体值；
+     * 此时若执行保存，会把旧内容存进库并关页，用户的改动被静默丢弃。
+     * 因此回传未处理完时把保存动作挂起，回传处理完毕（textEditLauncher 回调末尾）
+     * 再执行——此时实体已是新值。
+     */
+    private fun saveOrDefer(action: () -> Unit) {
+        if (pendingFullscreenResult) {
+            deferredSaveAction = action
+            return
+        }
+        action()
     }
 
     /**
@@ -1330,19 +1419,21 @@ class BookSourceEditActivity :
     }
 
     private fun setSourceVariable() {
-        saveSource(getSource()) { source ->
-            lifecycleScope.launch {
-                val comment =
-                    source.getDisplayVariableComment("源变量可在js中通过source.getVariable()获取")
-                val variable = withContext(IO) { source.getVariable() }
-                showDialogFragment(
-                    VariableDialog(
-                        getString(R.string.set_source_variable),
-                        source.getKey(),
-                        variable,
-                        comment
+        saveOrDefer {
+            saveSource(getSource()) { source ->
+                lifecycleScope.launch {
+                    val comment =
+                        source.getDisplayVariableComment("源变量可在js中通过source.getVariable()获取")
+                    val variable = withContext(IO) { source.getVariable() }
+                    showDialogFragment(
+                        VariableDialog(
+                            getString(R.string.set_source_variable),
+                            source.getKey(),
+                            variable,
+                            comment
+                        )
                     )
-                )
+                }
             }
         }
     }
