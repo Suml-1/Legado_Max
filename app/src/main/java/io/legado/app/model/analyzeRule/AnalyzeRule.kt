@@ -17,7 +17,7 @@ import io.legado.app.data.entities.RssArticle
 import io.legado.app.data.repository.debug.FlowLogRecorder
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.CacheManager
-import io.legado.app.help.JsExtensions
+import io.legado.app.help.JsHttpExtensions
 import io.legado.app.help.http.BackstageWebView
 import io.legado.app.help.http.CookieStore
 import io.legado.app.help.source.getShareScope
@@ -62,7 +62,7 @@ class AnalyzeRule(
     private val source: BaseSource? = null,
     private val preUpdateJs: Boolean = false,
     private var isFromBookInfo : Boolean = false
-) : JsExtensions {
+) : JsHttpExtensions {
 
     private val book get() = ruleData as? BaseBook
     private val rssArticle get() = ruleData as? RssArticle

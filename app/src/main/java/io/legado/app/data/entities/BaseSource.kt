@@ -10,7 +10,7 @@ import io.legado.app.constant.AppLog
 import io.legado.app.data.entities.rule.RowUi
 import io.legado.app.help.CacheManager
 import io.legado.app.help.ConcurrentRateLimiter.Companion.updateConcurrentRate
-import io.legado.app.help.JsExtensions
+import io.legado.app.help.JsHttpExtensions
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.crypto.SymmetricCryptoAndroid
 import io.legado.app.help.http.CookieStore
@@ -33,7 +33,7 @@ import org.intellij.lang.annotations.Language
  * 可在js里调用,source.xxx()
  */
 @Suppress("unused")
-interface BaseSource : JsExtensions {
+interface BaseSource : JsHttpExtensions {
     /**
      * 并发率
      */
