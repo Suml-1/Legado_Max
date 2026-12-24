@@ -28,7 +28,6 @@ import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
-import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.lib.theme.bottomBackground
 import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.CacheBook
@@ -56,8 +55,7 @@ import java.time.format.DateTimeFormatter
 /**
  * 阅读界面
  */
-abstract class BaseReadBookActivity :
-    VMBaseActivity<ActivityBookReadBinding, ReadBookViewModel>(imageBg = false) {
+abstract class BaseReadBookActivity : VMBaseActivity<ActivityBookReadBinding, ReadBookViewModel>(imageBg = false) {
 
     override val binding by viewBinding(ActivityBookReadBinding::inflate)
     override val viewModel by viewModels<ReadBookViewModel>()
@@ -122,11 +120,9 @@ abstract class BaseReadBookActivity :
     }
 
     open fun onMenuShow() {
-
     }
 
     open fun onMenuHide() {
-
     }
 
     fun showPaddingConfig() {
@@ -166,7 +162,7 @@ abstract class BaseReadBookActivity :
     fun upSystemUiVisibility(
         isInMultiWindow: Boolean,
         toolBarHide: Boolean = true,
-        useBgMeanColor: Boolean = false
+        useBgMeanColor: Boolean = false,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.insetsController?.run {
@@ -183,31 +179,27 @@ abstract class BaseReadBookActivity :
             }
         }
         upSystemUiVisibilityO(isInMultiWindow, toolBarHide)
-        if (toolBarHide) {
-            // 正文模式：状态栏浮在阅读背景上，图标深浅按阅读背景的实际平均亮度判定，
-            // 而不是只认阅读主题里那个手动开关——"浅色背景图 + 未勾选深色状态栏图标"这种组合
-            // 会让时间与电量在浅色背景上看不见。均色算不出来（bgMeanColor == 0，见
-            // ReadBookConfig.upBg）时再回退开关
+        if (toolBarHide || useBgMeanColor) {
+            // 状态栏浮在阅读背景上（正文态，或底部样式弹窗打开、菜单未覆盖状态栏时）：
+            // 开关打开时强制深色图标；开关关闭时按背景实际平均亮度自动取色，
+            // 避免浅色背景图配上白色图标看不清。均色未知（bgMeanColor == 0，见
+            // ReadBookConfig.upBg）时只看开关
             val bgMeanColor = ReadBookConfig.bgMeanColor
             setLightStatusBar(
-                if (bgMeanColor == 0) {
-                    ReadBookConfig.durConfig.curStatusIconDark()
-                } else {
-                    ColorUtils.isColorLight(bgMeanColor)
-                },
+                ReadBookConfig.durConfig.curStatusIconDark() ||
+                    (bgMeanColor != 0 && ColorUtils.isColorLight(bgMeanColor)),
             )
         } else {
             // 菜单显示时状态栏区域被阅读菜单顶栏的底色覆盖，按它判定图标深浅。规则与
             // ReadMenu.initView 给顶栏设背景时一致：沉浸式（跟随阅读背景）用阅读背景色，
             // 否则用主题主色。原来按"主题状态栏色"判定，那个色与菜单顶栏无关，
             // 于是黑菜单会被配上深色图标
-            val menuTitleBgColor = if (useBgMeanColor
-                || (AppConfig.readBarStyleFollowPage && ReadBookConfig.durConfig.curBgType() == 0)
-            ) {
-                ReadBookConfig.bgMeanColor
-            } else {
-                primaryColor
-            }
+            val menuTitleBgColor =
+                if (AppConfig.readBarStyleFollowPage && ReadBookConfig.durConfig.curBgType() == 0) {
+                    ReadBookConfig.bgMeanColor
+                } else {
+                    primaryColor
+                }
             setLightStatusBar(ColorUtils.isColorLight(menuTitleBgColor))
         }
     }
@@ -215,11 +207,13 @@ abstract class BaseReadBookActivity :
     @Suppress("DEPRECATION")
     private fun upSystemUiVisibilityO(
         isInMultiWindow: Boolean,
-        toolBarHide: Boolean = true
+        toolBarHide: Boolean = true,
     ) {
-        var flag = (View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        var flag = (
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 or View.SYSTEM_UI_FLAG_IMMERSIVE
-                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            )
         if (!isInMultiWindow) {
             flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         }
@@ -338,9 +332,10 @@ abstract class BaseReadBookActivity :
                         val date = LocalDate.of(yy, mm + 1, dayOfMonth) // Java 8的LocalDate，月份从1开始
                         val formattedDate = date.format(dateFormatter)
                         startDate.setText(formattedDate)
-                    }, localStartDate.year,
+                    },
+                    localStartDate.year,
                     localStartDate.monthValue - 1,
-                    localStartDate.dayOfMonth
+                    localStartDate.dayOfMonth,
                 )
                 datePickerDialog.show()
             }
@@ -357,8 +352,11 @@ abstract class BaseReadBookActivity :
                     }
                     val enabled = srEnabled.isChecked
                     val date = startDate.text!!.toString().let {
-                        if (it.isEmpty()) LocalDate.now()
-                        else LocalDate.parse(it, dateFormatter)
+                        if (it.isEmpty()) {
+                            LocalDate.now()
+                        } else {
+                            LocalDate.parse(it, dateFormatter)
+                        }
                     }
                     book.setStartDate(date)
                     book.setDailyChapters(num)
