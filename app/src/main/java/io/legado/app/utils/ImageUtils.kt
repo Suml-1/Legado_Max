@@ -68,6 +68,31 @@ object ImageUtils {
         return ByteArrayInputStream(decoded)
     }
 
+    /**
+     * 对 data: 内联图补跑 imageDecode 规则，仅保留其副作用（返回值被丢弃）。
+     *
+     * 背景：data: URL 内联图（典型如「番茄段评」书源的段评气泡标记图）的字节已是成品图片，
+     * 本项目在字节层面跳过解密（见 [decode] 的 data URL 短路）；但该类书源把 imageDecode
+     * 当作"图片加载回调"使用——规则里 `cache.deleteMemory(...)` 清理掉内容处理期
+     * `cache.putMemory(...,'1')` 写入的点击守卫，若完全不执行规则，点击段评气泡时守卫命中、
+     * 脚本静默早退，评论弹窗永远打不开。因此在跳过字节解密的路径（[BookHelp.saveImage]）
+     * 仍要调用本方法。
+     */
+    fun runDecodeRuleForSideEffect(src: String, source: BaseSource?, book: Book?) {
+        if (!src.startsWith("data:", ignoreCase = true)) return
+        val ruleJs = getRuleJs(source, isCover = false) ?: return
+        val nonNullSource = source ?: return
+        runCatching {
+            nonNullSource.evalJS(ruleJs) {
+                put("book", book)
+                put("result", ByteArray(0))
+                put("src", src)
+            }
+        }.onFailure {
+            AppLog.putDebug("${src.take(64)}图片解密规则副作用执行失败", it)
+        }
+    }
+
     fun skipDecode(source: BaseSource?, isCover: Boolean): Boolean {
         return getRuleJs(source, isCover).isNullOrBlank()
     }

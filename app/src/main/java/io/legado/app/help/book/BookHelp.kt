@@ -260,6 +260,10 @@ object BookHelp {
         chapter: BookChapter? = null,
     ) {
         val target = getImage(book, src)
+        // data: 内联图（如段评气泡标记）的字节已是成品图，走不到解密步骤；但书源可能把
+        // imageDecode 当图片加载回调用（清理点击守卫等副作用），这里每次排版都补跑一次规则，
+        // 否则点击段评气泡会静默失效（详见 ImageUtils.runDecodeRuleForSideEffect）
+        ImageUtils.runDecodeRuleForSideEffect(src, bookSource, book)
         if (target.length() > 0) {
             return
         }
