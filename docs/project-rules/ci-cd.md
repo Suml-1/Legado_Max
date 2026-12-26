@@ -16,6 +16,9 @@
 | `build-onlyDebug.yaml` | Build Debug APK        | push / pull_request                                    | 构建 Debug APK                                                                                              |
 | `release.yml`          | Release Build 双包打包 | workflow_dispatch                                      | 手动触发，打双包发布（同样带自动生成的贡献者章节）                                                          |
 | `stale.yml`            | closeStaleIssue        | schedule / workflow_dispatch                           | 清理 stale issue                                                                                            |
+| [`deepseek-pr-review.yml`](../../.github/workflows/deepseek-pr-review.yml) | DeepSeek PR Review | pull_request_target | 配置 `DEEPSEEK_API_KEY` 后自动评论，仅供参考，不阻塞合并 |
+
+DeepSeek 审查从 PR 目标分支提交读取[审查清单](pr-review-checklist.md)，不检出或执行 PR 分支代码。启用时将 PR 标题、描述节选和 diff 发送到 DeepSeek API；超长 diff 只审查前段，评论会标明覆盖限制。未配置密钥时跳过。
 
 ## 发布说明（Release Notes）的组成
 

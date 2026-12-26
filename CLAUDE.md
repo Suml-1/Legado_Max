@@ -39,7 +39,7 @@ MVVM pattern with AndroidViewModel + ViewBinding + Coroutines.
 
 - **Coroutine helper**: `BaseViewModel.execute()` wraps `Coroutine.async()`. Use this instead of raw `viewModelScope.launch`.
 - **Event bus**: `LiveEventBus` for cross-component events. Subscribe via `observeEvent<T>(key) { ... }` in `observeLiveBus()`.
-- **Database**: Room (`AppDatabase` v101), singleton at `appDb`. DAOs in `data/`, entities in `data/entities/`. Uses KSP (not kapt).
+- **Database**: Room, singleton at `appDb`. Read the current schema version from [`AppDatabase`](app/src/main/java/io/legado/app/data/AppDatabase.kt). DAOs in `data/`, entities in `data/entities/`. Uses KSP (not kapt).
 - **Book source rules**: HtmlUnit core-js (Rhino fork, `:modules:rhino` module) evaluates user-defined rules. Declarative rules are parsed by `model/analyzeRule/`; 单文件 JS 书源（`book_sources.mainJs`）run through `model/jsSource/`.
 - **Singletons in model/**: `ReadBook`, `CacheBook`, `AudioPlay` manage global reading state.
 - **Config packages**: `TopBarConfig` and `BubblePackageManager` store configs as file system directories (JSON + assets like wallpapers/icons), not SharedPreferences. `NavigationBarConfig` uses SharedPreferences. `ApplicationThemeManager` combines all sub-configs into exportable/importable theme packages (zip).
