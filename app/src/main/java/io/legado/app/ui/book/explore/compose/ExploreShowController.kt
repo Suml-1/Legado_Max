@@ -111,7 +111,7 @@ class ExploreShowController(
         private const val MAX_COLUMN_COUNT = 10
     }
 
-    // ── 按书源持久化的配置 ──
+    // ── 页面配置（布局/列数/预加载按书源持久化；显示分类Tab为全局开关） ──
 
     var layoutMode by mutableIntStateOf(initialArgs.layoutMode)
         private set

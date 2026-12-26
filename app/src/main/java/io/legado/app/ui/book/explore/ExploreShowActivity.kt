@@ -81,7 +81,8 @@ class ExploreShowActivity : BaseComposeActivity(), GroupSelectDialog.CallBack {
         layoutMode = getPrefInt("${PreferKey.exploreGridMode}_$sourceUrl", 0),
         columnGrid = getPrefInt("${PreferKey.exploreShowColumn}_$sourceUrl", 2),
         columnWaterfall = getPrefInt("${PreferKey.exploreShowColumnWaterfall}_$sourceUrl", 2),
-        showCategoryTab = getPrefBoolean("${PreferKey.exploreShowCategoryTab}_$sourceUrl", false),
+        // 显示分类Tab为全局统一开关，不按书源隔离
+        showCategoryTab = getPrefBoolean(PreferKey.exploreShowCategoryTab, false),
         preloadMode = getPrefInt("${PreferKey.exploreShowPreload}_$sourceUrl", 0),
         showBlockProgress = getPrefBoolean(PreferKey.blockRuleShowProgress, false)
     )
@@ -115,9 +116,7 @@ class ExploreShowActivity : BaseComposeActivity(), GroupSelectDialog.CallBack {
         persistColumnWaterfall = {
             putPrefInt("${PreferKey.exploreShowColumnWaterfall}_$sourceUrl", it)
         },
-        persistShowCategoryTab = {
-            putPrefBoolean("${PreferKey.exploreShowCategoryTab}_$sourceUrl", it)
-        },
+        persistShowCategoryTab = { putPrefBoolean(PreferKey.exploreShowCategoryTab, it) },
         persistPreloadMode = { putPrefInt("${PreferKey.exploreShowPreload}_$sourceUrl", it) },
         persistShowBlockProgress = { putPrefBoolean(PreferKey.blockRuleShowProgress, it) }
     )
