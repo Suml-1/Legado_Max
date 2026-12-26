@@ -14,6 +14,7 @@ import io.legado.app.BuildConfig
 import io.legado.app.help.config.AppConfig
 import java.io.File
 import java.io.InputStream
+import java.nio.ByteBuffer
 
 
 @Suppress("unused")
@@ -25,6 +26,12 @@ class LegadoGlideModule : AppGlideModule() {
             GlideUrl::class.java,
             InputStream::class.java,
             OkHttpModeLoaderFactory
+        )
+        // 漫画页优先走 ByteBuffer：可随机访问，避开 InputStream 流式解码对超大图的 mark/reset 限制
+        registry.prepend(
+            MangaUrl::class.java,
+            ByteBuffer::class.java,
+            MangaByteBufferLoader.Factory()
         )
         registry.prepend(
             String::class.java,

@@ -46,6 +46,7 @@ data class ImageColumn(
     @Volatile
     private var drawableLoadStarted = false
     private var loadAttempts = 0
+    private var retryScheduled = false
     private var attachedViewRef: WeakReference<ContentTextView>? = null
     private val drawableCallback = object : Drawable.Callback {
         override fun invalidateDrawable(who: Drawable) {
@@ -87,9 +88,10 @@ data class ImageColumn(
             )
         }
 
-        //失败占位到了重试间隔就异步重下并刷新，坏图不再一坏到底（限频/限次防每帧重试）
-        if (ImageProvider.isErrorBitmap(bitmap) && ImageProvider.needsRetry(book, src)) {
-            retryLoad(view)
+        //失败占位：立即调度延迟重试并自愈，坏图不再一坏到底。
+        //不能依赖"后续帧重绘"触发——静态页被 canvasRecorder 缓存后 draw 不会再执行
+        if (ImageProvider.isErrorBitmap(bitmap)) {
+            scheduleRetryLoad(view)
         }
 
         val rectF = if (textLine.isImage) {
@@ -180,17 +182,34 @@ data class ImageColumn(
         }
     }
 
-    private fun retryLoad(view: ContentTextView) {
-        if (loadAttempts >= MAX_LOAD_ATTEMPTS) return
+    /**
+     * 失败占位的延迟重试：等待重试间隔到期后重下，成功则刷新画布。
+     * retryScheduled 防止每帧重复调度；needsRetry/retryLoad 内部仍有限频兜底。
+     */
+    private fun scheduleRetryLoad(view: ContentTextView) {
+        if (retryScheduled || loadAttempts >= MAX_LOAD_ATTEMPTS) return
+        retryScheduled = true
         loadAttempts++
         val book = ReadBook.book ?: return
         val viewRef = WeakReference(view)
         animationScope.launch {
+            // 多等 200ms 避开与 failedAtTime 的边界：间隔不足时 retryLoad 会直接返回 false
+            kotlinx.coroutines.delay(ImageProvider.RETRY_INTERVAL_MS + 200)
             val loaded = ImageProvider.retryLoad(book, src, ReadBook.bookSource)
+            android.util.Log.d(
+                "AppTag.ImageColumn",
+                "scheduleRetryLoad loaded=$loaded attempts=$loadAttempts ${src.take(80)}"
+            )
             if (loaded) {
                 viewRef.get()?.let { v ->
                     textLine.invalidateSelf()
                     v.postInvalidateOnAnimation()
+                }
+            } else {
+                retryScheduled = false
+                // 静态页被 canvasRecorder 缓存后 draw 不会再执行：失败时用剩余预算主动再调度
+                if (loadAttempts < MAX_LOAD_ATTEMPTS) {
+                    viewRef.get()?.let { scheduleRetryLoad(it) }
                 }
             }
         }

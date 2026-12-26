@@ -19,6 +19,7 @@ import io.legado.app.help.http.okHttpClientManga
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.model.ReadManga
 import io.legado.app.model.analyzeRule.AnalyzeUrl
+import io.legado.app.utils.ImageFormatDetector
 import io.legado.app.utils.ImageUtils
 import io.legado.app.utils.isWifiConnect
 import io.legado.app.utils.printOnDebug
@@ -240,6 +241,8 @@ class OkHttpStreamFetcher(
         options.inJustDecodeBounds = true
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
         if (options.outWidth > 0 && options.outHeight > 0) return true
+        // 动画 WebP：平台 BitmapFactory 读不出尺寸，但 Glide 的 ImageDecoder 路径支持播放，不能当坏图丢掉
+        if (ImageFormatDetector.isAnimatedWebp(bytes)) return true
         // BitmapFactory 解不出的 svg，按文本头判断
         val head = String(bytes, 0, minOf(bytes.size, 256), Charsets.UTF_8)
             .trimStart('\uFEFF', ' ', '\n', '\r', '\t')

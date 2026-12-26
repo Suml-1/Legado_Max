@@ -573,7 +573,7 @@ class TextChapterLayout(
     }
 
     /**
-     * 排版期取图片尺寸：单张图下载失败只落占位尺寸（按可视区排出可重试的图列），
+     * 排版期取图片尺寸：单张图下载失败只落占位尺寸（按竖版漫画常见 2:3 比例排出可重试的图列），
      * 异常不外抛——一张坏图不能打断整章排版
      */
     private suspend fun safeImageSize(book: Book, src: String): Size {
@@ -581,7 +581,7 @@ class TextChapterLayout(
             ImageProvider.getImageSize(book, src, ReadBook.bookSource)
         }.onFailure {
             AppLog.put("图片尺寸获取失败，占位排版后可重试：$src\n${it.localizedMessage}")
-        }.getOrDefault(Size(visibleWidth, visibleHeight))
+        }.getOrDefault(Size(visibleWidth, visibleWidth * 3 / 2))
     }
 
     private fun onPageCompleted() {

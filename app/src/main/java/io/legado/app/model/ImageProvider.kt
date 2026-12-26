@@ -44,7 +44,7 @@ object ImageProvider {
     }
 
     /** 解码失败占位的重试间隔：间隔内重复绘制直接用占位图，避免每帧重下载/重解码 */
-    private const val RETRY_INTERVAL_MS = 10_000L
+    const val RETRY_INTERVAL_MS = 10_000L
 
     /** 失败占位产生的时间（elapsedRealtime），用于可重试坏图的限频 */
     private val failedAtTime = ConcurrentHashMap<String, Long>()
@@ -327,8 +327,9 @@ object ImageProvider {
         }
         val vFile = BookHelp.getImage(book, src)
         if (!vFile.exists()) {
-            //文件缺失（下载中或曾下载失败）：记失败时间供限频重试，占位防每帧重走下载
-            failedAtTime[vFile.absolutePath] = SystemClock.elapsedRealtime()
+            //文件缺失（下载中或曾下载失败）：记失败时间供限频重试，占位防每帧重走下载。
+            //用 putIfAbsent：重复绘制不能刷新失败时间，否则重试窗口永远差一点永远不触发
+            failedAtTime.putIfAbsent(vFile.absolutePath, SystemClock.elapsedRealtime())
             return errorBitmap
         }
         //epub文件提供图片链接是相对链接，同时阅读多个epub文件，缓存命中错误
@@ -343,8 +344,8 @@ object ImageProvider {
             failedAtTime.remove(vFile.absolutePath)
             bitmap
         }.onFailure {
-            //错误图片占位,防止重复获取；记失败时间供限频重试，不再一坏到底
-            failedAtTime[vFile.absolutePath] = SystemClock.elapsedRealtime()
+            //错误图片占位,防止重复获取；记失败时间供限频重试，不再一坏到底（同样不随重绘刷新）
+            failedAtTime.putIfAbsent(vFile.absolutePath, SystemClock.elapsedRealtime())
             put(vFile.absolutePath, errorBitmap)
         }.getOrDefault(errorBitmap)
     }
@@ -377,10 +378,20 @@ object ImageProvider {
         if (current == null || current === errorBitmap) {
             bitmapLruCache.remove(path)
         }
+        val existing = File(path)
+        if (existing.length() > 0 && !BookHelp.validateImageFile(existing)) {
+            // 坏数据（错误页/半截文件）留在盘上会让 cacheImage 以为已缓存而不重新下载，先删掉
+            existing.delete()
+        }
         val file = kotlin.runCatching {
             cacheImage(book, src, bookSource)
         }.getOrNull()
-        if (file != null && file.exists() && file.length() > 0) {
+        val ok = file != null && file.exists() && BookHelp.validateImageFile(file)
+        android.util.Log.d(
+            "AppTag.ImageProvider",
+            "retryLoad ${ok}: ${src.take(80)} file=${file?.length() ?: -1}"
+        )
+        if (ok) {
             failedAtTime.remove(path)
             true
         } else {
