@@ -6,6 +6,7 @@ import android.graphics.ImageDecoder
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import android.util.Size
 import androidx.collection.LruCache
 import com.bumptech.glide.Glide
@@ -28,6 +29,7 @@ import io.legado.app.utils.ImageFormatDetector
 import io.legado.app.utils.SvgUtils
 import io.legado.app.utils.toastOnUi
 import io.legado.app.model.ParagraphBubbleRenderer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
@@ -38,6 +40,8 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
 object ImageProvider {
+
+    private const val TAG = "AppTag.ImageProvider"
 
     private val errorBitmap: Bitmap by lazy {
         BitmapFactory.decodeResource(appCtx.resources, R.drawable.image_loading_error)
@@ -216,6 +220,13 @@ object ImageProvider {
             //svg size
             val size = SvgUtils.getSize(file.absolutePath)
             if (size != null) return size
+            // 动画 WebP（API 28+ 可播放）平台解码器读不出尺寸：解析 VP8X 画布尺寸拿排版比例，
+            // 否则会被按错误图标的尺寸排成方块
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                ImageFormatDetector.getWebpCanvasSize(readHeader(file))?.let { (width, height) ->
+                    return Size(width, height)
+                }
+            }
             putDebug("ImageProvider: $src Unsupported image type")
             //file.delete() 重复下载
             return Size(errorBitmap.width, errorBitmap.height)
@@ -223,29 +234,40 @@ object ImageProvider {
         return Size(op.outWidth, op.outHeight)
     }
 
+    private fun readHeader(file: File): ByteArray = kotlin.runCatching {
+        FileInputStream(file).use { input ->
+            val header = ByteArray(ImageFormatDetector.HEADER_SIZE)
+            input.read(header)
+            header
+        }
+    }.getOrDefault(ByteArray(0))
+
     /**
      * 是否动图（GIF 或动画 WebP），结果按文件路径缓存
      */
     fun isAnimatedFile(file: File): Boolean = imageKind(file) != KIND_NONE
 
     private fun imageKind(file: File): Int {
-        return animatedFileCache.getOrPut(file.absolutePath) {
-            if (!file.exists() || file.length() < 12) {
-                return@getOrPut KIND_NONE
-            }
-            kotlin.runCatching {
-                FileInputStream(file).use { input ->
-                    val header = ByteArray(ImageFormatDetector.HEADER_SIZE)
-                    val read = input.read(header)
-                    when {
-                        read < 6 -> KIND_NONE
-                        ImageFormatDetector.isGif(header) -> KIND_GIF
-                        ImageFormatDetector.isAnimatedWebp(header) -> KIND_ANIMATED_WEBP
-                        else -> KIND_NONE
-                    }
+        val path = file.absolutePath
+        animatedFileCache[path]?.let { return it }
+        if (!file.exists() || file.length() < 12) return KIND_NONE
+        val kind = kotlin.runCatching {
+            FileInputStream(file).use { input ->
+                val header = ByteArray(ImageFormatDetector.HEADER_SIZE)
+                val read = input.read(header)
+                when {
+                    read < 6 -> KIND_NONE
+                    ImageFormatDetector.isGif(header) -> KIND_GIF
+                    ImageFormatDetector.isAnimatedWebp(header) -> KIND_ANIMATED_WEBP
+                    else -> KIND_NONE
                 }
-            }.getOrDefault(KIND_NONE)
+            }
+        }.getOrDefault(KIND_NONE)
+        // 只缓存正向结果：文件缺失/读失败/非动图不能固化——文件可能稍后下载好或被替换
+        if (kind != KIND_NONE) {
+            animatedFileCache[path] = kind
         }
+        return kind
     }
 
     /**
@@ -258,6 +280,8 @@ object ImageProvider {
     ): Boolean {
         return kotlin.runCatching {
             isAnimatedFile(cacheImage(book, src, bookSource))
+        }.onFailure {
+            if (it is CancellationException) throw it
         }.getOrDefault(false)
     }
 
@@ -285,7 +309,26 @@ object ImageProvider {
             KIND_ANIMATED_WEBP -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     kotlin.runCatching {
-                        ImageDecoder.decodeDrawable(ImageDecoder.createSource(vFile))
+                        val targetW = width.coerceAtLeast(1)
+                        val targetH = height.coerceAtLeast(1)
+                        ImageDecoder.decodeDrawable(
+                            ImageDecoder.createSource(vFile),
+                            ImageDecoder.OnHeaderDecodedListener { decoder, info, _ ->
+                                // 按目标显示尺寸降采样，避免整屏大动图按原图全帧解码爆内存
+                                val srcW = info.size.width
+                                val srcH = info.size.height
+                                if (srcW > targetW || srcH > targetH) {
+                                    val scale = minOf(
+                                        targetW.toFloat() / srcW,
+                                        targetH.toFloat() / srcH
+                                    )
+                                    decoder.setTargetSize(
+                                        (srcW * scale).toInt().coerceAtLeast(1),
+                                        (srcH * scale).toInt().coerceAtLeast(1)
+                                    )
+                                }
+                            }
+                        )
                     }.onFailure {
                         putDebug("ImageProvider: animated webp decode error ${it.localizedMessage}")
                     }.getOrNull()
@@ -351,15 +394,7 @@ object ImageProvider {
     }
 
     /**
-     * 该图的失败占位是否已到重试间隔（配合 [retryLoad] 使用）
-     */
-    fun needsRetry(book: Book, src: String): Boolean {
-        val failedAt = failedAtTime[BookHelp.getImage(book, src).absolutePath] ?: return false
-        return SystemClock.elapsedRealtime() - failedAt >= RETRY_INTERVAL_MS
-    }
-
-    /**
-     * 清掉失败占位并重新下载，成功（文件已落盘）返回 true。
+     * 清掉失败占位并重新下载，成功（落盘且校验通过）返回 true。
      * 限频：距上次尝试不足 [RETRY_INTERVAL_MS] 时直接返回 false。
      */
     suspend fun retryLoad(
@@ -382,21 +417,21 @@ object ImageProvider {
         if (existing.length() > 0 && !BookHelp.validateImageFile(existing)) {
             // 坏数据（错误页/半截文件）留在盘上会让 cacheImage 以为已缓存而不重新下载，先删掉
             existing.delete()
+            animatedFileCache.remove(path)
         }
         val file = kotlin.runCatching {
             cacheImage(book, src, bookSource)
+        }.onFailure {
+            if (it is CancellationException) throw it
         }.getOrNull()
         val ok = file != null && file.exists() && BookHelp.validateImageFile(file)
-        android.util.Log.d(
-            "AppTag.ImageProvider",
-            "retryLoad ${ok}: ${src.take(80)} file=${file?.length() ?: -1}"
-        )
         if (ok) {
+            // 文件可能刚被替换成动图，清掉旧的类型缓存
+            animatedFileCache.remove(path)
             failedAtTime.remove(path)
-            true
-        } else {
-            false
         }
+        Log.d(TAG, "retryLoad $ok: ${src.take(80)} file=${file?.length() ?: -1}")
+        ok
     }
 
     /**
@@ -404,6 +439,8 @@ object ImageProvider {
      */
     fun clear() {
         bitmapLruCache.evictAll()
+        failedAtTime.clear()
+        animatedFileCache.clear()
     }
 
 }

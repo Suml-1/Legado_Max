@@ -580,6 +580,7 @@ class TextChapterLayout(
         return kotlin.runCatching {
             ImageProvider.getImageSize(book, src, ReadBook.bookSource)
         }.onFailure {
+            if (it is CancellationException) throw it
             AppLog.put("图片尺寸获取失败，占位排版后可重试：$src\n${it.localizedMessage}")
         }.getOrDefault(Size(visibleWidth, visibleWidth * 3 / 2))
     }
@@ -1087,7 +1088,14 @@ class TextChapterLayout(
                             "TEXT" -> {
                                 val renderSrc = if (isForcedBubble) forcedBubbleSrc else source
                                 if (!ParagraphBubbleRenderer.isBubbleSrc(renderSrc)) {
-                                    ImageProvider.cacheImage(book, renderSrc, ReadBook.bookSource)
+                                    // 单图失败不影响排版：绘制期显示错误占位并自动重试
+                                    try {
+                                        ImageProvider.cacheImage(book, renderSrc, ReadBook.bookSource)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        AppLog.put("图片缓存失败，稍后重试：$renderSrc\n${e.localizedMessage}")
+                                    }
                                 }
                                 columns.add(
                                     ImageColumn(
@@ -2293,7 +2301,14 @@ class TextChapterLayout(
                 val click = clickList?.removeFirst()
                 val isBubble = ParagraphBubbleRenderer.isBubbleSrc(src)
                 if (!isBubble) {
-                    ImageProvider.cacheImage(book, src, ReadBook.bookSource)
+                    // 单图失败不影响排版：绘制期显示错误占位并自动重试
+                    try {
+                        ImageProvider.cacheImage(book, src, ReadBook.bookSource)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        AppLog.put("图片缓存失败，稍后重试：$src\n${e.localizedMessage}")
+                    }
                 }
                 val isAnimated = if (isBubble) false else ImageProvider.isAnimated(book, src, ReadBook.bookSource)
                 ImageColumn(

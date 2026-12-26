@@ -68,30 +68,24 @@ class MangaByteBufferFetcher(
 
     private val delegate = OkHttpStreamFetcher(url, options)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var callback: DataFetcher.DataCallback<in ByteBuffer>? = null
 
     @Volatile
     private var isCancelled = false
 
     override fun loadData(priority: Priority, callback: DataFetcher.DataCallback<in ByteBuffer>) {
-        this.callback = callback
         delegate.loadData(priority, object : DataFetcher.DataCallback<InputStream> {
             override fun onDataReady(data: InputStream?) {
                 if (data == null) {
-                    callback.onDataReady(null)
+                    if (!isCancelled) callback.onLoadFailed(IOException("空图片数据"))
                     return
                 }
                 scope.launch {
-                    val result = runCatching {
-                        data.use { it.readBytes() }
-                    }
-                    if (isCancelled) return@launch
-                    result.onSuccess { bytes ->
-                        callback.onDataReady(ByteBuffer.wrap(bytes))
-                    }.onFailure { e ->
-                        callback.onLoadFailed(
-                            if (e is Exception) e else IOException(e.localizedMessage, e)
-                        )
+                    try {
+                        val bytes = data.use { it.readExactOrAll() }
+                        if (!isCancelled) callback.onDataReady(ByteBuffer.wrap(bytes))
+                    } catch (e: Exception) {
+                        // 只捕获 Exception：不把 OOM 等 Error 包装成普通加载失败吞掉
+                        if (!isCancelled) callback.onLoadFailed(e)
                     }
                 }
             }
@@ -102,9 +96,24 @@ class MangaByteBufferFetcher(
         })
     }
 
+    /**
+     * 尽量一次分配到位读完整个流：避免经 ByteArrayOutputStream 反复扩容多占一份大图内存
+     */
+    private fun InputStream.readExactOrAll(): ByteArray {
+        val expected = available()
+        if (expected <= 0) return readBytes()
+        val buffer = ByteArray(expected)
+        var offset = 0
+        while (offset < expected) {
+            val read = read(buffer, offset, expected - offset)
+            if (read < 0) break
+            offset += read
+        }
+        return if (offset == expected) buffer else buffer.copyOf(offset)
+    }
+
     override fun cleanup() {
         isCancelled = true
-        callback = null
         scope.cancel()
         delegate.cleanup()
     }

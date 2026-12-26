@@ -1,6 +1,7 @@
 package io.legado.app.help.glide
 
 import android.graphics.BitmapFactory
+import android.os.Build
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.HttpException
@@ -241,8 +242,11 @@ class OkHttpStreamFetcher(
         options.inJustDecodeBounds = true
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
         if (options.outWidth > 0 && options.outHeight > 0) return true
-        // 动画 WebP：平台 BitmapFactory 读不出尺寸，但 Glide 的 ImageDecoder 路径支持播放，不能当坏图丢掉
-        if (ImageFormatDetector.isAnimatedWebp(bytes)) return true
+        // 动画 WebP：平台 BitmapFactory 读不出尺寸，API 28+（ImageDecoder）才能播放才放行；
+        // 低版本解不了，当坏图处理不落无效缓存
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            ImageFormatDetector.isAnimatedWebp(bytes)
+        ) return true
         // BitmapFactory 解不出的 svg，按文本头判断
         val head = String(bytes, 0, minOf(bytes.size, 256), Charsets.UTF_8)
             .trimStart('\uFEFF', ' ', '\n', '\r', '\t')

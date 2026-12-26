@@ -1,6 +1,8 @@
 package io.legado.app.utils
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,6 +55,39 @@ class ImageFormatDetectorTest {
         // 无扩展头的普通 WebP 不是动画
         assertFalse(ImageFormatDetector.isAnimatedWebp(webpHeader("VP8 ")))
         assertFalse(ImageFormatDetector.isAnimatedWebp(webpHeader("VP8L")))
+    }
+
+    @Test
+    fun truncatedHeaderIsNotAnimatedWebp() {
+        // 12~20 字节的半截响应（有 RIFF/WEBP/VP8X 但缺 flags 字节）不能被误判为动画 WebP
+        val full = webpHeader("VP8X", 0x02)
+        assertFalse(ImageFormatDetector.isAnimatedWebp(full.copyOf(12)))
+        assertFalse(ImageFormatDetector.isAnimatedWebp(full.copyOf(16)))
+        assertFalse(ImageFormatDetector.isAnimatedWebp(full.copyOf(20)))
+    }
+
+    @Test
+    fun webpCanvasSize() {
+        val header = webpHeader("VP8X", 0x02)
+        // 画布 800x1200 -> 存 799/1199，24 位小端
+        putCanvasSize(header, 800, 1200)
+        val size = ImageFormatDetector.getWebpCanvasSize(header)
+        assertEquals(800 to 1200, size)
+        // 非 VP8X 没有画布字段
+        assertNull(ImageFormatDetector.getWebpCanvasSize(webpHeader("VP8L")))
+        // 头部不足 30 字节不解析
+        assertNull(ImageFormatDetector.getWebpCanvasSize(header.copyOf(29)))
+    }
+
+    private fun putCanvasSize(header: ByteArray, width: Int, height: Int) {
+        val w = width - 1
+        val h = height - 1
+        header[24] = (w and 0xFF).toByte()
+        header[25] = ((w shr 8) and 0xFF).toByte()
+        header[26] = ((w shr 16) and 0xFF).toByte()
+        header[27] = (h and 0xFF).toByte()
+        header[28] = ((h shr 8) and 0xFF).toByte()
+        header[29] = ((h shr 16) and 0xFF).toByte()
     }
 
     @Test

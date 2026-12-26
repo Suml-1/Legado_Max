@@ -38,12 +38,31 @@ object ImageFormatDetector {
      */
     fun isAnimatedWebp(header: ByteArray): Boolean {
         if (!isWebp(header)) return false
+        if (header.size < 21) return false
         if (at(header, 12) != 'V'.code || at(header, 13) != 'P'.code ||
             at(header, 14) != '8'.code || at(header, 15) != 'X'.code
         ) {
             return false
         }
         return at(header, 20).and(0x02) != 0
+    }
+
+    /**
+     * 解析 WebP VP8X 扩展块里的画布宽高（各 24 位小端，存的是真实值 - 1）。
+     * 动画 WebP 平台 BitmapFactory 读不出尺寸，排版期靠它拿宽高比。
+     * 头部布局：flags(1) + reserved(3) + canvasWidth-1(3) + canvasHeight-1(3)，自 offset 20 起。
+     */
+    fun getWebpCanvasSize(header: ByteArray): Pair<Int, Int>? {
+        if (header.size < 30 || !isWebp(header)) return null
+        if (at(header, 12) != 'V'.code || at(header, 13) != 'P'.code ||
+            at(header, 14) != '8'.code || at(header, 15) != 'X'.code
+        ) {
+            return null
+        }
+        val width = (at(header, 24) or (at(header, 25) shl 8) or (at(header, 26) shl 16)) + 1
+        val height = (at(header, 27) or (at(header, 28) shl 8) or (at(header, 29) shl 16)) + 1
+        if (width <= 0 || height <= 0) return null
+        return width to height
     }
 
     /** 动图（GIF 或动画 WebP），供排版期决定是否走动画播放链路 */
