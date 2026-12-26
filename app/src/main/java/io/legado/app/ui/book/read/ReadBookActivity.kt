@@ -68,6 +68,7 @@ import io.legado.app.model.analyzeRule.AnalyzeRule.Companion.setCoroutineContext
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.model.localBook.EpubFile
+import io.legado.app.model.jsSource.JsSourceEngine
 import io.legado.app.model.localBook.MobiFile
 import io.legado.app.receiver.NetworkChangedListener
 import io.legado.app.receiver.TimeBatteryReceiver
@@ -157,6 +158,7 @@ import io.legado.app.ui.login.SourceLoginJsExtensions
 import java.text.DateFormat
 import java.text.DecimalFormat
 import java.util.Date
+import kotlin.coroutines.CoroutineContext
 
 /**
  * 阅读界面
@@ -1824,6 +1826,45 @@ class ReadBookActivity :
     }
 
     /**
+     * 执行正文图片 click 脚本。部分单文件 JS 书源在会话缓存缺失时会返回延迟标记，
+     * 需再回调 mainJs 的 onImageClick 生成会话并写入缓存，否则弹出的 WebView 轮询不到会话。
+     */
+    private fun evalImageClick(
+        source: BookSource,
+        java: SourceLoginJsExtensions,
+        book: Book,
+        chapter: BookChapter,
+        click: String,
+        src: String,
+        coroutineContext: CoroutineContext,
+    ): Any? {
+        val result = source.evalJS(click) {
+            put("java", java)
+            put("book", book)
+            put("chapter", chapter)
+            put("result", src)
+        }
+        if (result?.toString() == MAIN_JS_IMAGE_CLICK_DEFERRED &&
+            !source.mainJs.isNullOrBlank()
+        ) {
+            val handled = JsSourceEngine(source, coroutineContext).callFunctionIfExists(
+                "onImageClick",
+                listOf(
+                    "click" to click,
+                    "result" to src,
+                    "book" to book,
+                    "chapter" to chapter,
+                    "uiJava" to java,
+                ),
+            ).isTrue()
+            if (!handled) {
+                throw NoStackTraceException("单文件JS源未处理延迟图片点击")
+            }
+        }
+        return result
+    }
+
+    /**
      * 点击图片
      */
     override fun oldClickImg(src: String): Boolean {
@@ -1839,12 +1880,7 @@ class ReadBookActivity :
                     val book = ReadBook.book ?: return@async
                     val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, ReadBook.durChapterIndex) ?: throw Exception("no find chapter")
                     runScriptWithContext {
-                        source.evalJS(click) {
-                            put("java", java)
-                            put("book", book)
-                            put("chapter", chapter)
-                            put("result", src)
-                        }
+                        evalImageClick(source, java, book, chapter, click, src, coroutineContext)
                     }
                 }.onError {
                     AppLog.put("执行图片链接click键值出错\n${it.localizedMessage}", it, true)
@@ -1878,12 +1914,7 @@ class ReadBookActivity :
             val book = ReadBook.book ?: return@async
             val chapter = appDb.bookChapterDao.getChapter(book.bookUrl, ReadBook.durChapterIndex) ?: throw Exception("no find chapter")
             runScriptWithContext {
-                source.evalJS(click) {
-                    put("java", java)
-                    put("book", book)
-                    put("chapter", chapter)
-                    put("result", src)
-                }
+                evalImageClick(source, java, book, chapter, click, src, coroutineContext)
             }
         }.onError {
             AppLog.put("执行图片链接click键值出错\n${it.localizedMessage}", it, true)
@@ -2422,6 +2453,8 @@ class ReadBookActivity :
 
     companion object {
         const val RESULT_DELETED = 100
+        private const val MAIN_JS_IMAGE_CLICK_DEFERRED =
+            "__legado_main_js_image_click_deferred__"
         private val shareNoteProgressPercentRegex = Regex("""(\d+(?:[,.]\d+)?)\s*%""")
     }
 }
