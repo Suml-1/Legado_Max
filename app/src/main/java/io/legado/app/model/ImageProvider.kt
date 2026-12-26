@@ -2,10 +2,13 @@ package io.legado.app.model
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.os.SystemClock
 import android.util.Size
 import androidx.collection.LruCache
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.resource.gif.GifDrawable
 import io.legado.app.R
 import io.legado.app.constant.AppLog.putDebug
 import io.legado.app.data.entities.Book
@@ -21,6 +24,7 @@ import io.legado.app.model.localBook.MobiFile
 import io.legado.app.model.localBook.PdfFile
 import io.legado.app.utils.BitmapUtils
 import io.legado.app.utils.FileUtils
+import io.legado.app.utils.ImageFormatDetector
 import io.legado.app.utils.SvgUtils
 import io.legado.app.utils.toastOnUi
 import io.legado.app.model.ParagraphBubbleRenderer
@@ -39,7 +43,19 @@ object ImageProvider {
         BitmapFactory.decodeResource(appCtx.resources, R.drawable.image_loading_error)
     }
 
-    private val gifFileCache = ConcurrentHashMap<String, Boolean>()
+    /** 解码失败占位的重试间隔：间隔内重复绘制直接用占位图，避免每帧重下载/重解码 */
+    private const val RETRY_INTERVAL_MS = 10_000L
+
+    /** 失败占位产生的时间（elapsedRealtime），用于可重试坏图的限频 */
+    private val failedAtTime = ConcurrentHashMap<String, Long>()
+
+    private const val KIND_NONE = 0
+    private const val KIND_GIF = 1
+    private const val KIND_ANIMATED_WEBP = 2
+
+    private val animatedFileCache = ConcurrentHashMap<String, Int>()
+
+    fun isErrorBitmap(bitmap: Bitmap?): Boolean = bitmap != null && bitmap === errorBitmap
 
     /**
      * 缓存bitmap LruCache实现
@@ -207,52 +223,79 @@ object ImageProvider {
         return Size(op.outWidth, op.outHeight)
     }
 
-    suspend fun isGif(
+    /**
+     * 是否动图（GIF 或动画 WebP），结果按文件路径缓存
+     */
+    fun isAnimatedFile(file: File): Boolean = imageKind(file) != KIND_NONE
+
+    private fun imageKind(file: File): Int {
+        return animatedFileCache.getOrPut(file.absolutePath) {
+            if (!file.exists() || file.length() < 12) {
+                return@getOrPut KIND_NONE
+            }
+            kotlin.runCatching {
+                FileInputStream(file).use { input ->
+                    val header = ByteArray(ImageFormatDetector.HEADER_SIZE)
+                    val read = input.read(header)
+                    when {
+                        read < 6 -> KIND_NONE
+                        ImageFormatDetector.isGif(header) -> KIND_GIF
+                        ImageFormatDetector.isAnimatedWebp(header) -> KIND_ANIMATED_WEBP
+                        else -> KIND_NONE
+                    }
+                }
+            }.getOrDefault(KIND_NONE)
+        }
+    }
+
+    /**
+     * 是否动图（GIF 或动画 WebP）。下载失败等异常按非动图处理，不打断排版
+     */
+    suspend fun isAnimated(
         book: Book,
         src: String,
         bookSource: BookSource?
     ): Boolean {
-        val file = cacheImage(book, src, bookSource)
-        return isGifFile(file)
+        return kotlin.runCatching {
+            isAnimatedFile(cacheImage(book, src, bookSource))
+        }.getOrDefault(false)
     }
 
-    fun isGifFile(file: File): Boolean {
-        return gifFileCache.getOrPut(file.absolutePath) {
-            if (!file.exists() || file.length() < 6) {
-                return@getOrPut false
-            }
-            kotlin.runCatching {
-                FileInputStream(file).use { input ->
-                    val header = ByteArray(6)
-                    if (input.read(header) != header.size) {
-                        false
-                    } else {
-                        val signature = String(header, Charsets.US_ASCII)
-                        signature == "GIF87a" || signature == "GIF89a"
-                    }
-                }
-            }.getOrDefault(false)
-        }
-    }
-
-    suspend fun getGifDrawable(
+    /**
+     * 获取动图 Drawable：GIF 走 Glide；动画 WebP 走 ImageDecoder（API 28+，
+     * 平台 BitmapFactory 读不出动画 WebP，低版本返回 null 退回静态解码/占位）
+     */
+    suspend fun getAnimatedDrawable(
         book: Book,
         src: String,
         width: Int,
         height: Int,
         bookSource: BookSource?
-    ): GifDrawable? = withContext(IO) {
+    ): Drawable? = withContext(IO) {
         val vFile = cacheImage(book, src, bookSource)
-        if (!isGifFile(vFile)) {
-            return@withContext null
+        when (imageKind(vFile)) {
+            KIND_GIF -> kotlin.runCatching {
+                Glide.with(appCtx)
+                    .asGif()
+                    .load(vFile)
+                    .submit(width.coerceAtLeast(1), height.coerceAtLeast(1))
+                    .get()
+            }.getOrNull()
+
+            KIND_ANIMATED_WEBP -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    kotlin.runCatching {
+                        ImageDecoder.decodeDrawable(ImageDecoder.createSource(vFile))
+                    }.onFailure {
+                        putDebug("ImageProvider: animated webp decode error ${it.localizedMessage}")
+                    }.getOrNull()
+                } else {
+                    null
+                }
+            }
+
+            else -> null
         }
-        kotlin.runCatching {
-            Glide.with(appCtx)
-                .asGif()
-                .load(vFile)
-                .submit(width.coerceAtLeast(1), height.coerceAtLeast(1))
-                .get()
-        }.getOrNull()
     }
 
     /**
@@ -283,7 +326,11 @@ object ImageProvider {
             appCtx.toastOnUi(R.string.error_image_url_empty)
         }
         val vFile = BookHelp.getImage(book, src)
-        if (!vFile.exists()) return errorBitmap
+        if (!vFile.exists()) {
+            //文件缺失（下载中或曾下载失败）：记失败时间供限频重试，占位防每帧重走下载
+            failedAtTime[vFile.absolutePath] = SystemClock.elapsedRealtime()
+            return errorBitmap
+        }
         //epub文件提供图片链接是相对链接，同时阅读多个epub文件，缓存命中错误
         //bitmapLruCache的key同一改成缓存文件的路径
         val cacheBitmap = getNotRecycled(vFile.absolutePath)
@@ -293,11 +340,52 @@ object ImageProvider {
                 ?: SvgUtils.createBitmap(vFile.absolutePath, width, height)
                 ?: throw NoStackTraceException(appCtx.getString(R.string.error_decode_bitmap))
             put(vFile.absolutePath, bitmap)
+            failedAtTime.remove(vFile.absolutePath)
             bitmap
         }.onFailure {
-            //错误图片占位,防止重复获取
+            //错误图片占位,防止重复获取；记失败时间供限频重试，不再一坏到底
+            failedAtTime[vFile.absolutePath] = SystemClock.elapsedRealtime()
             put(vFile.absolutePath, errorBitmap)
         }.getOrDefault(errorBitmap)
+    }
+
+    /**
+     * 该图的失败占位是否已到重试间隔（配合 [retryLoad] 使用）
+     */
+    fun needsRetry(book: Book, src: String): Boolean {
+        val failedAt = failedAtTime[BookHelp.getImage(book, src).absolutePath] ?: return false
+        return SystemClock.elapsedRealtime() - failedAt >= RETRY_INTERVAL_MS
+    }
+
+    /**
+     * 清掉失败占位并重新下载，成功（文件已落盘）返回 true。
+     * 限频：距上次尝试不足 [RETRY_INTERVAL_MS] 时直接返回 false。
+     */
+    suspend fun retryLoad(
+        book: Book,
+        src: String,
+        bookSource: BookSource?
+    ): Boolean = withContext(IO) {
+        val path = BookHelp.getImage(book, src).absolutePath
+        val failedAt = failedAtTime[path] ?: return@withContext false
+        if (SystemClock.elapsedRealtime() - failedAt < RETRY_INTERVAL_MS) {
+            return@withContext false
+        }
+        failedAtTime[path] = SystemClock.elapsedRealtime()
+        //只清失败占位；正常 bitmap 被其它页引用着，动它会导致连环 recycle
+        val current = bitmapLruCache.get(path)
+        if (current == null || current === errorBitmap) {
+            bitmapLruCache.remove(path)
+        }
+        val file = kotlin.runCatching {
+            cacheImage(book, src, bookSource)
+        }.getOrNull()
+        if (file != null && file.exists() && file.length() > 0) {
+            failedAtTime.remove(path)
+            true
+        } else {
+            false
+        }
     }
 
     /**

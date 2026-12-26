@@ -19,6 +19,7 @@ import io.legado.app.model.analyzeRule.AnalyzeUrl
 import io.legado.app.model.localBook.LocalBook
 import io.legado.app.utils.ArchiveUtils
 import io.legado.app.utils.FileUtils
+import io.legado.app.utils.ImageFormatDetector
 import io.legado.app.utils.ImageUtils
 import io.legado.app.utils.MD5Utils
 import io.legado.app.utils.NetworkUtils
@@ -47,9 +48,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import splitties.init.appCtx
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
 import kotlin.math.abs
@@ -249,7 +252,12 @@ object BookHelp {
         concurrency: Int = AppConfig.threadCount,
     ) = coroutineScope {
         flowImages(bookChapter, content).onEachParallel(concurrency) { mSrc ->
-            saveImage(bookSource, book, mSrc, bookChapter)
+            // 预下载单张失败只记日志：一张图的异常不能打断整章的并行预下载
+            runCatching {
+                saveImage(bookSource, book, mSrc, bookChapter)
+            }.onFailure {
+                AppLog.put("${book.name} ${bookChapter.title} 图片预下载失败 $mSrc ${it.localizedMessage}")
+            }
         }.collect()
     }
 
@@ -289,26 +297,41 @@ object BookHelp {
                     source = bookSource,
                     coroutineContext = currentCoroutineContext(),
                 )
-                val bytes = analyzeUrl.getByteArrayAwait()
-                // 某些图片被加密，需要进一步解密
-                val decoded = runScriptWithContext {
-                    ImageUtils.decode(
-                        src,
-                        bytes,
-                        isCover = false,
-                        bookSource,
-                        book,
-                    )
-                }
-                if (decoded != null) {
-                    if (checkImage(decoded)) {
-                        writeImage(book, src, decoded)
-                    } else if (!book.isImage) {
-                        // 文本模式沿用旧策略：坏数据也写盘，下次打开直接快速失败，不再重复下载
-                        writeImage(book, src, decoded)
-                    } else {
+                if (ImageUtils.skipDecode(bookSource, isCover = false) &&
+                    !src.startsWith("data:", ignoreCase = true)
+                ) {
+                    // 无解密规则且非 data: 内联图：流式写盘，几十 MB 的大图不再整份字节进内存
+                    val response = analyzeUrl.getResponseAwait()
+                    response.use { resp ->
+                        writeImageFile(target, resp.body.byteStream())
+                    }
+                    if (book.isImage && target.length() > 0 && !validateImageFile(target)) {
                         // 漫画图片缓存会被阅读页当作有效数据直接解码，坏数据进去就是一张永久坏图
+                        target.delete()
                         AppLog.put("${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常")
+                    }
+                } else {
+                    val bytes = analyzeUrl.getByteArrayAwait()
+                    // 某些图片被加密，需要进一步解密
+                    val decoded = runScriptWithContext {
+                        ImageUtils.decode(
+                            src,
+                            bytes,
+                            isCover = false,
+                            bookSource,
+                            book,
+                        )
+                    }
+                    if (decoded != null) {
+                        if (checkImage(decoded)) {
+                            writeImage(book, src, decoded)
+                        } else if (!book.isImage) {
+                            // 文本模式沿用旧策略：坏数据也写盘，下次打开直接快速失败，不再重复下载
+                            writeImage(book, src, decoded)
+                        } else {
+                            // 漫画图片缓存会被阅读页当作有效数据直接解码，坏数据进去就是一张永久坏图
+                            AppLog.put("${book.name} ${chapter?.title} 图片 $src 下载错误 数据异常")
+                        }
                     }
                 }
             } finally {
@@ -360,6 +383,53 @@ object BookHelp {
             return false
         }
         return true
+    }
+
+    /**
+     * 流式写入：边下边写临时文件再改名，大图不再整份字节进内存。
+     * 已有内容时不覆盖，避免把好图换成坏图。
+     */
+    @Synchronized
+    fun writeImageFile(target: File, input: InputStream): Boolean {
+        if (target.length() > 0) {
+            return false
+        }
+        target.parentFile?.mkdirs()
+        val temp = File("${target.absolutePath}.tmp")
+        temp.outputStream().use { output ->
+            input.copyTo(output)
+        }
+        if (temp.length() == 0L) {
+            temp.delete()
+            return false
+        }
+        if (!temp.renameTo(target)) {
+            temp.delete()
+            return false
+        }
+        return true
+    }
+
+    /**
+     * 落盘后的图片有效性校验（流式下载无法先校验后写盘）：
+     * 能读出尺寸、是 SVG 或动画 WebP 即有效
+     */
+    fun validateImageFile(file: File): Boolean {
+        val op = BitmapFactory.Options()
+        op.inJustDecodeBounds = true
+        BitmapFactory.decodeFile(file.absolutePath, op)
+        if (op.outWidth >= 1 || op.outHeight >= 1) {
+            return true
+        }
+        if (SvgUtils.getSize(file.absolutePath) != null) {
+            return true
+        }
+        return runCatching {
+            FileInputStream(file).use { input ->
+                val header = ByteArray(ImageFormatDetector.HEADER_SIZE)
+                input.read(header) >= 12 && ImageFormatDetector.isAnimatedWebp(header)
+            }
+        }.getOrDefault(false)
     }
 
     @Synchronized
@@ -519,7 +589,9 @@ object BookHelp {
         op.inJustDecodeBounds = true
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, op)
         if (op.outWidth < 1 && op.outHeight < 1) {
-            return SvgUtils.getSize(ByteArrayInputStream(bytes)) != null
+            if (SvgUtils.getSize(ByteArrayInputStream(bytes)) != null) return true
+            // 动画 WebP 平台解码器读不出尺寸，但阅读页支持播放（ImageDecoder, API 28+），放行落盘
+            return ImageFormatDetector.isAnimatedWebp(bytes)
         }
         return true
     }

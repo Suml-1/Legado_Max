@@ -3,6 +3,7 @@ package io.legado.app.ui.book.read.page.entities.column
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
 import androidx.annotation.Keep
 import com.bumptech.glide.load.resource.gif.GifDrawable
@@ -34,13 +35,17 @@ data class ImageColumn(
 
     companion object {
         private val animationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /** 单列异步加载/重试次数上限：耗尽即停，重新排版产生新列时预算重置 */
+        private const val MAX_LOAD_ATTEMPTS = 3
     }
 
     override var textLine: TextLine = emptyTextLine
     @Volatile
-    private var gifDrawable: GifDrawable? = null
+    private var animatedDrawable: Drawable? = null
     @Volatile
-    private var gifLoadStarted = false
+    private var drawableLoadStarted = false
+    private var loadAttempts = 0
     private var attachedViewRef: WeakReference<ContentTextView>? = null
     private val drawableCallback = object : Drawable.Callback {
         override fun invalidateDrawable(who: Drawable) {
@@ -67,10 +72,10 @@ data class ImageColumn(
 
         if (isAnimated) {
             view.registerAnimatedColumn(this)
-            ensureGifDrawable(view, width, height.toInt().coerceAtLeast(1))
+            ensureAnimatedDrawable(view, width, height.toInt().coerceAtLeast(1))
         }
 
-        val drawable = gifDrawable
+        val drawable = animatedDrawable
         val bitmap = if (isAnimated && drawable != null) {
             null
         } else {
@@ -80,6 +85,11 @@ data class ImageColumn(
                 width,
                 height.toInt()
             )
+        }
+
+        //失败占位到了重试间隔就异步重下并刷新，坏图不再一坏到底（限频/限次防每帧重试）
+        if (ImageProvider.isErrorBitmap(bitmap) && ImageProvider.needsRetry(book, src)) {
+            retryLoad(view)
         }
 
         val rectF = if (textLine.isImage) {
@@ -116,12 +126,13 @@ data class ImageColumn(
     fun attachAnimatedView(view: ContentTextView) {
         if (!isAnimated) return
         attachedViewRef = WeakReference(view)
-        gifDrawable?.let { drawable ->
+        animatedDrawable?.let { drawable ->
             if (drawable.callback !== drawableCallback) {
                 drawable.callback = drawableCallback
             }
-            if (!drawable.isRunning) {
-                drawable.start()
+            when (drawable) {
+                is AnimatedImageDrawable -> if (!drawable.isRunning) drawable.start()
+                is GifDrawable -> if (!drawable.isRunning) drawable.start()
             }
         }
     }
@@ -130,20 +141,25 @@ data class ImageColumn(
         if (!isAnimated) return
         attachedViewRef?.clear()
         attachedViewRef = null
-        gifDrawable?.let { drawable ->
-            drawable.stop()
+        animatedDrawable?.let { drawable ->
+            when (drawable) {
+                is AnimatedImageDrawable -> drawable.stop()
+                is GifDrawable -> drawable.stop()
+            }
             if (drawable.callback === drawableCallback) {
                 drawable.callback = null
             }
         }
     }
 
-    private fun ensureGifDrawable(view: ContentTextView, width: Int, height: Int) {
-        if (!isAnimated || gifDrawable != null || gifLoadStarted) return
+    private fun ensureAnimatedDrawable(view: ContentTextView, width: Int, height: Int) {
+        if (!isAnimated || animatedDrawable != null || drawableLoadStarted) return
+        if (loadAttempts >= MAX_LOAD_ATTEMPTS) return
         val book = ReadBook.book ?: return
-        gifLoadStarted = true
+        drawableLoadStarted = true
+        loadAttempts++
         animationScope.launch {
-            val drawable = ImageProvider.getGifDrawable(
+            val drawable = ImageProvider.getAnimatedDrawable(
                 book = book,
                 src = src,
                 width = width,
@@ -151,15 +167,31 @@ data class ImageColumn(
                 bookSource = ReadBook.bookSource
             )
             if (drawable == null) {
-                gifLoadStarted = false
+                //API<28 的动画 WebP / 解码失败：置回未启动让后续帧用掉剩余预算
+                drawableLoadStarted = false
                 return@launch
             }
-            gifDrawable = drawable
-            gifLoadStarted = false
+            animatedDrawable = drawable
             view.post {
                 attachAnimatedView(view)
                 textLine.invalidateSelf()
                 view.postInvalidateOnAnimation()
+            }
+        }
+    }
+
+    private fun retryLoad(view: ContentTextView) {
+        if (loadAttempts >= MAX_LOAD_ATTEMPTS) return
+        loadAttempts++
+        val book = ReadBook.book ?: return
+        val viewRef = WeakReference(view)
+        animationScope.launch {
+            val loaded = ImageProvider.retryLoad(book, src, ReadBook.bookSource)
+            if (loaded) {
+                viewRef.get()?.let { v ->
+                    textLine.invalidateSelf()
+                    v.postInvalidateOnAnimation()
+                }
             }
         }
     }

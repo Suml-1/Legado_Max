@@ -531,9 +531,9 @@ class TextChapterLayout(
         val isBubble = ParagraphBubbleRenderer.isBubbleSrc(imgSrc)
         var style: String? = if (isBubble) "TEXT" else null
         var click: String? = if (isBubble) bubbleResult.click else null
-        var imgSize = ImageProvider.getImageSize(book, imgSrc, ReadBook.bookSource)
-        // 气泡 URL 走软件渲染，跳过 isGif 检测避免无意义判断
-        val isAnimated = if (isBubble) false else ImageProvider.isGif(book, imgSrc, ReadBook.bookSource)
+        var imgSize = safeImageSize(book, imgSrc)
+        // 气泡 URL 走软件渲染，跳过动图检测避免无意义判断
+        val isAnimated = if (isBubble) false else ImageProvider.isAnimated(book, imgSrc, ReadBook.bookSource)
         val urlMatcher = paramPattern.matcher(imgSrc)
         if (urlMatcher.find()) {
             var width: String? = null
@@ -570,6 +570,18 @@ class TextChapterLayout(
             imageStyle
         }
         return BodyImage(imgSrc, finalStyle, imgSize, click, isAnimated)
+    }
+
+    /**
+     * 排版期取图片尺寸：单张图下载失败只落占位尺寸（按可视区排出可重试的图列），
+     * 异常不外抛——一张坏图不能打断整章排版
+     */
+    private suspend fun safeImageSize(book: Book, src: String): Size {
+        return kotlin.runCatching {
+            ImageProvider.getImageSize(book, src, ReadBook.bookSource)
+        }.onFailure {
+            AppLog.put("图片尺寸获取失败，占位排版后可重试：$src\n${it.localizedMessage}")
+        }.getOrDefault(Size(visibleWidth, visibleHeight))
     }
 
     private fun onPageCompleted() {
@@ -686,8 +698,8 @@ class TextChapterLayout(
                     val urlMatcher = paramPattern.matcher(titleImg)
                     var click: String? = null
                     var style: String? = if (ParagraphBubbleRenderer.isBubbleSrc(titleImg)) "TEXT" else null
-                    var imgSize = ImageProvider.getImageSize(book, titleImg, ReadBook.bookSource)
-                    val isAnimated = ImageProvider.isGif(book, titleImg, ReadBook.bookSource)
+                    var imgSize = safeImageSize(book, titleImg)
+                    val isAnimated = ImageProvider.isAnimated(book, titleImg, ReadBook.bookSource)
                     if (urlMatcher.find()) {
                         var width: String? = null
                         val urlOptionStr = titleImg.substring(urlMatcher.end())
@@ -1046,8 +1058,8 @@ class TextChapterLayout(
                             listOfNotNull(urlOption["pclick"]?.takeIf { it.isNotBlank() }, urlOption["click"]?.takeIf { it.isNotBlank() }).firstOrNull()
                         }
                         val effectiveSrc = if (isForcedBubble) forcedBubbleSrc else source
-                        var imgSize = ImageProvider.getImageSize(book, effectiveSrc, ReadBook.bookSource)
-                        val isAnimated = if (isForcedBubble) false else ImageProvider.isGif(book, source, ReadBook.bookSource)
+                        var imgSize = safeImageSize(book, effectiveSrc)
+                        val isAnimated = if (isForcedBubble) false else ImageProvider.isAnimated(book, source, ReadBook.bookSource)
                         width?.let {
                             if (width.endsWith("%")) {
                                 width.dropLast(1).toIntOrNull()?.let { percentage ->
@@ -1114,8 +1126,8 @@ class TextChapterLayout(
                                 ),
                             )
                         } else {
-                            val imgSize = ImageProvider.getImageSize(book, source, ReadBook.bookSource)
-                            val isAnimated = ImageProvider.isGif(book, source, ReadBook.bookSource)
+                            val imgSize = safeImageSize(book, source)
+                            val isAnimated = ImageProvider.isAnimated(book, source, ReadBook.bookSource)
                             setTypeImage(
                                 book,
                                 source,
@@ -2283,7 +2295,7 @@ class TextChapterLayout(
                 if (!isBubble) {
                     ImageProvider.cacheImage(book, src, ReadBook.bookSource)
                 }
-                val isAnimated = if (isBubble) false else ImageProvider.isGif(book, src, ReadBook.bookSource)
+                val isAnimated = if (isBubble) false else ImageProvider.isAnimated(book, src, ReadBook.bookSource)
                 ImageColumn(
                     start = absStartX + xStart,
                     end = absStartX + xEnd,
