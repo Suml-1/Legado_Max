@@ -18,6 +18,15 @@
 | [e2e-testing-rules.md](./e2e-testing-rules.md)       | 内置 Web 服务改动的强制 E2E 三层验证：触发时机、接口/网页/App 端验收标准、失败路径要求、环境降级策略；操作命令在 architecture 手册                                                              | 改动 `web/`、`api/` 或网页前端（assets / modules/web）的行为后、声称完成前必读                                         |
 | [intent-payload-rules.md](./intent-payload-rules.md) | Intent/Bundle 大载荷 Binder 事务超限红线：超约 3.2 万字符禁止直传、`TransactionTooLargeException` 会 SIGKILL 前台进程（易被误当内存问题）、大文本走 `CodeEditLauncher` 内存中转、去回程都要收口 | 往 `putExtra` 放可能很大的文本/对象（编辑器、整源 JSON、调试响应、SVG/HTML）、排查"打开大内容就黑屏重启"时             |
 
+### 高风险业务链路
+
+| 文件 | 管什么 | 什么时候必须读 |
+| --- | --- | --- |
+| [js-engine-rules.md](./js-engine-rules.md) | Rhino 执行、取消、宿主桥接与异常 | 改书源 JS 入口、运行时或宿主接口前 |
+| [network-rules.md](./network-rules.md) | OkHttp / Cronet、超时与重试、响应所有权 | 改 HTTP 请求、下载、双栈回退或认证头前 |
+| [file-io-rules.md](./file-io-rules.md) | 流所有权、完整发布、失败保留旧数据 | 改文件缓存、备份、导入导出或迁移前 |
+| [web-service-security-rules.md](./web-service-security-rules.md) | 内嵌 HTTP / WebSocket 的暴露、鉴权、上传 | 改内嵌服务路由、上传、鉴权或监听前 |
+
 ### 工程配置参考（手册，非红线）
 
 > 以下文件是**工程配置参考 / 手册**，不是强制规范：内容随工程调整，不进入 Review 标尺。
@@ -53,11 +62,11 @@
 | 协程 / 异步                                          | ✅ coroutine-rules.md                                                           |
 | Room 数据层                                          | ✅ repository-rules.md                                                          |
 | Compose UI（结构/状态/性能/导航/可访问性/测试/迁移） | ✅ compose/ 共 8 文件                                                           |
-| JS 规则引擎（Rhino，书源规则执行）                   | ❌ 缺：线程模型、超时、JS 与 Java 交互的异常边界                                |
-| 网络层（Cronet / OkHttp 双栈）                       | ❌ 缺：双栈选择策略、超时/重试、响应解析线程                                    |
+| JS 规则引擎（Rhino，书源规则执行）                   | ✅ js-engine-rules.md                                                           |
+| 网络层（Cronet / OkHttp 双栈）                       | ✅ network-rules.md                                                             |
 | 全局单例（`ReadBook` / `CacheBook` / `AudioPlay`）   | ❌ 缺：线程安全、生命周期、状态持有红线                                         |
-| 文件存储 / IO（书目录、缓存目录）                    | ❌ 缺：原子写、IO 线程、文件句柄释放                                            |
-| 内嵌服务（NanoHTTPD / WebDAV）                       | ❌ 缺：端口、鉴权、安全边界                                                     |
+| 文件存储 / IO（书目录、缓存目录）                    | ✅ file-io-rules.md                                                             |
+| 内嵌服务（NanoHTTPD / NanoWSD）                      | ✅ web-service-security-rules.md                                                |
 | Web 服务验证（E2E 三层）                             | ✅ e2e-testing-rules.md（操作手册：docs/architecture/Web服务端到端测试方法.md） |
 | View / Compose 混用                                  | ⚠️ 部分覆盖（migration-review.md 只讲迁移方向；顶栏高度口径见 compose/theme-styles.md §7.7.6） |
 | 事件双轨（LiveEventBus vs `Channel<Event>`）         | ✅ live-event-bus-rules.md（§3 双轨选型裁决规则）                               |
@@ -87,6 +96,6 @@
 2. 新增规范文件后**必须登记到本索引**，不允许文件躺在目录里没人知道。
 3. 规则之间出现矛盾时，以本文件 §三速查表为最终裁决；速查表没覆盖的，提交 PR 讨论后先写进速查表再改规则。
 4. 补全优先级（缺项按此顺序补）：
-   - **P0**（线上事故高发区，优先）：JS 引擎、网络层、全局单例、文件存储
-   - **P1**：内嵌服务安全、View/Compose 长期混用边界
+   - **P0**（线上事故高发区，优先）：全局单例
+   - **P1**：View/Compose 长期混用边界
    - **P2**：后台任务服务、日志与 PII
