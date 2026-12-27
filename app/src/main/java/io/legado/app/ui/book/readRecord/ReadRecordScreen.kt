@@ -4,7 +4,6 @@ import io.legado.app.lib.theme.eInkGrayscale
 
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -41,7 +40,9 @@ import io.legado.app.help.glide.ImageLoader
 import io.legado.app.ui.book.readRecord.components.HeatmapCalendarBottomSheet
 import io.legado.app.ui.book.readRecord.components.HeatmapMode
 import io.legado.app.ui.book.readRecord.components.SummaryCard
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.AppPageTopBar
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import io.legado.app.ui.widget.components.swipe.SwipeActionContainer
@@ -75,7 +76,6 @@ fun ReadRecordScreen(
     var heatmapMode by remember { mutableStateOf(HeatmapMode.TIME) }
     val listState = rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val searchFieldColor = readRecordCardContainerColor()
 
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var pendingDeleteAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -316,36 +316,17 @@ fun ReadRecordScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            AnimatedVisibility(visible = showSearch) {
-                OutlinedTextField(
-                    value = state.searchKey ?: "",
-                    onValueChange = { viewModel.setSearchKey(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text(stringResource(R.string.rr_search_books)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (state.searchKey?.isNotEmpty() == true) {
-                            IconButton(onClick = { viewModel.setSearchKey("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.clear))
-                            }
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = searchFieldColor,
-                        unfocusedContainerColor = searchFieldColor,
-                        disabledContainerColor = searchFieldColor,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    singleLine = true,
-                )
-            }
+            AppSearchBar(
+                modifier = Modifier.padding(
+                    horizontal = AppDimens.searchBarHorizontalPadding,
+                    vertical = AppDimens.searchBarVerticalPadding,
+                ),
+                query = state.searchKey.orEmpty(),
+                onQueryChange = viewModel::setSearchKey,
+                hint = stringResource(R.string.rr_search_books),
+                visible = showSearch,
+                animateVisibility = true,
+            )
 
             if (state.isLoading) {
                 Box(

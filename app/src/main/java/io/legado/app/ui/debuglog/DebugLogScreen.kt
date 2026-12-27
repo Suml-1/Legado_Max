@@ -3,9 +3,6 @@ package io.legado.app.ui.debuglog
 import io.legado.app.lib.theme.eInkGrayscale
 
 import android.content.Intent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Cancel
@@ -38,10 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.constant.PreferKey
@@ -74,12 +66,12 @@ import io.legado.app.ui.debuglog.components.RssSourceEntityDisplay
 import io.legado.app.ui.debuglog.components.RssExecutionStatus
 import io.legado.app.ui.debuglog.components.FlowLogList
 import io.legado.app.ui.debuglog.components.FlowStageFilter
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageCardElevatedContainerColor
 import io.legado.app.ui.theme.pageHeaderContainerColor
-import io.legado.app.ui.theme.pageMutedIconTint
-import io.legado.app.ui.theme.pageSecondaryTextColor
 import io.legado.app.ui.debuglog.viewmodel.DebugLogViewModel
 import io.legado.app.ui.widget.components.AppPageTopBar
+import io.legado.app.ui.widget.components.AppSearchBar
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.legado.app.utils.putPrefBoolean
 import io.legado.app.utils.share
@@ -129,8 +121,6 @@ fun DebugLogScreen(
     val rssExecutionRecords by viewModel.rssExecutionRecords.collectAsState()
     val rssRuleRecords by viewModel.rssRuleRecords.collectAsState()
     val cardColor = pageCardElevatedContainerColor()
-    val secondaryTextColor = pageSecondaryTextColor()
-    val mutedIconTint = pageMutedIconTint()
     val menuItemColors = MenuDefaults.itemColors(
         textColor = MaterialTheme.colorScheme.onSurface,
         leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -297,53 +287,18 @@ fun DebugLogScreen(
                     },
                 )
 
-                // 搜索框（可展开/收起）
-                AnimatedVisibility(
+                AppSearchBar(
+                    modifier = Modifier.padding(
+                        horizontal = AppDimens.searchBarHorizontalPadding,
+                        vertical = AppDimens.searchBarVerticalPadding,
+                    ),
+                    query = searchQuery.orEmpty(),
+                    onQueryChange = { viewModel.setSearchQuery(it.ifBlank { null }) },
+                    hint = stringResource(R.string.search),
                     visible = showSearch,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    OutlinedTextField(
-                        value = searchQuery ?: "",
-                        onValueChange = { viewModel.setSearchQuery(it.ifBlank { null }) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        placeholder = { Text("搜索日志内容...") },
-                        leadingIcon = {
-                            Icon(Icons.Default.Search, contentDescription = null)
-                        },
-                        trailingIcon = {
-                            if (!searchQuery.isNullOrBlank()) {
-                                IconButton(onClick = { viewModel.setSearchQuery(null) }) {
-                                    Icon(Icons.Default.Close, contentDescription = "清除")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            imeAction = ImeAction.Search,
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onSearch = {
-                                viewModel.setSearchQuery(searchQuery)
-                            },
-                        ),
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = cardColor,
-                            unfocusedContainerColor = cardColor,
-                            disabledContainerColor = cardColor,
-                            focusedIndicatorColor = MaterialTheme.colorScheme.primary,
-                            unfocusedIndicatorColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                            focusedPlaceholderColor = secondaryTextColor,
-                            unfocusedPlaceholderColor = secondaryTextColor,
-                            focusedLeadingIconColor = mutedIconTint,
-                            unfocusedLeadingIconColor = mutedIconTint,
-                            focusedTrailingIconColor = mutedIconTint,
-                            unfocusedTrailingIconColor = mutedIconTint,
-                        ),
-                    )
-                }
+                    animateVisibility = true,
+                    onSearch = { viewModel.setSearchQuery(searchQuery) },
+                )
             }
         },
     ) { paddingValues ->

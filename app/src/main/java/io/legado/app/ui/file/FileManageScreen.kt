@@ -30,6 +30,7 @@ import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import androidx.compose.foundation.layout.navigationBarsPadding
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
 
@@ -103,10 +104,13 @@ fun FileManageScreen(
                 }
                 // 搜索栏
                 AppSearchBar(
+                    modifier = Modifier.padding(
+                        horizontal = AppDimens.searchBarHorizontalPadding,
+                        vertical = AppDimens.searchBarVerticalPadding,
+                    ),
                     query = searchQuery,
                     onQueryChange = { viewModel.updateSearchQuery(it) },
                     hint = "${stringResource(R.string.screen)} • ${stringResource(R.string.file_manage)}",
-                    showClearButton = false
                 )
             }
         }

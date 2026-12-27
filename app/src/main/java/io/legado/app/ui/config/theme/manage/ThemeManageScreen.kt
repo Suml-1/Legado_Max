@@ -32,6 +32,7 @@ import io.legado.app.ui.config.widget.ConfigTab
 import io.legado.app.ui.config.widget.DayNightPager
 import io.legado.app.ui.config.widget.ImportFromClipboardAction
 import io.legado.app.ui.config.widget.rememberSharedConfigManageState
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.VerticalScrollbar
 
@@ -127,6 +128,10 @@ fun ThemeManageScreen(
                 .padding(contentPadding),
         ) {
             AppSearchBar(
+                modifier = Modifier.padding(
+                    horizontal = AppDimens.searchBarHorizontalPadding,
+                    vertical = AppDimens.searchBarVerticalPadding,
+                ),
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 hint = stringResource(R.string.search),

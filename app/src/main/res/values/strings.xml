@@ -314,7 +314,9 @@
     <string name="bookshelf_management">Bookshelf management</string>
     <string name="clear_bookshelf_s">It will delete all books. Be careful,please.</string>
     <string name="search_book_source">Search book sources</string>
+    <string name="search_book_source_name_or_url">Search book source name or URL</string>
     <string name="search_rss_source">Search RSS sources</string>
+    <string name="search_rss_source_name_or_url">Search RSS source name or URL</string>
     <string name="search_book_source_num">Search( %d sources in total)</string>
     <string name="chapter_list_size">Chapters(%d)</string>
     <string name="text_bold">Bold</string>
@@ -2014,6 +2016,7 @@
     <!-- Cover Gallery -->
     <string name="import_zip">Import zip</string>
     <string name="cover_gallery">Cover Gallery</string>
+    <string name="search_cover_group">Search groups</string>
     <string name="cover_gallery_summary">Manage group cover gallery, can be set as global default cover source</string>
 
     <!-- Read Record Screen -->

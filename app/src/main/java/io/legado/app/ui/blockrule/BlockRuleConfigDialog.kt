@@ -90,6 +90,8 @@ import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.theme.pageSecondaryTextColor
 import io.legado.app.ui.theme.pageAccentColor
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
+
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.model.blockrule.BlockRule
 import io.legado.app.model.blockrule.BlockRuleGroupStore
 import io.legado.app.model.blockrule.BlockRuleStore
@@ -1354,12 +1356,11 @@ private fun BookSourceSelectorDialog(
             } else {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // 搜索框
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("搜索书源名称或URL") },
-                        singleLine = true,
+                    AppSearchBar(
                         modifier = Modifier.fillMaxWidth(),
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        hint = stringResource(R.string.search_book_source_name_or_url),
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -1546,12 +1547,11 @@ private fun RssSourceSelectorDialog(
             } else {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // 搜索框
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("搜索订阅源名称或URL") },
-                        singleLine = true,
+                    AppSearchBar(
                         modifier = Modifier.fillMaxWidth(),
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        hint = stringResource(R.string.search_rss_source_name_or_url),
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))

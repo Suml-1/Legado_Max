@@ -24,8 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +47,7 @@ import io.legado.app.ui.book.cacheSelector.components.BookCacheItemCard
 import io.legado.app.ui.theme.pageAccentColor
 import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.widget.components.AppPageTopBar
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import io.legado.app.utils.ConvertUtils
@@ -176,14 +175,15 @@ fun BookCacheSelectorScreen(
                 ) {
                     // 汇总条
                     item {
-                        if (searchVisible || searchKey.isNotEmpty()) {
-                            BookCacheSearchField(
-                                query = searchKey,
-                                onQueryChange = { searchKey = it },
-                                accentColor = accentColor
-                            )
-                            Spacer(Modifier.height(8.dp))
-                        }
+                        AppSearchBar(
+                            modifier = Modifier,
+                            query = searchKey,
+                            onQueryChange = { searchKey = it },
+                            hint = stringResource(R.string.action_search),
+                            visible = searchVisible || searchKey.isNotEmpty(),
+                            animateVisibility = true,
+                        )
+                        Spacer(Modifier.height(8.dp))
                         SummaryBar(
                             selectedCount = selectedCount,
                             totalSize = totalSelectedSize
@@ -254,32 +254,6 @@ fun BookCacheSelectorScreen(
             }
         }
     }
-}
-
-@Composable
-private fun BookCacheSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    accentColor: Color
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium,
-        leadingIcon = {
-            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
-        },
-        placeholder = {
-            Text(stringResource(R.string.action_search))
-        },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = accentColor,
-            focusedLeadingIconColor = accentColor,
-            cursorColor = accentColor
-        )
-    )
 }
 
 @Composable

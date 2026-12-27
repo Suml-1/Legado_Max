@@ -307,9 +307,13 @@ fun CacheManageScreen(
             )
             if (state.searching && !showStats) {
                 AppSearchBar(
+                    modifier = Modifier.padding(
+                        horizontal = AppDimens.searchBarHorizontalPadding,
+                        vertical = AppDimens.searchBarVerticalPadding,
+                    ),
                     query = state.searchKey,
                     onQueryChange = cacheViewModel::setSearchKey,
-                    hint = stringResource(R.string.action_search)
+                    hint = stringResource(R.string.action_search),
                 )
             }
             if (showStats) {
