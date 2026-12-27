@@ -236,14 +236,16 @@ private fun ApiCatalogContent(
 
         // 搜索框固定在 Tab 下方，不随列表滚动，点击搜索图标即可见
         AppSearchBar(
-            modifier = Modifier.padding(horizontal = AppDimens.searchBarHorizontalPadding),
+            modifier = Modifier.padding(
+                horizontal = AppDimens.searchBarHorizontalPadding,
+                vertical = AppDimens.searchBarVerticalPadding,
+            ),
             query = searchKey,
             onQueryChange = onSearchKeyChange,
             hint = stringResource(R.string.action_search),
             visible = showSearchField,
             animateVisibility = true,
         )
-        Spacer(Modifier.height(4.dp))
 
         val listState = rememberLazyListState()
         // Tab 切换后回到列表顶部，避免在残留在旧列表深处的滚动位置

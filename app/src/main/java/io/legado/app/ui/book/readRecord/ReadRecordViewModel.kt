@@ -57,7 +57,6 @@ data class ReadRecordUiState(
     val latestRecords: List<ReadRecord> = emptyList(),
     val readTimeRecords: List<ReadRecord> = emptyList(),
     val selectedDate: LocalDate? = null,
-    val searchKey: String? = null,
     val dailyReadCounts: Map<LocalDate, Int> = emptyMap(),
     val dailyReadTimes: Map<LocalDate, Long> = emptyMap(),
     val isSelectionMode: Boolean = false,
@@ -115,6 +114,9 @@ class ReadRecordViewModel : ViewModel() {
     private val _enableReadRecord = MutableStateFlow(AppConfig.enableReadRecord)
     val enableReadRecord = _enableReadRecord.asStateFlow()
     private val _searchKey = MutableStateFlow("")
+
+    /** 搜索框输入态：直连输入事件，不经由带库查询的 uiState，避免输入回显滞后导致光标跳动 */
+    val searchKey: StateFlow<String> = _searchKey.asStateFlow()
     private val _selectedDate = MutableStateFlow<LocalDate?>(null)
     private val _isSelectionMode = MutableStateFlow(false)
     private val _selectedRecords = MutableStateFlow<Set<RecordIdentity>>(emptySet())
@@ -365,7 +367,6 @@ class ReadRecordViewModel : ViewModel() {
             latestRecords = records,
             readTimeRecords = records.sortedByDescending { it.readTime },
             selectedDate = selectedDate,
-            searchKey = filter.query,
             dailyReadCounts = dailyReadCounts,
             dailyReadTimes = dailyReadTimes,
             isSelectionMode = extra.isSelectionMode,

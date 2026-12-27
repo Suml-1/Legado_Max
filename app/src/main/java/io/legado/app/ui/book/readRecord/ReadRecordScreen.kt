@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.legado.app.R
 import io.legado.app.data.entities.readRecord.ReadRecord
@@ -68,6 +69,7 @@ fun ReadRecordScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val state by viewModel.uiState.collectAsState()
+    val searchKey by viewModel.searchKey.collectAsStateWithLifecycle()
     val displayMode by viewModel.displayMode.collectAsState()
     val enableReadRecord by viewModel.enableReadRecord.collectAsState()
     var showSearch by remember { mutableStateOf(false) }
@@ -321,7 +323,7 @@ fun ReadRecordScreen(
                     horizontal = AppDimens.searchBarHorizontalPadding,
                     vertical = AppDimens.searchBarVerticalPadding,
                 ),
-                query = state.searchKey.orEmpty(),
+                query = searchKey,
                 onQueryChange = viewModel::setSearchKey,
                 hint = stringResource(R.string.rr_search_books),
                 visible = showSearch,

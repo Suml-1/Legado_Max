@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.legado.app.R
 import io.legado.app.ui.book.cacheSelector.components.BookCacheItemCard
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageAccentColor
 import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.widget.components.AppPageTopBar
@@ -170,20 +171,25 @@ fun BookCacheSelectorScreen(
             is BookCacheSelectorUiState.Idle -> {
                 LazyColumn(
                     modifier = Modifier.padding(paddingValues),
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 16.dp + navigationBarBottomInset),
+                    contentPadding = PaddingValues(
+                        top = AppDimens.searchBarVerticalPadding,
+                        bottom = 16.dp + navigationBarBottomInset,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // 汇总条
                     item {
                         AppSearchBar(
-                            modifier = Modifier,
+                            modifier = Modifier.padding(
+                                horizontal = AppDimens.searchBarHorizontalPadding,
+                                vertical = AppDimens.searchBarVerticalPadding,
+                            ),
                             query = searchKey,
                             onQueryChange = { searchKey = it },
                             hint = stringResource(R.string.action_search),
                             visible = searchVisible || searchKey.isNotEmpty(),
                             animateVisibility = true,
                         )
-                        Spacer(Modifier.height(8.dp))
                         SummaryBar(
                             selectedCount = selectedCount,
                             totalSize = totalSelectedSize

@@ -1529,6 +1529,7 @@
     <string name="agree">同意</string>
     <string name="refuse">拒绝</string>
     <string name="file_manage">文件管理</string>
+    <string name="search_file">搜索文件</string>
     <string name="file_manage_summary">管理私有文件夹的文件</string>
     <string name="copy_current_path">复制当前路径</string>
     <string name="create_folder">创建文件夹</string>

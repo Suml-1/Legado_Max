@@ -1286,6 +1286,7 @@
     <string name="agree">同意</string>
     <string name="refuse">拒絕</string>
     <string name="file_manage">文件管理</string>
+    <string name="search_file">搜尋檔案</string>
     <string name="file_manage_summary">管理私有文件夾的文件</string>
     <string name="create_folder">創建文件夾</string>
     <string name="allow_drop_down_refresh">允許下拉刷新</string>
