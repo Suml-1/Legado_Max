@@ -305,17 +305,17 @@ fun CacheManageScreen(
                     }
                 }
             )
-            if (state.searching && !showStats) {
-                AppSearchBar(
-                    modifier = Modifier.padding(
-                        horizontal = AppDimens.searchBarHorizontalPadding,
-                        vertical = AppDimens.searchBarVerticalPadding,
-                    ),
-                    query = state.searchKey,
-                    onQueryChange = cacheViewModel::setSearchKey,
-                    hint = stringResource(R.string.action_search),
-                )
-            }
+            AppSearchBar(
+                modifier = Modifier.padding(
+                    horizontal = AppDimens.searchBarHorizontalPadding,
+                    vertical = AppDimens.searchBarVerticalPadding,
+                ),
+                query = state.searchKey,
+                onQueryChange = cacheViewModel::setSearchKey,
+                hint = stringResource(R.string.action_search),
+                visible = state.searching && !showStats,
+                animateVisibility = true,
+            )
             if (showStats) {
                 StorageStatsTab(
                     items = storageItems,

@@ -1515,6 +1515,7 @@
     <string name="agree">Agree</string>
     <string name="refuse">Refuse</string>
     <string name="file_manage">File management</string>
+    <string name="search_file">Search files</string>
     <string name="file_manage_summary">Managing files in the application\'s private folder</string>
     <string name="copy_current_path">Copy current path</string>
     <string name="create_folder">Create Folder</string>

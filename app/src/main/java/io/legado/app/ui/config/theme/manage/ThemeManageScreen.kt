@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -16,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +58,7 @@ fun ThemeManageScreen(
 ) {
     val state = rememberSharedConfigManageState()
     var searchQuery by remember { mutableStateOf("") }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
     val allItems by viewModel.items.collectAsState()
     val editDraft by viewModel.editDraft.collectAsState()
     val appliedThemeTemplate = stringResource(R.string.applied_theme_config)
@@ -94,6 +100,12 @@ fun ThemeManageScreen(
         onBackClick = onBackClick,
         onExitMultiSelect = state::exitMultiSelect,
         actions = {
+            IconButton(onClick = { showSearch = !showSearch }) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = stringResource(R.string.search),
+                )
+            }
             ImportFromClipboardAction(viewModel::importFromClipboard)
         },
         multiSelectActions = {
@@ -135,6 +147,8 @@ fun ThemeManageScreen(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 hint = stringResource(R.string.search),
+                visible = showSearch && !state.isMultiSelectMode,
+                animateVisibility = true,
             )
             DayNightPager(
                 state = state,
