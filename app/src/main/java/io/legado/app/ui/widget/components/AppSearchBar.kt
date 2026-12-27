@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import io.legado.app.R
 import io.legado.app.ui.theme.AppAnimationSpecs
 import io.legado.app.ui.theme.AppDimens
@@ -146,7 +147,7 @@ fun AppSearchBar(
 }
 
 private fun searchBarEnterTransition(): EnterTransition {
-    val spec = tween<Int>(
+    val spec = tween<IntSize>(
         durationMillis = AppAnimationSpecs.StandardDurationMillis,
         easing = AppAnimationSpecs.StandardEasing,
     )
@@ -158,7 +159,7 @@ private fun searchBarEnterTransition(): EnterTransition {
 }
 
 private fun searchBarExitTransition(): ExitTransition {
-    val spec = tween<Int>(
+    val spec = tween<IntSize>(
         durationMillis = AppAnimationSpecs.StandardDurationMillis,
         easing = AppAnimationSpecs.StandardEasing,
     )
