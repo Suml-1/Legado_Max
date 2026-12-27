@@ -303,10 +303,12 @@ object BookHelp {
                 if (ImageUtils.skipDecode(bookSource, isCover = false) &&
                     !src.startsWith("data:", ignoreCase = true)
                 ) {
-                    // 无解密规则且非 data: 内联图：流式写盘，几十 MB 的大图不再整份字节进内存
-                    val response = analyzeUrl.getResponseAwait()
-                    response.use { resp ->
-                        writeImageFile(target, resp.body.byteStream())
+                    // 无解密规则且非 data: 内联图：流式写盘，几十 MB 的大图不再整份字节进内存。
+                    // 不能用 getResponseAwait()：src 带 js 选项时（如 http:15,{js:dpurl()}）解析后的
+                    // 实际 URL 可能是 data:，OkHttp 不支持该 scheme；getInputStreamAwait() 内置
+                    // data: base64 短路，http 时仍是响应流
+                    analyzeUrl.getInputStreamAwait().use { input ->
+                        writeImageFile(target, input)
                     }
                     if (book.isImage && target.length() > 0 && !validateImageFile(target)) {
                         // 漫画图片缓存会被阅读页当作有效数据直接解码，坏数据进去就是一张永久坏图
