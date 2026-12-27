@@ -99,6 +99,13 @@ class HelpSearchDialog : BaseDialogFragment(R.layout.dialog_help_search) {
         binding.toolBar.setTitleTextColor(contentColor)
         binding.toolBar.setSubtitleTextColor(contentColor)
         binding.toolBar.inflateMenu(R.menu.dialog_help_search)
+        // 该菜单与源规则搜索共用，帮助搜索只需要关闭；移除无关项后 Toolbar 也不会再生成“更多”按钮
+        listOf(
+            R.id.menu_expand_all,
+            R.id.menu_collapse_all,
+            R.id.menu_copy_source_urls,
+            R.id.menu_export_sources,
+        ).forEach { binding.toolBar.menu.removeItem(it) }
         binding.toolBar.menu.applyTint(requireContext(), Theme.Auto, contentColor)
         binding.toolBar.post { tintToolbarTextAndIcons(contentColor) }
         binding.toolBar.setOnMenuItemClickListener { menuItem ->
