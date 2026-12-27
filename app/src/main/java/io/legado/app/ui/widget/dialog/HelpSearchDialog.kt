@@ -10,6 +10,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.ImageButton
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.setFragmentResult
@@ -18,6 +19,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
+import io.legado.app.constant.Theme
 import io.legado.app.data.repository.debug.DebugEventCenter
 import io.legado.app.databinding.DialogHelpSearchBinding
 import io.legado.app.databinding.ItemHelpSearchHeaderBinding
@@ -27,6 +29,7 @@ import io.legado.app.lib.theme.primaryColor
 import io.legado.app.model.debug.DebugCategory
 import io.legado.app.model.debug.DebugEvent
 import io.legado.app.model.debug.DebugLevel
+import io.legado.app.ui.widget.resolveTopBarContentColor
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.viewbindingdelegate.viewBinding
@@ -87,9 +90,17 @@ class HelpSearchDialog : BaseDialogFragment(R.layout.dialog_help_search) {
 
     override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
         binding.toolBar.setBackgroundColor(primaryColor)
+        // 顶栏底色是动态主色，标题与菜单图标必须按它的亮度取色；
+        // 只靠 Toolbar 主题的 actionBarStyle 会沿用弹窗默认主题，白天主题下取成深色
+        val contentColor = resolveTopBarContentColor(
+            requireContext(), Theme.Auto, primaryColor
+        )
         binding.toolBar.title = getString(R.string.help_search)
+        binding.toolBar.setTitleTextColor(contentColor)
+        binding.toolBar.setSubtitleTextColor(contentColor)
         binding.toolBar.inflateMenu(R.menu.dialog_help_search)
-        binding.toolBar.menu.applyTint(requireContext())
+        binding.toolBar.menu.applyTint(requireContext(), Theme.Auto, contentColor)
+        binding.toolBar.post { tintToolbarTextAndIcons(contentColor) }
         binding.toolBar.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 R.id.menu_close -> {
@@ -106,6 +117,26 @@ class HelpSearchDialog : BaseDialogFragment(R.layout.dialog_help_search) {
         setupSearchInput()
 
         loadDocsAsync()
+    }
+
+    /**
+     * 统一给 Toolbar 内的标题、菜单文字与图标着色。
+     * 菜单 applyTint 只处理菜单项图标，overflow 按钮与 action 文字仍跟随 Toolbar 主题，
+     * 需在视图建好后递归补色，避免与标题不同色。
+     */
+    private fun tintToolbarTextAndIcons(contentColor: Int) {
+        fun tintView(view: View) {
+            when (view) {
+                is TextView -> view.setTextColor(contentColor)
+                is ImageButton -> view.setColorFilter(contentColor)
+                is ViewGroup -> {
+                    for (index in 0 until view.childCount) {
+                        tintView(view.getChildAt(index))
+                    }
+                }
+            }
+        }
+        tintView(binding.toolBar)
     }
 
     private fun setupSearchInput() {
