@@ -6,7 +6,8 @@ import io.legado.app.R
 import io.legado.app.constant.BookType
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.help.book.CacheBookManifest
+import io.legado.app.domain.model.CacheBookInfo
+import io.legado.app.domain.model.CacheBookItem
 
 /**
  * 缓存管理的书目分类：书籍 / 音频 / 视频 / 漫画（与参考分支的四个 Tab 一致）
@@ -28,21 +29,16 @@ enum class CacheManageMode(
 /** 章节弹窗的筛选条件 */
 enum class CacheChapterFilter { ALL, CACHED, UNCACHED }
 
-/**
- * 一本书在当前分类下的缓存概况
- * @param totalChapterCount 0 表示章节列表未知（目录尚未加载过）
- * @param inBookshelf 书是否还在书架；不在书架但缓存还在时，卡片提供"加入书架"
- */
-@Immutable
-data class CacheBookItem(
-    val book: Book,
-    val mode: CacheManageMode,
-    val cachedCount: Int,
-    val totalChapterCount: Int,
-    val storageSizeBytes: Long = 0L,
-    val storageCalculated: Boolean = false,
-    val manifest: CacheBookManifest? = null,
-    val inBookshelf: Boolean = true
+/** 旧的操作入口按 Book 定位缓存；只提供标识，写库和刷新清单时必须重新取完整实体。 */
+internal fun CacheBookInfo.toActionBook() = Book(
+    bookUrl = bookUrl,
+    name = name,
+    author = author,
+    type = type,
+    origin = origin,
+    originName = originName,
+    coverUrl = coverUrl,
+    totalChapterNum = totalChapterNum,
 )
 
 /** 章节弹窗里的一项 */

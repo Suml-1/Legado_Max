@@ -10,17 +10,18 @@ import io.legado.app.constant.BookType
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
+import io.legado.app.data.repository.cacheCatalog
+import io.legado.app.domain.gateway.CacheCatalogGateway
+import io.legado.app.domain.model.CacheBookItem
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.CacheBookManifest
 import io.legado.app.help.book.CacheManifestHelper
-import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isMedia
-import io.legado.app.help.book.isNotShelf
-import io.legado.app.help.book.isType
 import io.legado.app.help.book.isVideo
 import io.legado.app.help.book.removeType
 import io.legado.app.help.exoplayer.ExoPlayerHelper
+import io.legado.app.help.storage.StorageCalculator
 import io.legado.app.model.CacheBook
 import io.legado.app.utils.ConvertUtils
 import io.legado.app.utils.FileUtils
@@ -30,10 +31,7 @@ import io.legado.app.utils.normalizeFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +42,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 缓存管理页 ViewModel：按书目分类列出"有缓存的书"，并对缓存做增删/上传/使用
@@ -60,6 +57,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class CacheManageViewModel(
     private val cacheTaskStarter: CacheTaskStarter = CacheTaskStarter { _, _ -> 0 },
+    private val catalog: CacheCatalogGateway = cacheCatalog,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CacheManageUiState())
@@ -74,40 +72,35 @@ class CacheManageViewModel(
 
     private var loadJob: Job? = null
     private var chapterJob: Job? = null
-    private var sizeJob: Job? = null
-
-    /** 每本书最近一次单行重算的时刻，用于节流缓存任务进度事件 */
+    private val itemJobs = mutableMapOf<String, Job>()
+    private val pendingRefresh = mutableSetOf<String>()
     private val itemRefreshAt = hashMapOf<String, Long>()
 
-    /**
-     * 本次加载读到的清单（bookUrl -> 清单）
-     *
-     * 逐本读文件或反复扫目录会把列表拖慢；清单本身按缓存进度会被重写，
-     * 重算某一行时顺手更新它对应的那条，避免拿着旧清单去对齐地址
-     */
-    private val manifestCache = ConcurrentHashMap<String, CacheBookManifest>()
+    /** 进入统计页时才核对版本，避免下载进度事件反复启动九类统计。 */
+    var bookRevision = 0L
+        private set
 
-    /**
-     * 已算好的每本缓存概况（bookUrl -> 已缓存章节数 to 占用），切分类/重进页面不重复扫盘
-     *
-     * 两阶段加载的批次在 IO 线程写、缓存任务进度事件在主线程写，必须是并发安全的容器
-     */
-    private val computedByBookUrl = ConcurrentHashMap<String, Pair<Int, Long>>()
+    private fun markBooksChanged() {
+        bookRevision++
+        StorageCalculator.invalidateBookCache()
+    }
+
+    /** 当前分类未过滤的全量列表，搜索只在内存里筛它。 */
+    private var allItems: List<CacheBookItem> = emptyList()
 
     init {
         load()
     }
 
-    /**
-     * 切换分类并重新加载
-     */
     fun switchMode(mode: CacheManageMode) {
-        if (mode == _uiState.value.mode && _uiState.value.items.isNotEmpty()) return
-        load(mode)
+        if (mode != _uiState.value.mode) load(mode)
     }
 
-    /** 当前分类未过滤的全量列表，搜索只在内存里筛它 */
-    private var allItems: List<CacheBookItem> = emptyList()
+    /** 手动刷新同时校准章节总数、缓存清单和磁盘占用。 */
+    fun refresh() {
+        markBooksChanged()
+        load(force = true)
+    }
 
     /** 搜索当前分类的书（书名/作者/书源） */
     fun setSearchKey(key: String) {
@@ -129,28 +122,30 @@ class CacheManageViewModel(
      * 只筛内存里的 allItems：每次输入都重新查库、扫缓存目录会把搜索框拖卡
      */
     private fun applyFilter() {
-        val key = _uiState.value.searchKey.trim()
-        val items = if (key.isEmpty()) {
-            allItems
-        } else {
-            allItems.filter { it.matchesKey(key) }
-        }
-        _uiState.update { it.copy(items = items) }
+        _uiState.update { it.copy(items = filtered(it.searchKey), loading = false) }
     }
 
-    fun load(mode: CacheManageMode = _uiState.value.mode) {
+    private fun filtered(key: String): List<CacheBookItem> {
+        val trimmed = key.trim()
+        return if (trimmed.isEmpty()) allItems else allItems.filter { it.matchesKey(trimmed) }
+    }
+
+    private fun load(mode: CacheManageMode = _uiState.value.mode, force: Boolean = false) {
         loadJob?.cancel()
-        sizeJob?.cancel()
-        _uiState.update { it.copy(mode = mode, loading = true, error = null) }
+        itemJobs.values.forEach { it.cancel() }
+        itemJobs.clear()
+        pendingRefresh.clear()
+        val snapshot = catalog.snapshot(mode.bookType)
+        allItems = snapshot.orEmpty()
+        _uiState.update {
+            it.copy(mode = mode, loading = snapshot == null, items = filtered(it.searchKey), error = null)
+        }
         loadJob = viewModelScope.launch {
             try {
-                // 第一阶段只拿书单与章节数（一次 group by），先把书名显示出来
-                val items = withContext(Dispatchers.IO) { loadItems(mode) }
-                allItems = items
-                applyFilter()
-                _uiState.update { it.copy(loading = false) }
-                // 第二阶段并行补"已缓存章节数 + 占用"，算完一批刷一批
-                fillCacheInfo()
+                catalog.load(mode.bookType, force).collect { items ->
+                    allItems = items
+                    applyFilter()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -160,205 +155,11 @@ class CacheManageViewModel(
         }
     }
 
-    /**
-     * 逐批并行补缓存概况（已缓存章节数 + 占用）
-     *
-     * 单本要遍历一遍缓存目录（大视频书上千个分片），串行算会让列表从第一本卡到最后一本；
-     * 这里每批并行算，算完一批刷一批，书名在第一阶段就已经显示出来了
-     */
-    private fun fillCacheInfo() {
-        sizeJob?.cancel()
-        val mode = _uiState.value.mode
-        sizeJob = viewModelScope.launch {
-            allItems.filterNot { it.storageCalculated }
-                .chunked(CACHE_INFO_BATCH_SIZE)
-                .forEach { batch ->
-                    if (_uiState.value.mode != mode) return@launch
-                    val infos = withContext(Dispatchers.IO) {
-                        coroutineScope {
-                            batch.map { item ->
-                                async { item.book.bookUrl to calcCacheInfo(item) }
-                            }.awaitAll()
-                        }
-                    }
-                    val byUrl = infos.toMap()
-                    byUrl.forEach { (bookUrl, info) -> computedByBookUrl[bookUrl] = info }
-                    allItems = allItems.map { item ->
-                        val info = byUrl[item.book.bookUrl]
-                        if (info == null) {
-                            item
-                        } else {
-                            item.copy(
-                                cachedCount = info.first,
-                                storageSizeBytes = info.second,
-                                storageCalculated = true,
-                            )
-                        }
-                    }
-                    applyFilter()
-                }
-        }
-    }
-
-    /**
-     * 单本书的缓存概况：已缓存章节数 + 目录占用
-     *
-     * 一次遍历目录同时得到两者：分开算会把同一棵目录树走两遍
-     */
-    private fun calcCacheInfo(item: CacheBookItem): Pair<Int, Long> {
-        val book = item.book
-        val dir = cacheDirOf(book, item.manifest)
-        if (!dir.exists()) return 0 to 0L
-        var size = 0L
-        var chapterFiles = 0
-        dir.walkTopDown().forEach { file ->
-            if (file.isFile) {
-                size += file.length()
-                if (file.extension == "nb") chapterFiles++
-            }
-        }
-        val cachedCount = if (item.mode.isMedia) {
-            var count = countCachedMediaChapters(book, item.manifest)
-            // 清单功能之前缓存的老书地址不可知，只有一章时按缓存内容反推
-            if (count == 0 && item.totalChapterCount == 1) {
-                if (CacheManifestHelper.recoverLegacyMediaUrl(book) != null) {
-                    count = countCachedMediaChapters(book, item.manifest)
-                }
-            }
-            count
-        } else {
-            // 文本/漫画一章一个 .nb 文件，直接数文件比逐章比对便宜得多
-            chapterFiles
-        }
-        val total = item.totalChapterCount.takeIf { it > 0 } ?: cachedCount
-        return cachedCount.coerceAtMost(total) to size
-    }
-
-    private suspend fun loadItems(mode: CacheManageMode): List<CacheBookItem> {
-        val books = appDb.bookDao.all
-            .filter { !it.isLocal && it.isType(mode.bookType) }
-        val manifests = CacheManifestHelper.listManifests()
-        // 清单只读一遍，之后的逐本查询都走内存，避免每本书都去扫一遍缓存目录
-        manifestCache.clear()
-        manifestCache.putAll(manifests.associateBy { it.bookUrl })
-        // 章节总数一次查全，不要逐本读章节表
-        val chapterCounts = appDb.bookChapterDao.getChapterCounts()
-            .associate { it.bookUrl to it.count }
-        val items = books.mapTo(mutableListOf()) { book ->
-            buildItem(book, mode, manifestCache[book.bookUrl], chapterCounts[book.bookUrl])
-        }
-        // 缓存还在、书籍记录已删除的：靠清单列出来，卡片上提供"加入书架"
-        val bookUrls = books.mapTo(hashSetOf()) { it.bookUrl }
-        manifests.asSequence()
-            .filter { !bookUrls.contains(it.bookUrl) }
-            .filter { it.type and mode.bookType > 0 }
-            .forEach { items.add(buildItemFromManifest(it, mode)) }
-        return items.sortedByDescending { it.book.durChapterTime }
-    }
-
-    /**
-     * 列表项只算"总章节数 + 已缓存章节数"，不把整张章节表读出来
-     *
-     * 大书动辄上千章，逐本读章节表再逐章对缓存，会让加载时间随书量线性变慢；
-     * 章节明细留给章节弹窗按需加载
-     */
-    private fun buildItem(
-        book: Book,
-        mode: CacheManageMode,
-        manifest: CacheBookManifest?,
-        chapterCount: Int? = null,
-    ): CacheBookItem {
-        val totalChapterCount = chapterCount?.takeIf { it > 0 }
-            // 批量查询没覆盖到这本书（全是卷标题之类）时按同口径再查一次：
-            // 已缓存数不含卷标题，分母也不能含，否则这个分数没有意义
-            ?: appDb.bookChapterDao.getChapterCountWithoutVolume(book.bookUrl).takeIf { it > 0 }
-            ?: book.totalChapterNum
-        // 已经算过这本书就直接带上：切分类、重进页面不重复扫盘
-        val known = computedByBookUrl[book.bookUrl]
-        return CacheBookItem(
-            book = book,
-            mode = mode,
-            cachedCount = known?.first ?: 0,
-            totalChapterCount = totalChapterCount,
-            storageSizeBytes = known?.second ?: 0L,
-            storageCalculated = known != null,
-            manifest = manifest,
-            inBookshelf = !book.isNotShelf,
-        )
-    }
-
-    /**
-     * 媒体：优先只核对清单里记过"已缓存"的那几章
-     *
-     * 清单里的缓存标记是上次刷新按同一口径写的，逐章查媒体缓存对大书同样很慢；
-     * 清单里一章都没记（清单功能之前的老缓存、或清单还没按现在的口径刷新过）才退化成逐章核对，
-     * 否则磁盘上明明有缓存的书会永远显示 0
-     */
-    private fun countCachedMediaChapters(book: Book, manifest: CacheBookManifest?): Int {
-        if (manifest == null) {
-            return appDb.bookChapterDao.getChapterList(book.bookUrl)
-                .filterNot { it.isVolume }
-                .count { isMediaChapterCached(book, it) }
-        }
-        val candidate = manifest.cachedIndexes
-        // 清单里一章都没记"已缓存"：多半是清单功能之前的老缓存，或清单还没按现在的口径刷新过——
-        // 直接返回 0 会让磁盘上明明有缓存的书永远显示 0，退化成逐章核对
-        if (candidate.isEmpty()) {
-            return appDb.bookChapterDao.getChapterList(book.bookUrl)
-                .filterNot { it.isVolume }
-                .count { isMediaChapterCached(book, it, manifest) }
-        }
-        return manifest.chapters.count { recorded ->
-            recorded.index in candidate &&
-                isMediaChapterCached(
-                    book,
-                    CacheManifestHelper.toChapter(recorded, book.bookUrl),
-                    manifest,
-                )
-        }
-    }
-
-    private fun buildItemFromManifest(
-        manifest: CacheBookManifest,
-        mode: CacheManageMode,
-    ): CacheBookItem {
-        val book = CacheManifestHelper.toBook(manifest)
-        val chapters = CacheManifestHelper.toChapters(manifest)
-        val cachedCount = if (mode.isMedia) {
-            chapters.count { isMediaChapterCached(book, it, manifest) }
-        } else {
-            manifest.cachedChapterCount
-        }
-        return CacheBookItem(
-            book = book,
-            mode = mode,
-            cachedCount = cachedCount,
-            totalChapterCount = chapters.size.takeIf { it > 0 } ?: manifest.totalChapterNum,
-            manifest = manifest,
-            inBookshelf = false,
-        )
-    }
-
-    /**
-     * 媒体章节是否已缓存
-     *
-     * 地址可能变过（章节表里存的是最近一次解析结果），所以判定交给"章节表地址 + 清单里的缓存时地址"
-     */
-    private fun isMediaChapterCached(
-        book: Book,
-        chapter: BookChapter,
-        manifest: CacheBookManifest? = null,
-    ): Boolean = CacheManifestHelper.cachedMediaUrl(
-        book,
-        chapter,
-        manifest ?: findManifest(book),
-    ) != null
-
     // region 章节弹窗
 
     fun openChapterDialog(item: CacheBookItem) {
         _uiState.update {
-            it.copy(chapterDialog = CacheChapterDialogState(book = item.book, loading = true))
+            it.copy(chapterDialog = CacheChapterDialogState(book = item.book.toActionBook(), loading = true))
         }
         loadChapters()
     }
@@ -460,7 +261,7 @@ class CacheManageViewModel(
             .filterNot { it.isVolume }
             .map { chapter ->
                 val cached = if (book.isMedia) {
-                    isMediaChapterCached(book, chapter, manifest)
+                    CacheManifestHelper.cachedMediaUrl(book, chapter, manifest) != null
                 } else {
                     // 标题/序号被目录刷新改过时，按清单里缓存当时的名字找回
                     CacheManifestHelper.cachedTextFileName(book, chapter, manifest, cacheNames) != null
@@ -584,7 +385,12 @@ class CacheManageViewModel(
      * 查找书籍的缓存清单：先按书籍缓存目录找，书改名/换源导致目录名与当前书名不一致时按 bookUrl 兜底
      */
     private fun findManifest(book: Book): CacheBookManifest? {
-        manifestCache[book.bookUrl]?.let { return it }
+        val folder = catalog.snapshot(_uiState.value.mode.bookType)
+            ?.firstOrNull { it.book.bookUrl == book.bookUrl }?.book?.folderName
+        if (!folder.isNullOrEmpty()) {
+            val file = File(File(BookHelp.cachePath, folder), CacheManifestHelper.MANIFEST_FILE_NAME)
+            CacheManifestHelper.read(file)?.let { return it }
+        }
         return CacheManifestHelper.read(book)
     }
 
@@ -651,7 +457,7 @@ class CacheManageViewModel(
      */
     private fun useCache(item: CacheBookItem): Book? {
         val dbBook = appDb.bookDao.getBook(item.book.bookUrl)
-        val manifest = findManifestDeep(item.book)
+        val manifest = findManifestDeep(item.book.toActionBook())
         if (dbBook != null) {
             // 章节表结构保持不动，只把媒体地址对齐成"确实有缓存的那个"：
             // 只补空值救不回"地址被新解析结果覆盖"的情况，那正是缓存读不到的原因
@@ -695,7 +501,7 @@ class CacheManageViewModel(
     }
 
     fun requestDeleteBookCache(item: CacheBookItem) {
-        _uiState.update { it.copy(confirm = CacheManageConfirm.DeleteBook(item.book)) }
+        _uiState.update { it.copy(confirm = CacheManageConfirm.DeleteBook(item.book.toActionBook())) }
     }
 
     /**
@@ -705,7 +511,7 @@ class CacheManageViewModel(
      * 确认弹窗里也会给出具体的本数，不会删掉用户当前没看到的书
      */
     fun requestDeleteAll() {
-        val books = _uiState.value.items.filter { it.cachedCount > 0 }.map { it.book }
+        val books = _uiState.value.items.filter { it.cachedCount > 0 }.map { it.book.toActionBook() }
         if (books.isEmpty()) {
             toast(R.string.cache_manage_batch_empty)
             return
@@ -730,11 +536,13 @@ class CacheManageViewModel(
         }
     }
 
-    private fun deleteChapterCaches(book: Book, chapters: List<BookChapter>) {
+    private fun deleteChapterCaches(target: Book, chapters: List<BookChapter>) {
         viewModelScope.launch {
             _uiState.update { it.copy(working = true) }
             try {
                 withContext(Dispatchers.IO) {
+                    // 列表只有轻量字段，刷新清单不能把这些字段当作书籍完整记录写回。
+                    val book = appDb.bookDao.getBook(target.bookUrl) ?: target
                     chapters.forEach { chapter ->
                         if (book.isMedia) {
                             ExoPlayerHelper.removeMediaCache(
@@ -750,9 +558,11 @@ class CacheManageViewModel(
                 }
                 toast(R.string.delete_success)
                 loadChapters()
-                refreshCurrentItem(book)
+                markBooksChanged()
+                catalog.invalidate(target.bookUrl)
+                load()
             } catch (e: Exception) {
-                AppLog.put("删除章节缓存失败 ${book.name}\n${e.localizedMessage}", e)
+                AppLog.put("删除章节缓存失败 ${target.name}\n${e.localizedMessage}", e)
                 toast(R.string.cache_manage_delete_chapter_failed, e.localizedMessage ?: "")
             } finally {
                 _uiState.update { it.copy(working = false) }
@@ -784,8 +594,8 @@ class CacheManageViewModel(
                 withContext(Dispatchers.IO) {
                     books.forEach { book -> clearBookCache(book) }
                 }
-                // 概况会喂给重建后的列表当"已算过"的初值，不丢掉的话删完还显示删除前的数字
-                books.forEach { computedByBookUrl.remove(it.bookUrl) }
+                markBooksChanged()
+                catalog.invalidateBooks(books.mapTo(hashSetOf()) { it.bookUrl })
                 toast(R.string.delete_success)
                 load()
             } catch (e: Exception) {
@@ -805,7 +615,7 @@ class CacheManageViewModel(
             _uiState.update { it.copy(working = true) }
             toast(R.string.cache_manage_uploading)
             try {
-                uploadPackage(item.book)
+                uploadPackage(item.book.toActionBook())
                 toast(R.string.cache_manage_upload_success)
             } catch (e: Exception) {
                 AppLog.put("上传缓存失败 ${item.book.name}\n${e.localizedMessage}", e)
@@ -830,7 +640,7 @@ class CacheManageViewModel(
             var failed = 0
             items.forEach { item ->
                 runCatching {
-                    uploadPackage(item.book)
+                    uploadPackage(item.book.toActionBook())
                 }.onSuccess {
                     success++
                 }.onFailure { e ->
@@ -881,31 +691,43 @@ class CacheManageViewModel(
 
     // endregion
 
-    /**
-     * 别处把缓存删了（统计页清理、系统清理）后作废内存里算好的概况
-     *
-     * 概况是列表重建时的初值，不清掉的话下次进分类会拿删除前的数字当"已算过"直接显示；
-     * 这里只清内存不重扫，回到按书分类时自然重算
-     */
-    fun invalidateCacheInfo() {
-        computedByBookUrl.clear()
+    /** 仅在统计页实际清除书籍缓存后调用。即使切回同一分类也必须撤下旧行。 */
+    fun onBooksCleared(bookUrl: String?) {
+        catalog.invalidate(bookUrl)
+        load()
     }
 
-    /**
-     * 缓存任务有进度或结束时重算那一行
-     *
-     * 下载是后台服务在做，界面拿不到结束时机；不跟着刷新的话，缓存下完界面还停在"已缓存 0/1"。
-     * 同一本书的进度事件每 500ms 就来一次，按书节流后再重算
-     */
+    /** 下载事件按书合并；列表加载中先排队，防止旧批次覆盖新进度。 */
     fun refreshItem(bookUrl: String) {
         if (bookUrl.isBlank()) return
-        if (allItems.none { it.book.bookUrl == bookUrl }) return
-        val now = System.currentTimeMillis()
-        if (now - (itemRefreshAt[bookUrl] ?: 0L) < ITEM_REFRESH_INTERVAL_MS) return
-        itemRefreshAt[bookUrl] = now
-        viewModelScope.launch {
-            val book = withContext(Dispatchers.IO) { appDb.bookDao.getBook(bookUrl) } ?: return@launch
-            refreshCurrentItem(book)
+        markBooksChanged()
+        if (itemJobs[bookUrl]?.isActive == true) {
+            pendingRefresh += bookUrl
+            return
+        }
+        val mode = _uiState.value.mode
+        val loading = loadJob
+        itemJobs[bookUrl] = viewModelScope.launch {
+            try {
+                loading?.join()
+                if (allItems.none { it.book.bookUrl == bookUrl }) {
+                    catalog.invalidate(bookUrl)
+                    return@launch
+                }
+                do {
+                    val elapsed = System.currentTimeMillis() - (itemRefreshAt[bookUrl] ?: 0L)
+                    if (elapsed in 0 until ITEM_REFRESH_INTERVAL_MS) delay(ITEM_REFRESH_INTERVAL_MS - elapsed)
+                    itemRefreshAt[bookUrl] = System.currentTimeMillis()
+                    pendingRefresh.remove(bookUrl)
+                    val fresh = catalog.refreshBook(mode.bookType, bookUrl) ?: return@launch
+                    allItems = allItems.map { if (it.book.bookUrl == bookUrl) fresh else it }
+                    applyFilter()
+                } while (pendingRefresh.remove(bookUrl))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.put("更新书籍缓存概况失败", e)
+            }
         }
     }
 
@@ -922,31 +744,8 @@ class CacheManageViewModel(
                 val item = allItems.firstOrNull { it.book.bookUrl == bookUrl }
                     ?: return@launch
                 if (item.cachedCount >= item.totalChapterCount) return@launch
-                val book = withContext(Dispatchers.IO) { appDb.bookDao.getBook(bookUrl) }
-                    ?: return@launch
-                refreshCurrentItem(book)
+                refreshItem(bookUrl)
             }
-        }
-    }
-
-    private fun refreshCurrentItem(book: Book) {
-        val mode = _uiState.value.mode
-        viewModelScope.launch {
-            val fresh = withContext(Dispatchers.IO) {
-                val manifest = CacheManifestHelper.read(book)
-                manifest?.let { manifestCache[book.bookUrl] = it }
-                val item = buildItem(book, mode, manifest)
-                val info = calcCacheInfo(item)
-                computedByBookUrl[book.bookUrl] = info
-                item.copy(
-                    cachedCount = info.first,
-                    storageSizeBytes = info.second,
-                    storageCalculated = true,
-                )
-            }
-            // 全量列表换掉这一行，再按当前搜索关键字重新过滤
-            allItems = allItems.map { if (it.book.bookUrl == book.bookUrl) fresh else it }
-            applyFilter()
         }
     }
 
@@ -964,9 +763,6 @@ class CacheManageViewModel(
 
         /** 缓存任务进度事件的单行重算间隔 */
         private const val ITEM_REFRESH_INTERVAL_MS = 500L
-
-        /** 每批并行计算缓存概况的书本数：太小并行不起来，太大同时开太多目录遍历 */
-        private const val CACHE_INFO_BATCH_SIZE = 4
 
         /** 入队缓存后的兜底轮询间隔与次数（3s × 20 = 1 分钟内落定） */
         private const val ITEM_POLL_INTERVAL_MS = 3_000L
@@ -989,12 +785,3 @@ class CacheManageViewModel(
  * 缓存体积格式化（列表里展示，与详情的格式化口径一致）
  */
 fun Long.toCacheSizeText(): String = ConvertUtils.formatFileSize(this)
-
-/**
- * 递归统计目录占用：书籍缓存目录里同时有章节文件、媒体目录与清单，逐层累加
- */
-private fun File.directorySize(): Long {
-    if (!exists()) return 0L
-    if (isFile) return length()
-    return listFiles()?.sumOf { it.directorySize() } ?: 0L
-}

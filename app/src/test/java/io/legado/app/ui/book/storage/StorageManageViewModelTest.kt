@@ -23,9 +23,39 @@ class StorageManageViewModelTest {
 
     private val dataProvider = FakeStorageDataProvider()
 
-    /** 构造后需驱动 init 的 loadCacheInfo 收敛 */
+    @Test
+    fun `未打开统计不扫描_重复进入复用_手动刷新强制重新计算`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = StorageManageViewModel(dataProvider)
+        advanceUntilIdle()
+        assertEquals(0, dataProvider.scans)
+        viewModel.loadCacheInfo()
+        viewModel.loadCacheInfo()
+        advanceUntilIdle()
+        viewModel.loadCacheInfo()
+        advanceUntilIdle()
+        assertEquals(1, dataProvider.scans)
+        viewModel.loadCacheInfo(force = true)
+        advanceUntilIdle()
+        assertEquals(2, dataProvider.scans)
+        assertEquals(1, dataProvider.invalidations)
+    }
+
+    @Test
+    fun `统计中收到强刷与新书籍版本时不能沿用旧结果`() = runTest(mainDispatcherRule.dispatcher) {
+        val vm = StorageManageViewModel(dataProvider)
+        vm.loadCacheInfo()
+        vm.loadCacheInfo(force = true, bookRevision = 1)
+        advanceUntilIdle()
+        assertEquals(1, dataProvider.invalidations)
+        val scans = dataProvider.scans
+        vm.loadCacheInfo(bookRevision = 1)
+        advanceUntilIdle()
+        assertEquals(scans, dataProvider.scans)
+    }
+
     private suspend fun TestScope.newLoadedViewModel(): StorageManageViewModel {
         val viewModel = StorageManageViewModel(dataProvider)
+        viewModel.loadCacheInfo()
         advanceUntilIdle()
         return viewModel
     }
@@ -132,16 +162,36 @@ class StorageManageViewModelTest {
     }
 
     @Test
+    fun `只在书籍缓存清理成功后通知受影响的书`() = runTest(mainDispatcherRule.dispatcher) {
+        val vm = newLoadedViewModel()
+        val changes = mutableListOf<String?>()
+        vm.clearCache(CacheType.TTS_CACHE) { changes += it }
+        advanceUntilIdle()
+        assertTrue(changes.isEmpty())
+        vm.clearCache(CacheType.BOOK_CACHE, "book-1") { changes += it }
+        advanceUntilIdle()
+        vm.clearAllCache { changes += it }
+        advanceUntilIdle()
+        assertEquals(listOf("book-1", null), changes)
+        assertEquals(4, dataProvider.scans)
+    }
+
+    @Test
     fun `加载异常时进入错误状态`() = runTest(mainDispatcherRule.dispatcher) {
         dataProvider.failOnLoad = true
 
         val viewModel = StorageManageViewModel(dataProvider)
+        viewModel.loadCacheInfo()
         advanceUntilIdle()
 
         viewModel.uiState.test {
             assertEquals(StorageUiState.Error("load failed"), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
+        dataProvider.failOnLoad = false
+        viewModel.loadCacheInfo()
+        advanceUntilIdle()
+        assertEquals(900L, viewModel.totalSize.value)
     }
 }
 
@@ -161,7 +211,19 @@ private class FakeStorageDataProvider : StorageDataProvider {
         return 100L
     }
 
-    override suspend fun bookCacheSize(): Long = size()
+    var scans = 0
+    var invalidations = 0
+
+    override fun sizesFresh() = true
+
+    override fun invalidateSizes() {
+        invalidations++
+    }
+
+    override suspend fun bookCacheSize(): Long {
+        scans++
+        return size()
+    }
     override suspend fun cachedBookCount(): Int = 1
     override suspend fun epubCacheSize(): Long = size()
     override suspend fun tempCacheSize(): Long = size()

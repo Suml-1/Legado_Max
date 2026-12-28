@@ -24,6 +24,10 @@
 - [Github分支GEd520](https://github.com/GEd520/legados)
 - [Github分支Suml-1](https://github.com/Suml-1/Legado_Max)
 
+**2026/12/28**
+
+- perf(缓存管理): 优化 Compose 界面加载速度，再次进入时先显示上次的书单，后台更新变化的缓存；切到「统计」时才计算各类占用
+
 **2026/12/27**
 
 - style(搜索): 统一 Compose 界面各页面和弹窗的搜索框样式与动效，支持一键清空
