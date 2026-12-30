@@ -323,6 +323,21 @@
   });
 
 
+  // useweb 页面多声明 html,body{background:transparent;color:#222}（依赖宿主背景），
+  // 在文档头部末尾补一条浅色底，保证暗色模板（如霓虹风）里文字也清晰可读
+  function buildWebSrcdoc(html) {
+    var base = '<style>html,body{background-color:#fbf9f4;}</style>';
+    if (!html) return '';
+    var headEnd = html.search(/<\/head>/i);
+    if (headEnd >= 0) return html.slice(0, headEnd) + base + html.slice(headEnd);
+    var body = html.search(/<body[^>]*>/i);
+    if (body >= 0) {
+      var bEnd = html.indexOf('>', body) + 1;
+      return html.slice(0, bEnd) + base + html.slice(bEnd);
+    }
+    return base + html;
+  }
+
   function renderIntro(b) {
     var box = $('intro');
     if (!box) return;
@@ -339,7 +354,7 @@
           if (h > 0) frame.style.height = (h + 16) + 'px';
         } catch (e) {}
       };
-      frame.srcdoc = b.introWebHtml;
+      frame.srcdoc = buildWebSrcdoc(b.introWebHtml);
       box.appendChild(frame);
       box.classList.add('intro-webframe');
       return;

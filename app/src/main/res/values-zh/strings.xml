@@ -2426,6 +2426,14 @@
     <string name="detail_font_info_size">信息字号</string>
     <string name="detail_font_intro_size">简介字号</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="detail_page_manage_summary">切换详情页模板，或新建 HTML 模板自定义界面与布局</string>
+    <string name="detail_template_default_summary">原生界面，可自定义信息项与字号</string>
+    <string name="detail_template_summary">显示 %1$d/%2$d 项 · 字号 %3$d/%4$d/%5$d</string>
+    <string name="detail_template_html_chars">HTML 模板 · %1$d 字符</string>
+    <string name="detail_template_anime_summary">粉紫渐变卡片、漫画对话框简介、胶囊按钮</string>
+    <string name="detail_template_newspaper_summary">米黄纸张、衬线报头、双栏档案</string>
+    <string name="detail_template_magazine_summary">大字刊头、封面主角区、编号信息网格</string>
+    <string name="detail_template_neon_summary">暗色霓虹描边、发光标题、终端风格简介</string>
     <string name="detail_template_preview">预览</string>
     <string name="detail_preview_sample_name">示例书籍</string>
     <string name="detail_preview_sample_author">阅读</string>

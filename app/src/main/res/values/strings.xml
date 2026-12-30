@@ -2442,6 +2442,14 @@
     <string name="detail_font_info_size">Info font size</string>
     <string name="detail_font_intro_size">Intro font size</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="detail_page_manage_summary">Switch detail page templates, or create HTML templates to customize the UI</string>
+    <string name="detail_template_default_summary">Native UI with configurable sections and fonts</string>
+    <string name="detail_template_summary">Showing %1$d/%2$d sections · fonts %3$d/%4$d/%5$d</string>
+    <string name="detail_template_html_chars">HTML template · %1$d chars</string>
+    <string name="detail_template_anime_summary">Pastel gradient cards, comic-bubble intro, pill buttons</string>
+    <string name="detail_template_newspaper_summary">Cream paper, serif masthead, two-column archive</string>
+    <string name="detail_template_magazine_summary">Big masthead, cover feature, numbered info grid</string>
+    <string name="detail_template_neon_summary">Dark neon outlines, glowing title, terminal-style intro</string>
     <string name="detail_template_preview">Preview</string>
     <string name="detail_preview_sample_name">Sample Book</string>
     <string name="detail_preview_sample_author">Yuedu</string>

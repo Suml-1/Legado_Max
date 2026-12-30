@@ -112,6 +112,7 @@
 
         <io.legado.app.lib.prefs.Preference
             android:key="detailPageManage"
+            android:summary="@string/detail_page_manage_summary"
             android:title="@string/detail_page_manage"
             app:allowDividerAbove="false"
             app:allowDividerBelow="false"

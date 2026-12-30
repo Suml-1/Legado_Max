@@ -35,7 +35,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.legado.app.R
 import io.legado.app.help.config.DetailPageTemplate
+import io.legado.app.help.config.DetailPageTemplateConfig
 import io.legado.app.help.config.DetailTemplateType
+import io.legado.app.help.config.visibleKeys
 import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.config.detailpage.components.DetailPageEditCallbacks
 import io.legado.app.ui.config.detailpage.components.DetailPageEditDialog
@@ -314,10 +316,24 @@ private fun TemplateCard(
     onToggleSelect: () -> Unit,
 ) {
     val isBuiltin = template.builtin
+    val summary = when {
+        template.type == DetailTemplateType.HTML && isBuiltin ->
+            stringResource(builtinHtmlSummaryRes(template.id))
+        template.type == DetailTemplateType.HTML ->
+            stringResource(R.string.detail_template_html_chars, template.html.length)
+        isBuiltin -> stringResource(R.string.detail_template_default_summary)
+        else -> stringResource(
+            R.string.detail_template_summary,
+            template.visibleKeys().size,
+            template.sections.size,
+            template.nameFontSize,
+            template.infoFontSize,
+            template.introFontSize,
+        )
+    }
     ConfigManageCard(
         title = template.name,
-        // 卡片不显示副标题说明（旧版信息项/字号摘要与 HTML 模板说明已移除）
-        summary = "",
+        summary = summary,
         isCurrent = isCurrent,
         showBuiltinBadge = isBuiltin,
         isMultiSelectMode = state.isMultiSelectMode,
@@ -355,6 +371,15 @@ private fun TemplateCard(
             )
         },
     )
+}
+
+/** 内置 HTML 风格模板的副标题资源（按模板 id 映射各自的风格说明） */
+private fun builtinHtmlSummaryRes(templateId: String): Int = when (templateId) {
+    DetailPageTemplateConfig.BUILTIN_HTML_ANIME_ID -> R.string.detail_template_anime_summary
+    DetailPageTemplateConfig.BUILTIN_HTML_NEWSPAPER_ID -> R.string.detail_template_newspaper_summary
+    DetailPageTemplateConfig.BUILTIN_HTML_MAGAZINE_ID -> R.string.detail_template_magazine_summary
+    DetailPageTemplateConfig.BUILTIN_HTML_NEON_ID -> R.string.detail_template_neon_summary
+    else -> R.string.detail_template_html_chars
 }
 
 /**
