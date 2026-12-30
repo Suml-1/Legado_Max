@@ -185,6 +185,20 @@ internal fun DetailInfoLineRow(
     actions: BookInfoActions,
 ) {
     when (key) {
+        DetailSectionKey.NAME -> BookInfoNameRow(
+            spec = spec,
+            name = state.name,
+            onNameClick = actions.onNameClick,
+            onNameLongClick = actions.onNameLongClick,
+        )
+        DetailSectionKey.KINDS -> if (state.kinds.isNotEmpty()) {
+            BookInfoKindsRow(
+                spec = spec,
+                kinds = state.kinds,
+                onKindClick = actions.onKindClick,
+                onKindLongClick = actions.onKindLongClick,
+            )
+        }
         DetailSectionKey.AUTHOR -> InfoRow(
             spec = spec,
             iconRes = R.drawable.ic_author,

@@ -284,20 +284,6 @@ private fun BookInfoScreenLandscape(
             Column(Modifier.fillMaxWidth().padding(8.dp)) {
                 visibleKeys.forEach { key ->
                     when (key) {
-                        DetailSectionKey.NAME -> BookInfoNameRow(
-                            spec = spec,
-                            name = state.name,
-                            onNameClick = actions.onNameClick,
-                            onNameLongClick = actions.onNameLongClick,
-                        )
-                        DetailSectionKey.KINDS -> if (state.kinds.isNotEmpty()) {
-                            BookInfoKindsRow(
-                                spec = spec,
-                                kinds = state.kinds,
-                                onKindClick = actions.onKindClick,
-                                onKindLongClick = actions.onKindLongClick,
-                            )
-                        }
                         in infoBlockKeys -> DetailInfoLineRow(key, spec, state, actions)
                         else -> Unit
                     }
