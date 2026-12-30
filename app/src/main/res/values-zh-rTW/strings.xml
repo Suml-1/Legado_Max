@@ -2051,6 +2051,7 @@
     <string name="detail_font_info_size">資訊字號</string>
     <string name="detail_font_intro_size">簡介字号</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="input_is_empty">輸入不能為空</string>
     <string name="detail_template_anime">動漫風</string>
     <string name="detail_template_newspaper">報紙風</string>
     <string name="detail_template_magazine">雜誌風</string>

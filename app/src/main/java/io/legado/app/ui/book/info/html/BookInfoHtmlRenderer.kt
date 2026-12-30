@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,8 +18,7 @@ import io.legado.app.help.config.DetailTemplateType
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.setDarkeningAllowed
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 import splitties.init.appCtx
@@ -66,13 +66,17 @@ class BookInfoHtmlRenderer(
     /** 已装配页面的标识（模板 id + 文档指纹 + bookUrl），命中则跳过重复 reload */
     private var lastLoadKey: String? = null
 
-    /** 渲染失败只上报一次，避免错误风暴 */
+    /** 渲染失败只上报一次，避免错误风暴；每次新的整页装配尝试会复位 */
     private var errorReported = false
+
+    /** 宿主处于后台时 WebView 暂停标记 */
+    private var showPaused = false
 
     /**
      * 获取（惰性创建）页面 WebView，供 Compose AndroidView factory 使用。
      * 必须在主线程调用。
      */
+    // 模板能力依赖 JS 执行与 JS 桥（AppBookInfo），属用户自定义脚本功能，必须开启
     @SuppressLint("SetJavaScriptEnabled")
     fun obtainWebView(context: Context): WebView {
         webView?.let { return it }
@@ -95,11 +99,12 @@ class BookInfoHtmlRenderer(
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest,
-            ): Boolean {
-                // 详情页模板内不允许整页跳走，全部外链交给系统浏览器/内置路由
-                runCatching { activity.openUrl(request.url) }
-                return true
-            }
+            ): Boolean = handleExternalUrl(request.url?.toString())
+
+            // API 23 不会回调 WebResourceRequest 重载，需要旧签名兜底（minSdk 23 红线）
+            @Deprecated("Deprecated in Java")
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+                handleExternalUrl(url)
 
             override fun onReceivedError(
                 view: WebView,
@@ -111,9 +116,35 @@ class BookInfoHtmlRenderer(
                     reportRenderError("main frame error: ${error.description}")
                 }
             }
+
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: RenderProcessGoneDetail,
+            ): Boolean {
+                // 返回 true 表示宿主已处理，避免系统直接杀掉进程；随后走回退默认模板
+                reportRenderError("render process gone")
+                return true
+            }
         }
         webView = view
         return view
+    }
+
+    /**
+     * 外链路由：http/https/mailto 等交给系统/内置路由，页内锚点、about:、
+     * file:、data:、javascript: 等自身跳转不拦截（返回 false 交给 WebView）。
+     */
+    private fun handleExternalUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val lower = url.lowercase()
+        if (lower.startsWith("#") || lower.startsWith("about:") ||
+            lower.startsWith("file:") || lower.startsWith("data:") ||
+            lower.startsWith("javascript:")
+        ) {
+            return false
+        }
+        runCatching { activity.openUrl(url) }
+        return true
     }
 
     /**
@@ -131,6 +162,8 @@ class BookInfoHtmlRenderer(
         if (template.type != DetailTemplateType.HTML) return
         val loadKey = "${template.id}|${template.assetPath}|${template.html.hashCode()}|$bookUrl"
         if (loadKey == lastLoadKey) return
+        // 每次新的装配尝试允许重新上报一次错误（否则首次失败回退后再换模板会静默失败）
+        errorReported = false
         val html = DetailPageTemplateConfig.loadTemplateHtml(template)
         if (html.isNullOrBlank()) {
             reportRenderError("template html is blank: ${template.id}")
@@ -140,13 +173,18 @@ class BookInfoHtmlRenderer(
             val bookData = buildData()
             val pageHtml = assemblePage(html, bookData)
             lastLoadKey = loadKey
-            obtainWebView(appCtx).loadDataWithBaseURL(
+            // 用宿主 Activity 作为 WebView 上下文（factory 可能尚未执行）
+            obtainWebView(activity).loadDataWithBaseURL(
                 baseUrl(),
                 pageHtml,
                 "text/html",
                 "utf-8",
                 null,
             )
+        } catch (e: CancellationException) {
+            // 组合取消（切模板/换书/离开页面）不是渲染失败，必须继续向上传播，
+            // 否则会误报"模板渲染失败"并覆盖用户刚切换的模板
+            throw e
         } catch (e: Exception) {
             lastLoadKey = null
             AppLog.put("AppTag.BookInfoHtmlRenderer assemble failed: ${e.message}")
@@ -161,15 +199,19 @@ class BookInfoHtmlRenderer(
      */
     suspend fun updateBookData(buildData: suspend () -> JSONObject) {
         val view = webView ?: return
-        runCatching {
-            val json = buildData().toString()
+        // 页面尚未完成首次装配时忽略增量更新（刚组合的首帧 htmlDataVersion 会触发一次）
+        if (lastLoadKey == null) return
+        try {
+            val json = encodeForScript(buildData())
+            // 先更新 window.bookData 再回调模板（回调可抛错，不能阻断数据落地）
             view.evaluateJavascript(
-                "(function(){var d=$json;" +
-                    "if(typeof window.onBookDataChanged==='function'){window.onBookDataChanged(d);}" +
-                    "window.bookData=d;})();",
+                "(function(){var d=$json;window.bookData=d;" +
+                    "try{if(typeof window.onBookDataChanged==='function'){window.onBookDataChanged(d);}}catch(e){}})();",
                 null,
             )
-        }.onFailure { e ->
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             AppLog.put("AppTag.BookInfoHtmlRenderer updateBookData failed: ${e.message}")
         }
     }
@@ -182,11 +224,31 @@ class BookInfoHtmlRenderer(
     fun release() {
         webView?.let { view ->
             (view.parent as? android.view.ViewGroup)?.removeView(view)
+            runCatching { view.removeJavascriptInterface(BRIDGE_NAME) }
             view.stopLoading()
             view.destroy()
         }
         webView = null
         lastLoadKey = null
+        errorReported = false
+        bridge.clearPending()
+        showPaused = false
+    }
+
+    /** 宿主 onPause：暂停 WebView 渲染/定时器（后台堆叠的详情页不空转动画） */
+    fun onHostPause() {
+        if (webView != null && !showPaused) {
+            showPaused = true
+            webView?.onPause()
+        }
+    }
+
+    /** 宿主 onResume：恢复 WebView */
+    fun onHostResume() {
+        if (webView != null && showPaused) {
+            showPaused = false
+            webView?.onResume()
+        }
     }
 
     /** Activity onDestroy 时的最终释放 */
@@ -202,23 +264,21 @@ class BookInfoHtmlRenderer(
         return html
     }
 
-    /** `{{key}}` 纯文本替换：字符串 HTML 转义、数组以 ", " 连接、对象原样 JSON */
-    private fun replacePlaceholders(html: String, bookData: JSONObject): String {
-        var result = html
-        val keys = bookData.keys()
-        while (keys.hasNext()) {
-            val key = keys.next()
-            val text = when (val value = bookData.opt(key)) {
-                null, JSONObject.NULL -> ""
+    /**
+     * `{{key}}` 纯文本替换：单次正则扫描（避免替换结果被二次替换），
+     * 字符串 HTML 转义、数组以 ", " 连接、对象原样 JSON；未提供的 key 保留字面量。
+     */
+    private fun replacePlaceholders(html: String, bookData: JSONObject): String =
+        PLACEHOLDER_REGEX.replace(html) { match ->
+            val key = match.groupValues[1]
+            when (val value = bookData.opt(key)) {
+                null, JSONObject.NULL -> match.value
                 is JSONArray -> (0 until value.length())
                     .joinToString(", ") { escapeHtml(value.optString(it)) }
                 is JSONObject -> value.toString()
                 else -> escapeHtml(value.toString())
             }
-            result = result.replace("{{$key}}", text)
         }
-        return result
-    }
 
     /** 主题 CSS 变量：与 ThemeStore/LegadoTheme 同源取色，模板可用可不用 */
     private fun buildThemeCss(): String {
@@ -236,7 +296,16 @@ class BookInfoHtmlRenderer(
 
     /** window.bookData 初始注入（模板在 load 后即可同步读取） */
     private fun buildDataScript(bookData: JSONObject): String =
-        "<script id=\"app-book-data\">window.bookData=${bookData};</script>"
+        "<script id=\"app-book-data\">window.bookData=${encodeForScript(bookData)};</script>"
+
+    /**
+     * 把 JSON 编码为可安全嵌入 JS/HTML 的文本：`<` 转 `\u003c` 防止远程书目
+     * 字段中的 `</script>` 提前闭合脚本注入任意 JS（并注意行分隔符转义）。
+     */
+    private fun encodeForScript(data: JSONObject): String = data.toString()
+        .replace("<", "\\u003c")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
 
     /** 把注入片段插到 </head> 之前；无 head 时插到 <body> 之后；都没有则前置 */
     private fun injectToHead(html: String, snippet: String): String {
@@ -276,5 +345,8 @@ class BookInfoHtmlRenderer(
     private companion object {
         /** JS 桥对象名：模板内经 window.AppBookInfo 调用宿主能力 */
         const val BRIDGE_NAME = "AppBookInfo"
+
+        /** 占位符正则：{{key}}，key 仅字母数字下划线 */
+        val PLACEHOLDER_REGEX = Regex("\\{\\{([A-Za-z0-9_]+)\\}\\}")
     }
 }

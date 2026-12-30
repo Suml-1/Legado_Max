@@ -134,7 +134,7 @@ fun DetailPageTemplate.isHtmlContentBlank(): Boolean =
  * 的单文件存储模式：全部用户模板 + 当前激活 id 存于 `filesDir/detailPageTemplates.json`
  * （原子写：先写临时文件再 rename，损坏时回退默认）。
  *
- * 内置模板（默认/紧凑/极简）**不入盘**，始终由代码按当前语言资源生成后与用户模板合并，
+ * 内置模板（默认 Compose 界面 + 动漫/报纸/杂志/霓虹 HTML 风格模板）**不入盘**，始终由代码按当前语言资源生成后与用户模板合并，
  * 因此不存在"内置模板被外部文件删除"的状态，改名/删除约束天然成立；
  * JSON 中只持久化用户模板。启动惰性加载 + 内存缓存，写盘后发
  * [EventBus.DETAIL_PAGE_TEMPLATE_CHANGED] 事件，已打开的详情页实时重组。

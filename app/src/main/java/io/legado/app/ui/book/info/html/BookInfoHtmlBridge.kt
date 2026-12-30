@@ -58,11 +58,7 @@ interface BookInfoHtmlPageHandler {
     /** 显示 Toast（空消息为 no-op） */
     fun toast(msg: String)
 
-    /**
-     * 弹出 Activity 顶部菜单等价物。
-     *
-     * TODO 下一阶段实现：本阶段模板作者可通过 [onButtonClick] 覆盖常见交互。
-     */
+    /** 弹出 Activity 顶部溢出菜单（分享/编辑/缓存/刷新等原生菜单项） */
     fun openMenu()
 }
 
@@ -83,6 +79,11 @@ class BookInfoHtmlBridge(
 
     private fun post(action: () -> Unit) {
         mainHandler.post(action)
+    }
+
+    /** 释放 WebView 时清理尚未执行的桥回调，避免操作已销毁的 Activity */
+    fun clearPending() {
+        mainHandler.removeCallbacksAndMessages(null)
     }
 
     @JavascriptInterface

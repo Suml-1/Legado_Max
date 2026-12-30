@@ -132,16 +132,27 @@ object BookInfoHtmlDataBuilder {
                 return@withContext displayCover
             }
             runCatching {
+                val dir = File(context.cacheDir, "bookInfoHtmlCovers").apply { mkdirs() }
+                // 缓存键包含展示封面地址：换封面后地址变化会生成新文件，不会永远命中旧图
+                val file = File(
+                    dir,
+                    "${MD5Utils.md5Encode16("${book.bookUrl}|$displayCover")}.png",
+                )
+                if (file.exists() && file.length() > 0L) {
+                    return@runCatching file.absolutePath
+                }
                 val bitmap = ImageLoader.loadBitmap(context, displayCover)
                     .submit()
                     .get()
-                    ?: return@withContext ""
-                val dir = File(context.cacheDir, "bookInfoHtmlCovers").apply { mkdirs() }
-                val file = File(dir, "${MD5Utils.md5Encode16(book.bookUrl)}.png")
-                if (!file.exists() || file.length() == 0L) {
-                    file.outputStream().use { out ->
-                        bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
-                    }
+                    ?: return@runCatching ""
+                // 先写临时文件再 rename，避免并发构建时读到半截 PNG
+                val tmp = File(dir, "${file.name}.tmp")
+                tmp.outputStream().use { out ->
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                }
+                if (!tmp.renameTo(file)) {
+                    tmp.copyTo(file, overwrite = true)
+                    tmp.delete()
                 }
                 file.absolutePath
             }.getOrDefault("")

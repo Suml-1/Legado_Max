@@ -48,7 +48,6 @@ import io.legado.app.help.book.isWebFile
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.DetailPageTemplateConfig
-import io.legado.app.help.config.DetailTemplateType
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
@@ -280,24 +279,71 @@ class BookInfoActivity :
 
     /** HTML 模板 JS 桥（AppBookInfo）的宿主能力实现，全部路由到既有交互逻辑 */
     private val htmlPageHandler = object : BookInfoHtmlPageHandler {
-        override fun startRead() = screenActions.onReadClick()
-        override fun toggleShelf() = screenActions.onShelfClick()
-        override fun changeSource() = screenActions.onChangeSourceClick()
-        override fun openToc() = screenActions.onOpenTocClick()
-        override fun changeGroup() = screenActions.onChangeGroupClick()
-        override fun setTag() = screenActions.onSetTagClick()
-        override fun openReadRecord() = screenActions.onReadRecordClick()
-        override fun searchName() = screenActions.onNameClick()
-        override fun searchAuthor() = screenActions.onAuthorClick()
-        override fun changeCover() = screenActions.onCoverClick()
-        override fun showCover() = screenActions.onCoverLongClick()
-        override fun refresh() = screenActions.onRefresh()
-        override fun onButtonClick(name: String, click: String) {
-            viewModel.onButtonClick(this@BookInfoActivity, name, click)
+        /**
+         * 桥回调经主线程 Handler 投递，可能在 Activity 销毁后才执行；
+         * 统一在此丢弃，避免对已销毁页面弹窗/toast 抛异常。
+         */
+        private fun active(): Boolean = !isFinishing && !isDestroyed
+
+        override fun startRead() {
+            if (active()) screenActions.onReadClick()
         }
-        override fun toast(msg: String) = toastOnUi(msg)
+
+        override fun toggleShelf() {
+            if (active()) screenActions.onShelfClick()
+        }
+
+        override fun changeSource() {
+            if (active()) screenActions.onChangeSourceClick()
+        }
+
+        override fun openToc() {
+            if (active()) screenActions.onOpenTocClick()
+        }
+
+        override fun changeGroup() {
+            if (active()) screenActions.onChangeGroupClick()
+        }
+
+        override fun setTag() {
+            if (active()) screenActions.onSetTagClick()
+        }
+
+        override fun openReadRecord() {
+            if (active()) screenActions.onReadRecordClick()
+        }
+
+        override fun searchName() {
+            if (active()) screenActions.onNameClick()
+        }
+
+        override fun searchAuthor() {
+            if (active()) screenActions.onAuthorClick()
+        }
+
+        override fun changeCover() {
+            if (active()) screenActions.onCoverClick()
+        }
+
+        override fun showCover() {
+            if (active()) screenActions.onCoverLongClick()
+        }
+
+        override fun refresh() {
+            if (active()) screenActions.onRefresh()
+        }
+
+        override fun onButtonClick(name: String, click: String) {
+            if (active()) viewModel.onButtonClick(this@BookInfoActivity, name, click)
+        }
+
+        override fun toast(msg: String) {
+            if (active()) toastOnUi(msg)
+        }
+
         override fun openMenu() {
-            // 弹出与顶部溢出菜单一致的菜单（Template 内自绘 ⋯ 按钮时可调用）
+            if (!active()) return
+            // 弹出与顶部溢出菜单一致的菜单（模板内自绘 ⋯ 按钮时可调用）
             binding.titleBar.toolbar.showOverflowMenu()
         }
     }
@@ -319,11 +365,13 @@ class BookInfoActivity :
         }
     }
 
-    /** HTML 模板渲染失败：仅内存态回退默认 COMPOSE 模板并提示一次（不改动激活配置） */
+    /**
+     * HTML 模板渲染失败：仅内存态回退默认 COMPOSE 模板并提示一次（不改动激活配置）。
+     * WebView 释放由 Compose 侧 AndroidView 的 onRelease 在离开组合时触发。
+     */
     private fun fallbackToComposeTemplate() {
         DetailPageTemplateConfig.getTemplateById(DetailPageTemplateConfig.BUILTIN_DEFAULT_ID)
             ?.let { uiState.template = it }
-        htmlRenderer.release()
         if (!htmlFallbackToasted) {
             htmlFallbackToasted = true
             toastOnUi(R.string.detail_page_html_render_failed)
@@ -779,13 +827,10 @@ class BookInfoActivity :
 
         // 详情页模板变更（管理页切换/编辑/删除激活模板）：重读激活模板写入 UiState，
         // Compose 侧按模板的 section 显隐排序与字号重组；堆叠的多层详情页实例都会收到
+        // 模板变更：重读激活模板写入 UiState；切回 COMPOSE 时 BookInfoHtmlPage 离开组合，
+        // 由 AndroidView 的 onRelease 释放 WebView（保证 Compose 与 WebView 不并存）
         observeEvent<String>(EventBus.DETAIL_PAGE_TEMPLATE_CHANGED) {
-            val template = DetailPageTemplateConfig.activeTemplate()
-            uiState.template = template
-            // 切回非 HTML 模板时释放 WebView，保证 Compose 与 WebView 不并存渲染
-            if (template.type != DetailTemplateType.HTML) {
-                htmlRenderer.release()
-            }
+            uiState.template = DetailPageTemplateConfig.activeTemplate()
         }
     }
 
@@ -1232,6 +1277,7 @@ class BookInfoActivity :
         viewModel.bookData.value?.let { book ->
             book.customCoverUrl = coverUrl
             showCover(book)
+            bumpHtmlData()
             if (viewModel.inBookshelf) {
                 viewModel.saveBook(book)
             }
@@ -1290,11 +1336,13 @@ class BookInfoActivity :
     override fun onStart() {
         super.onStart()
         introRenderer.start()
+        htmlRenderer.onHostResume()
     }
 
     override fun onStop() {
         super.onStop()
         introRenderer.stop()
+        htmlRenderer.onHostPause()
     }
 
     override fun onDestroy() {

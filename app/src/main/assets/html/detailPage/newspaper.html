@@ -237,13 +237,15 @@
     var lead = $('lead'), cover = $('cover');
     var path = text(b.coverPath), url = text(b.coverUrl);
     lead.classList.remove('no-cover');
+    var usingRemote = false;
     cover.onerror = function () {
-      if (cover.src !== url && url) { cover.src = url; return; }
+      // 先用本地缓存，失败才切远程一次；仍失败则显示文字兜底（避免反复重试同一地址）
+      if (!usingRemote && url && path) { usingRemote = true; cover.src = url; return; }
       lead.classList.add('no-cover');
       $('coverCap').textContent = text(b.name);
     };
-    if (path) cover.src = 'file://' + path;
-    else if (url) cover.src = url;
+    if (path) { usingRemote = false; cover.src = 'file://' + path; }
+    else if (url) { usingRemote = true; cover.src = url; }
     else { lead.classList.add('no-cover'); $('coverCap').textContent = text(b.name); }
 
     var kinds = Array.isArray(b.kinds) ? b.kinds : [];
@@ -278,13 +280,21 @@
     var parts = pair.split(':');
     $(parts[0]).addEventListener('click', bridge(parts[1]));
   });
-  $('cover').addEventListener('click', bridge('changeCover'));
+  var longPressed = false;
+  $('cover').addEventListener('click', function () {
+    if (longPressed) { longPressed = false; return; }
+    try { window.AppBookInfo.changeCover(); } catch (e) {}
+  });
   $('name').addEventListener('click', bridge('searchName'));
   $('author').addEventListener('click', bridge('searchAuthor'));
 
   var pressTimer = null;
   $('cover').addEventListener('touchstart', function () {
-    pressTimer = setTimeout(bridge('showCover'), 600);
+    longPressed = false;
+    pressTimer = setTimeout(function () {
+      longPressed = true;
+      try { window.AppBookInfo.showCover(); } catch (e) {}
+    }, 600);
   });
   ['touchend', 'touchmove', 'touchcancel'].forEach(function (ev) {
     $('cover').addEventListener(ev, function () { clearTimeout(pressTimer); });

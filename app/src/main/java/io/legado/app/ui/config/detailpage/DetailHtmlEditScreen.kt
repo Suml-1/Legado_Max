@@ -25,7 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +54,9 @@ fun DetailHtmlEditScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var name by rememberSaveable(initialName) { mutableStateOf(initialName) }
-    var html by rememberSaveable(initialHtml) { mutableStateOf(initialHtml) }
+    // 加载态由 true 转 false 时以载入结果重新初始化；之后保持用户输入（HTML 较大，不写入 saved state）
+    var name by remember(loading) { mutableStateOf(initialName) }
+    var html by remember(loading) { mutableStateOf(initialHtml) }
 
     Column(
         modifier = modifier
@@ -74,7 +75,7 @@ fun DetailHtmlEditScreen(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.cancel),
+                    contentDescription = stringResource(R.string.back),
                 )
             }
             Text(

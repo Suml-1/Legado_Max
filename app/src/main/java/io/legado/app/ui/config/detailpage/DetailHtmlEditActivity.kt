@@ -39,11 +39,15 @@ class DetailHtmlEditActivity : BaseComposeActivity() {
         editingId = intent.getStringExtra(EXTRA_TEMPLATE_ID)?.takeIf { it.isNotBlank() }
         val sourceId = intent.getStringExtra(EXTRA_SOURCE_ID)?.takeIf { it.isNotBlank() }
         lifecycleScope.launch {
-            val (name, html, base) = loadInitial(editingId, sourceId)
-            initialName = name
-            initialHtml = html
-            editBase = base
-            loading = false
+            try {
+                val (name, html, base) = loadInitial(editingId, sourceId)
+                initialName = name
+                initialHtml = html
+                editBase = base
+            } finally {
+                // 任何异常都要结束加载态，避免页面永久停在转圈
+                loading = false
+            }
         }
     }
 

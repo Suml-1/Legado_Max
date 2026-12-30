@@ -43,8 +43,8 @@
 
 ### 1. 数据：`window.bookData` 与 `{{占位符}}`
 
-初始化时 `window.bookData` 即为当前书籍的数据对象（JS 中直接读取），同时模板里的
-`{{key}}` 会被替换为对应字段的纯文本（HTML 已转义），适合写静态骨架。
+初始化时 `window.bookData` 即为当前书籍的数据对象（`<head>` 内脚本执行前已注入，body 脚本可直接读取），同时模板里的
+`{{key}}` 会被替换为对应字段的纯文本（一律 HTML 转义，因此 `{{introHtml}}` 得到的是转义文本；需要原始 HTML 时在 JS 中读取 `bookData.introHtml`），适合写静态骨架。
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
@@ -70,8 +70,8 @@
 | `variable` / `customVariable` | 字符串 | 书籍变量 / 自定义变量 |
 | `isNight` | 布尔 | 当前是否夜间模式 |
 
-数据变化（刷新、加入书架、改分组/标签等）后，宿主会更新 `window.bookData` 并调用
-`window.onBookDataChanged(newData)`（如模板定义了该函数），可在此重新渲染局部或整页。
+数据变化（刷新、加入书架、改分组/标签/换封面等）后，宿主会先更新 `window.bookData`，再调用
+`window.onBookDataChanged(newData)`（如模板定义了该函数，回调内抛错不影响数据落地），可在此重新渲染局部或整页。
 
 ### 2. 交互：`AppBookInfo` JS 桥
 
@@ -99,7 +99,7 @@
 
 ### 3. 主题色：CSS 变量
 
-文档中可直接使用宿主主题色（跟随后台主题日夜切换）：
+文档中可直接使用宿主主题色（在详情页装配时取值；日夜主题切换后重新进入页面即更新）：
 
 ```css
 body { background: var(--app-background); color: var(--app-text); }
@@ -130,5 +130,5 @@ body { background: var(--app-background); color: var(--app-text); }
 </body></html>
 ```
 
-提示：模板渲染异常或 HTML 为空时，详情页会自动回退到「默认」模板并给出提示。
+提示：模板渲染异常（装配失败、主文档加载失败、WebView 渲染进程崩溃）或 HTML 为空时，详情页会回退到「默认」模板并给出提示（仅影响当次显示，不改动激活配置）。
 顶部标题栏由系统保留（菜单、返回等仍然可用），模板负责标题栏以下整页区域。
