@@ -1,0 +1,371 @@
+package io.legado.app.ui.config.detailpage
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import io.legado.app.R
+import io.legado.app.help.config.DetailPageTemplate
+import io.legado.app.help.config.visibleKeys
+import io.legado.app.ui.config.detailpage.components.DetailPageEditCallbacks
+import io.legado.app.ui.config.detailpage.components.DetailPageEditDialog
+import io.legado.app.ui.config.widget.ConfigActionButton
+import io.legado.app.ui.config.widget.ConfigActionIconMenu
+import io.legado.app.ui.config.widget.ConfigAddBottomBar
+import io.legado.app.ui.config.widget.ConfigItemMoreButton
+import io.legado.app.ui.config.widget.ConfigList
+import io.legado.app.ui.config.widget.ConfigManageCard
+import io.legado.app.ui.config.widget.ConfigManageScaffold
+import io.legado.app.ui.config.widget.ConfigManageState
+import io.legado.app.ui.config.widget.ConfigMenuItem
+import io.legado.app.ui.config.widget.ConfigMultiSelectTextAction
+import io.legado.app.ui.config.widget.ConfigNameDialog
+import io.legado.app.ui.config.widget.rememberConfigManageState
+import io.legado.app.ui.theme.AppDimens
+import io.legado.app.ui.widget.components.VerticalScrollbar
+import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
+
+/** 详情页模板管理页的对外回调。 */
+data class DetailPageManageActions(
+    val onBackClick: () -> Unit = {},
+    val onToast: (Int) -> Unit = {},
+    val onToastMsg: (String) -> Unit = {},
+    val onHelp: () -> Unit = {},
+)
+
+/**
+ * 详情页模板管理页。
+ *
+ * 结构照抄气泡管理页：列表卡片（模板名 + 内置/已应用胶囊 + 字号摘要）、长按多选删除
+ * （仅用户模板）、底部「新建」（先选底稿再进编辑）、卡片上直接「应用」并实时生效。
+ * 内置模板不可删不可改名，可「复制」为用户模板后编辑。
+ */
+@Composable
+fun DetailPageManageScreen(
+    viewModel: DetailPageManageViewModel,
+    actions: DetailPageManageActions,
+    modifier: Modifier = Modifier,
+) {
+    val state = rememberConfigManageState()
+    val items by viewModel.items.collectAsStateWithLifecycle()
+    val activeId by viewModel.activeId.collectAsStateWithLifecycle()
+    val draft by viewModel.draft.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var pendingDelete by remember { mutableStateOf<List<DetailPageTemplate>>(emptyList()) }
+    var pendingDuplicate by remember { mutableStateOf<DetailPageTemplate?>(null) }
+    var showBaseChoice by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { viewModel.load() }
+
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.events.collect { event ->
+                when (event) {
+                    is DetailPageEvent.Toast -> actions.onToast(event.resId)
+                    is DetailPageEvent.ToastMsg -> actions.onToastMsg(event.msg)
+                }
+            }
+        }
+    }
+
+    val visibleKeys = remember(items) { items.map { it.id } }
+
+    ConfigManageScaffold(
+        title = stringResource(R.string.detail_page_manage),
+        isMultiSelectMode = state.isMultiSelectMode,
+        selectedCount = state.selectedCount,
+        onBackClick = actions.onBackClick,
+        onExitMultiSelect = state::exitMultiSelect,
+        modifier = modifier,
+        actions = {
+            ConfigActionIconMenu(
+                icon = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.more),
+                items = listOf(
+                    ConfigMenuItem(
+                        text = stringResource(R.string.help),
+                        onClick = actions.onHelp,
+                    ),
+                ),
+            )
+        },
+        multiSelectActions = {
+            val selected = items.filter { it.id in state.multiSelect.selectedKeys }
+            ConfigMultiSelectTextAction(stringResource(R.string.select_all)) {
+                state.toggleSelectAllVisible(visibleKeys)
+            }
+            ConfigMultiSelectTextAction(stringResource(R.string.delete)) {
+                pendingDelete = selected
+            }
+        },
+        bottomBar = {
+            ConfigAddBottomBar(
+                text = stringResource(R.string.detail_template_new),
+                onClick = { showBaseChoice = true },
+            )
+        },
+    ) { contentPadding ->
+        TemplateList(
+            items = items,
+            state = state,
+            activeId = activeId,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding),
+            onApply = viewModel::applyTemplate,
+            onEdit = viewModel::startEdit,
+            onDuplicate = { pendingDuplicate = it },
+            onDelete = { pendingDelete = listOf(it) },
+            onLongClick = { state.enterMultiSelect(it.id) },
+            onToggleSelect = { state.toggleSelection(it.id) },
+        )
+    }
+
+    draft?.let { template ->
+        DetailPageEditDialog(
+            template = template,
+            isEdit = viewModel.isEditingExisting,
+            callbacks = DetailPageEditCallbacks(
+                onDraftChange = viewModel::updateDraft,
+                onSave = viewModel::saveDraft,
+                onDismiss = viewModel::clearDraft,
+            ),
+        )
+    }
+
+    if (showBaseChoice) {
+        BaseTemplateChoiceDialog(
+            items = items,
+            onPick = { base ->
+                showBaseChoice = false
+                viewModel.startCreate(base)
+            },
+            onDismissRequest = { showBaseChoice = false },
+        )
+    }
+
+    pendingDuplicate?.let { template ->
+        ConfigNameDialog(
+            title = stringResource(R.string.copy),
+            initialName = stringResource(R.string.detail_template_copy_name, template.name),
+            hint = stringResource(R.string.detail_template_name),
+            onConfirm = { name ->
+                pendingDuplicate = null
+                viewModel.duplicate(template, name)
+            },
+            onDismissRequest = { pendingDuplicate = null },
+        )
+    }
+
+    if (pendingDelete.isNotEmpty()) {
+        AppConfirmDialog(
+            title = stringResource(R.string.delete),
+            text = stringResource(R.string.sure_del),
+            confirmText = stringResource(R.string.ok),
+            destructive = true,
+            onConfirm = {
+                viewModel.deleteTemplates(pendingDelete)
+                pendingDelete = emptyList()
+                state.exitMultiSelect()
+            },
+            onDismissRequest = { pendingDelete = emptyList() },
+        )
+    }
+}
+
+@Composable
+private fun TemplateList(
+    items: List<DetailPageTemplate>,
+    state: ConfigManageState,
+    activeId: String,
+    modifier: Modifier = Modifier,
+    onApply: (DetailPageTemplate) -> Unit,
+    onEdit: (DetailPageTemplate) -> Unit,
+    onDuplicate: (DetailPageTemplate) -> Unit,
+    onDelete: (DetailPageTemplate) -> Unit,
+    onLongClick: (DetailPageTemplate) -> Unit,
+    onToggleSelect: (DetailPageTemplate) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    Box(modifier = modifier) {
+        ConfigList(
+            items = items,
+            listState = listState,
+            itemKey = { it.id },
+            emptyText = stringResource(R.string.empty),
+        ) { item ->
+            TemplateCard(
+                template = item,
+                isCurrent = item.id == activeId,
+                state = state,
+                onApply = { onApply(item) },
+                onEdit = { onEdit(item) },
+                onDuplicate = { onDuplicate(item) },
+                onDelete = { onDelete(item) },
+                onLongClick = { onLongClick(item) },
+                onToggleSelect = { onToggleSelect(item) },
+            )
+        }
+        VerticalScrollbar(
+            state = listState,
+            modifier = Modifier.align(Alignment.CenterEnd),
+        )
+    }
+}
+
+@Composable
+private fun TemplateCard(
+    template: DetailPageTemplate,
+    isCurrent: Boolean,
+    state: ConfigManageState,
+    onApply: () -> Unit,
+    onEdit: () -> Unit,
+    onDuplicate: () -> Unit,
+    onDelete: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleSelect: () -> Unit,
+) {
+    val isBuiltin = template.builtin
+    val summary = stringResource(
+        R.string.detail_template_summary,
+        template.visibleKeys().size,
+        template.sections.size,
+        template.nameFontSize,
+        template.infoFontSize,
+        template.introFontSize,
+    )
+    ConfigManageCard(
+        title = template.name,
+        summary = summary,
+        isCurrent = isCurrent,
+        showBuiltinBadge = isBuiltin,
+        isMultiSelectMode = state.isMultiSelectMode,
+        isSelected = template.id in state.multiSelect.selectedKeys,
+        onLongClick = if (isBuiltin) null else onLongClick,
+        onToggleSelect = onToggleSelect,
+        actions = {
+            ConfigActionButton(
+                text = stringResource(R.string.apply),
+                onClick = onApply,
+                highlighted = isCurrent,
+            )
+            if (!isBuiltin) {
+                ConfigActionButton(
+                    text = stringResource(R.string.edit),
+                    onClick = onEdit,
+                )
+            }
+            ConfigItemMoreButton(
+                items = buildList {
+                    add(ConfigMenuItem(stringResource(R.string.apply), onApply))
+                    if (!isBuiltin) {
+                        add(ConfigMenuItem(stringResource(R.string.edit), onEdit))
+                    }
+                    add(ConfigMenuItem(stringResource(R.string.copy), onDuplicate))
+                    if (!isBuiltin && !isCurrent) {
+                        add(ConfigMenuItem(stringResource(R.string.delete), onDelete))
+                    }
+                },
+            )
+        },
+    )
+}
+
+/**
+ * 「新建」的第一步：选择底稿（空白默认或复制某个现有模板的布局与排版参数）。
+ */
+@Composable
+private fun BaseTemplateChoiceDialog(
+    items: List<DetailPageTemplate>,
+    onPick: (DetailPageTemplate?) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text(stringResource(R.string.detail_template_new_base)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                BaseTemplateRow(
+                    label = stringResource(R.string.detail_template_blank),
+                    isBuiltin = false,
+                    onClick = { onPick(null) },
+                )
+                items.forEach { template ->
+                    BaseTemplateRow(
+                        label = template.name,
+                        isBuiltin = template.builtin,
+                        onClick = { onPick(template) },
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun BaseTemplateRow(
+    label: String,
+    isBuiltin: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                MaterialTheme.shapes.small,
+            )
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = AppDimens.panelRowHorizontalPadding,
+                vertical = AppDimens.panelRowVerticalPadding,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (isBuiltin) {
+            Text(
+                text = stringResource(R.string.builtin),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

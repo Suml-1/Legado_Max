@@ -50,7 +50,7 @@
     },
     {
       "source": "app/src/main/java/io/legado/app/help/config/**",
-      "docs": ["coverConfigHelp.md", "bubbleHelp.md", "highlightRules.md", "replaceRuleHelp.md", "dictRuleHelp.md", "readMenuHelp.md"]
+      "docs": ["coverConfigHelp.md", "bubbleHelp.md", "highlightRules.md", "replaceRuleHelp.md", "dictRuleHelp.md", "readMenuHelp.md", "detailPageHelp.md"]
     },
     {
       "source": "app/src/main/java/io/legado/app/ui/book/read/config/highlight/**",
@@ -79,6 +79,14 @@
     {
       "source": "app/src/main/java/io/legado/app/model/BookCover.kt",
       "docs": ["coverConfigHelp.md"]
+    },
+    {
+      "source": "app/src/main/java/io/legado/app/help/config/DetailPageTemplateConfig.kt",
+      "docs": ["detailPageHelp.md"]
+    },
+    {
+      "source": "app/src/main/java/io/legado/app/ui/config/detailpage/**",
+      "docs": ["detailPageHelp.md"]
     }
   ]
 }

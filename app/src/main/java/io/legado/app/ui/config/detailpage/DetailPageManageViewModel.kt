@@ -1,0 +1,147 @@
+package io.legado.app.ui.config.detailpage
+
+import android.app.Application
+import io.legado.app.R
+import io.legado.app.base.BaseViewModel
+import io.legado.app.help.config.DetailPageTemplate
+import io.legado.app.help.config.DetailPageTemplateConfig
+import io.legado.app.help.config.normalized
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+
+/**
+ * 详情页模板管理的数据层。
+ *
+ * 数据操作全部经 [DetailPageTemplateConfig]（单例文件配置），本类只负责把结果
+ * 暴露为 StateFlow、把一次性事件（Toast）经 Channel 抛给界面层；
+ * 实时生效由 Config 写盘后的 [io.legado.app.constant.EventBus.DETAIL_PAGE_TEMPLATE_CHANGED]
+ * 事件驱动，不经过本类。
+ */
+class DetailPageManageViewModel(application: Application) : BaseViewModel(application) {
+
+    private val _items = MutableStateFlow<List<DetailPageTemplate>>(emptyList())
+    val items: StateFlow<List<DetailPageTemplate>> = _items.asStateFlow()
+
+    private val _activeId = MutableStateFlow(DetailPageTemplateConfig.BUILTIN_DEFAULT_ID)
+    val activeId: StateFlow<String> = _activeId.asStateFlow()
+
+    private val _draft = MutableStateFlow<DetailPageTemplate?>(null)
+    val draft: StateFlow<DetailPageTemplate?> = _draft.asStateFlow()
+
+    private val _events = Channel<DetailPageEvent>(Channel.UNLIMITED)
+    val events = _events.receiveAsFlow()
+
+    /** 正在编辑的用户模板 id；新建（含从内置模板复制底稿）时为 null */
+    private var editingId: String? = null
+
+    var isEditingExisting = false
+        private set
+
+    fun load() {
+        execute {
+            _items.value = DetailPageTemplateConfig.templates()
+            _activeId.value = DetailPageTemplateConfig.activeId()
+        }
+    }
+
+    /**
+     * 新建模板。底稿取 [base] 的布局与排版参数；null 表示空白默认（与内置「默认」同参数）。
+     */
+    fun startCreate(base: DetailPageTemplate?) {
+        val source = base
+            ?: DetailPageTemplateConfig.getTemplateById(DetailPageTemplateConfig.BUILTIN_DEFAULT_ID)
+            ?: DetailPageTemplate()
+        _draft.value = source.normalized().copy(id = "", name = "", builtin = false)
+        editingId = null
+        isEditingExisting = false
+    }
+
+    /** 编辑既有用户模板；内置模板不可编辑 */
+    fun startEdit(template: DetailPageTemplate) {
+        if (template.builtin) return
+        _draft.value = template.normalized()
+        editingId = template.id
+        isEditingExisting = true
+    }
+
+    fun clearDraft() {
+        _draft.value = null
+        editingId = null
+    }
+
+    fun updateDraft(transform: (DetailPageTemplate) -> DetailPageTemplate) {
+        _draft.value = _draft.value?.let(transform)
+    }
+
+    fun saveDraft() {
+        val template = _draft.value ?: return
+        val name = template.name.trim()
+        if (name.isBlank()) {
+            _events.trySend(DetailPageEvent.Toast(R.string.input_is_empty))
+            return
+        }
+        if (DetailPageTemplateConfig.isNameTaken(name, editingId)) {
+            _events.trySend(DetailPageEvent.Toast(R.string.detail_template_name_taken))
+            return
+        }
+        execute {
+            runCatching {
+                DetailPageTemplateConfig.saveOrUpdate(template, editingId)
+            }.onSuccess {
+                _draft.value = null
+                editingId = null
+                reload()
+                _events.trySend(DetailPageEvent.Toast(R.string.success))
+            }.onFailure {
+                _events.trySend(DetailPageEvent.ToastMsg(it.localizedMessage.orEmpty()))
+            }
+        }
+    }
+
+    /** 复制模板（内置或用户模板均可）为新的用户模板，不改变激活状态 */
+    fun duplicate(template: DetailPageTemplate, newName: String) {
+        execute {
+            runCatching {
+                DetailPageTemplateConfig.duplicate(template, newName)
+            }.onSuccess {
+                reload()
+                _events.trySend(DetailPageEvent.Toast(R.string.success))
+            }.onFailure {
+                _events.trySend(DetailPageEvent.ToastMsg(it.localizedMessage.orEmpty()))
+            }
+        }
+    }
+
+    /** 应用模板；详情页经事件总线实时刷新 */
+    fun applyTemplate(template: DetailPageTemplate) {
+        execute {
+            DetailPageTemplateConfig.applyTemplate(template.id)
+            reload()
+            _events.trySend(DetailPageEvent.Toast(R.string.success))
+        }
+    }
+
+    /** 批量删除（多选）；内置模板被静默过滤，删除激活模板时详情页自动回退默认 */
+    fun deleteTemplates(templates: List<DetailPageTemplate>) {
+        val removable = templates.filter { !it.builtin }
+        if (removable.isEmpty()) return
+        execute {
+            removable.forEach { DetailPageTemplateConfig.deleteTemplate(it.id) }
+            reload()
+        }
+    }
+
+    private fun reload() {
+        _items.value = DetailPageTemplateConfig.templates()
+        _activeId.value = DetailPageTemplateConfig.activeId()
+    }
+}
+
+/** 详情页模板管理的一次性事件。 */
+sealed interface DetailPageEvent {
+    data class Toast(val resId: Int) : DetailPageEvent
+    data class ToastMsg(val msg: String) : DetailPageEvent
+}
