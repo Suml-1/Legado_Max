@@ -146,11 +146,13 @@ class BookIntroRenderer(
             }
             return
         }
-        if (!initIntroView || pooledWebView != null) {
-            destroyWeb()
-            container.removeAllViews()
-            container.addView(introTextView)
-        }
+        // Compose 侧的容器是 AndroidView factory 每次进入组合新建的 FrameLayout，
+        // 不能假设 introTextView 已在其中（原 View 版同一容器可复用，此处的条件挂载
+        // 会导致 usehtml/md → 纯文本 → 复杂模式来回切换时简介整块消失），
+        // 因此非 useweb 路径每次都无条件重挂，顺带清理可能残留的内联 WebView
+        destroyWeb()
+        container.removeAllViews()
+        container.addView(introTextView)
         if (intro.isNullOrBlank()) {
             return
         }

@@ -142,8 +142,14 @@ private fun BookInfoScreenLandscape(
     actions: BookInfoActions,
     modifier: Modifier = Modifier,
 ) {
-    // 对应原 layout-land 布局：左栏封面+信息（可滚），1dp 竖分隔线，右栏简介+底部操作栏
-    Row(modifier = modifier.fillMaxSize()) {
+    // 对应原 layout-land 布局：左栏封面+信息（可滚），1dp 竖分隔线，右栏简介+底部操作栏。
+    // 旧版 upBgColorScheme 会 llInfo.setBackgroundColor(backgroundColor) 把标题栏以下整块
+    // 铺成主题背景色（横屏下模糊底图不可见），这里在根容器铺同样的背景保持观感一致
+    Row(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
         Column(
             modifier = Modifier
                 .weight(1f)

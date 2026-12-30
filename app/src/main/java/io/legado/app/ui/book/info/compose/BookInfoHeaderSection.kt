@@ -92,7 +92,8 @@ fun BookInfoHeaderSection(
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = BookInfoCoverTopMargin),
+                // 原 CardView layout_margin="3dp" 为四边边距
+                .padding(BookInfoCoverTopMargin),
         ) {
             BookInfoCoverCard(
                 spec = BookInfoPortraitSpec,

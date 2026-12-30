@@ -13,6 +13,11 @@ import io.legado.app.ui.book.info.BookInfoViewModel
  *
  * 由 BookInfoActivity 既有的 LiveData 观察逻辑驱动（ViewModel 与数据流保持不变），
  * Screen 只读不写。字段含义与原布局控件一一对应。
+ *
+ * 迁移降级说明：规范目标态是 ViewModel 持有 StateFlow 由 Compose collect，
+ * 此处用 Snapshot-state holder（类 + mutableStateOf）替代——本页数据仍由 Activity
+ * 层 LiveData 观察者逐字段写入，改 StateFlow 需要重排数据流接线，超出本次迁移
+ * 范围，故保留可写的 holder，行为等价且改动面最小。
  */
 class BookInfoUiState {
 

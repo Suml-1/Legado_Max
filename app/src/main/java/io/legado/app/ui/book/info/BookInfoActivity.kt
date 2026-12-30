@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -273,6 +274,11 @@ class BookInfoActivity :
         // 顶栏被改成透明（露出封面底图）后必须重算前景色：applyTopBarConfig 是按"不透明底"
         // 算的内容色，不重算会让标题停在旧配色上，与随后重算的图标不同色、也可能与底图撞色
         binding.titleBar.refreshTopBarContentColor()
+        // 初始文案对齐旧版：目录行默认"目录：加载中"（原 onCreate 的 tvToc 赋值）、
+        // 作者行默认"作者"（原 XML tv_author 的默认 text）；其余行旧版无运行时默认文案。
+        // Compose 侧无法直接 getString，由 Activity 在首次组合前填入
+        uiState.tocText = getString(R.string.toc_s, getString(R.string.loading))
+        uiState.authorText = getString(R.string.author)
         setupComposeContent()
         viewModel.bookData.observe(this) { showBook(it) }
         viewModel.chapterListData.observe(this) { upLoading(false, it) }
@@ -301,7 +307,9 @@ class BookInfoActivity :
                     state = uiState,
                     worksAdapter = authorOtherWorksAdapter,
                     introRenderer = introRenderer,
-                    actions = createActions(),
+                    // actions 捕获的 viewModel / binding / adapter 均为 Activity 生命周期内
+                    // 稳定引用，书籍等运行时状态都在回调内实时读取，remember 一次即可
+                    actions = remember { createActions() },
                 )
             }
         }
