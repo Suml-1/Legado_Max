@@ -48,6 +48,7 @@ import io.legado.app.help.book.isVideo
 import io.legado.app.help.book.isWebFile
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.config.DetailPageTemplateConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
@@ -693,6 +694,12 @@ class BookInfoActivity :
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                 refreshToc()
             }
+        }
+
+        // 详情页模板变更（管理页切换/编辑/删除激活模板）：重读激活模板写入 UiState，
+        // Compose 侧按模板的 section 显隐排序与字号重组；堆叠的多层详情页实例都会收到
+        observeEvent<String>(EventBus.DETAIL_PAGE_TEMPLATE_CHANGED) {
+            uiState.template = DetailPageTemplateConfig.activeTemplate()
         }
     }
 

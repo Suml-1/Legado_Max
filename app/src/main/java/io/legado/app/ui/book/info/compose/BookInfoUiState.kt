@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.legado.app.R
 import io.legado.app.data.entities.Book
+import io.legado.app.help.config.DetailPageTemplateConfig
 import io.legado.app.ui.book.info.BookInfoViewModel
 
 /**
@@ -20,6 +21,13 @@ import io.legado.app.ui.book.info.BookInfoViewModel
  * 范围，故保留可写的 holder，行为等价且改动面最小。
  */
 class BookInfoUiState {
+
+    /**
+     * 详情页模板（布局与排版）。延续"Activity 写 UiState、Screen 只读"的既有模式：
+     * 由 Activity 在 [io.legado.app.constant.EventBus.DETAIL_PAGE_TEMPLATE_CHANGED]
+     * 事件回调里重读 [DetailPageTemplateConfig.activeTemplate] 写入，Screen 只消费。
+     */
+    var template by mutableStateOf(DetailPageTemplateConfig.activeTemplate())
 
     /** 当前书籍；每次 bookData 发射都会更新实例 */
     var book by mutableStateOf<Book?>(null)

@@ -2399,6 +2399,10 @@
     <string name="bubble_day_normal">日间普通颜色</string>
     <string name="bubble_manage">气泡管理</string>
     <string name="bubble_manage_summary">管理段评气泡 SVG、颜色与大小</string>
+    <!-- 详情页模板 -->
+    <string name="detail_template_default">默认</string>
+    <string name="detail_template_compact">紧凑</string>
+    <string name="detail_template_minimal">极简</string>
     <string name="bubble_name">气泡名称</string>
     <string name="bubble_night_emphasis">夜间强调颜色</string>
     <string name="bubble_night_normal">夜间普通颜色</string>

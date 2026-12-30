@@ -17,7 +17,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
 import io.legado.app.R
 import io.legado.app.data.entities.Book
 import io.legado.app.ui.book.info.BookIntroRenderer
@@ -28,11 +28,14 @@ import io.legado.app.ui.book.info.BookIntroRenderer
  * 纯文本（含空简介占位）用 Compose Text（SelectionContainer 对应原 textIsSelectable）；
  * `<usehtml>` / `<md>` / `<useweb>` 三种复杂模式经 AndroidView 挂载 BookIntroRenderer
  * 的 View 渲染管线（Spannable + GlideImageGetter / Markwon / 池化 WebView），行为不变。
+ *
+ * @param fontSize 简介字号，来自详情页模板的 introFontSize
  */
 @Composable
 fun BookInfoIntroSection(
     book: Book?,
     renderer: BookIntroRenderer,
+    fontSize: TextUnit,
     modifier: Modifier = Modifier,
 ) {
     val intro = book?.getDisplayIntro()
@@ -62,6 +65,7 @@ fun BookInfoIntroSection(
         }
         BookInfoIntroText(
             text = intro ?: stringResource(R.string.book_intro),
+            fontSize = fontSize,
             modifier = modifier,
         )
     }
@@ -71,6 +75,7 @@ fun BookInfoIntroSection(
 @Composable
 internal fun BookInfoIntroText(
     text: String,
+    fontSize: TextUnit,
     modifier: Modifier = Modifier,
 ) {
     SelectionContainer {
@@ -80,7 +85,7 @@ internal fun BookInfoIntroText(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
-            fontSize = 14.sp,
+            fontSize = fontSize,
             color = colorResource(R.color.secondaryText),
         )
     }

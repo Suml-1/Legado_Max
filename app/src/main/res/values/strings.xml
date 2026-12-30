@@ -2415,6 +2415,10 @@
     <string name="bubble_day_normal">Day normal color</string>
     <string name="bubble_manage">Bubble manager</string>
     <string name="bubble_manage_summary">Manage paragraph comment bubble SVG, colors, and size</string>
+    <!-- Detail page templates -->
+    <string name="detail_template_default">Default</string>
+    <string name="detail_template_compact">Compact</string>
+    <string name="detail_template_minimal">Minimal</string>
     <string name="bubble_name">Bubble name</string>
     <string name="bubble_night_emphasis">Night emphasis color</string>
     <string name="bubble_night_normal">Night normal color</string>

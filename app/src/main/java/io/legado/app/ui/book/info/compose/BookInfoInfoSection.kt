@@ -35,15 +35,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.R
+import io.legado.app.help.config.DetailSectionKey
 import io.legado.app.ui.widget.LabelsBar
 
 /**
- * 书名 + 标签条 + 信息行组（作者/书源/最新章节/分组/标签/目录/阅读时长）。
- * 尺寸取自 [BookInfoLayoutSpec]，与原布局 XML（竖屏/横屏）同源。
+ * 信息块（原 BookInfoInfoSection）：书名与标签条 + 信息行组，按模板声明的 key 顺序渲染。
+ *
+ * 分组容器与原布局同源：连续的 [DetailSectionKey.NAME]/[DetailSectionKey.KINDS]
+ * 落在书名容器（padding 10/8/10/3），其余信息行落在行组容器（padding 8/8/8），
+ * 外层容器（padding 8/8/8）保持原状，默认模板下与重构前外观逐像素一致。
+ * 模板里书名/标签条与信息行被打散时按连续段各自成组渲染。
+ *
+ * @param keys 模板中可见且属于信息块的 section key，按模板顺序
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun BookInfoInfoSection(
+internal fun DetailInfoBlock(
+    keys: List<DetailSectionKey>,
     spec: BookInfoLayoutSpec,
     state: BookInfoUiState,
     actions: BookInfoActions,
@@ -55,34 +62,44 @@ internal fun BookInfoInfoSection(
             .background(MaterialTheme.colorScheme.background)
             .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
     ) {
-        // 书名与标签条（原内层 LinearLayout，padding 10/8/10/3）
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 3.dp),
-        ) {
-            BookInfoNameRow(
-                spec = spec,
-                name = state.name,
-                onNameClick = actions.onNameClick,
-                onNameLongClick = actions.onNameLongClick,
-            )
-            if (state.kinds.isNotEmpty()) {
-                BookInfoKindsRow(
-                    spec = spec,
-                    kinds = state.kinds,
-                    onKindClick = actions.onKindClick,
-                    onKindLongClick = actions.onKindLongClick,
-                )
+        val nameKeys = keys.takeWhile { it == DetailSectionKey.NAME || it == DetailSectionKey.KINDS }
+        val lineKeys = keys.drop(nameKeys.size)
+        if (nameKeys.isNotEmpty()) {
+            // 书名与标签条（原内层 LinearLayout，padding 10/8/10/3）
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 3.dp),
+            ) {
+                nameKeys.forEach { key ->
+                    when (key) {
+                        DetailSectionKey.NAME -> BookInfoNameRow(
+                            spec = spec,
+                            name = state.name,
+                            onNameClick = actions.onNameClick,
+                            onNameLongClick = actions.onNameLongClick,
+                        )
+                        else -> if (state.kinds.isNotEmpty()) {
+                            BookInfoKindsRow(
+                                spec = spec,
+                                kinds = state.kinds,
+                                onKindClick = actions.onKindClick,
+                                onKindLongClick = actions.onKindLongClick,
+                            )
+                        }
+                    }
+                }
             }
         }
-        // 信息行组（原内层 LinearLayout，padding 8/8/8）
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-        ) {
-            BookInfoInfoRows(spec = spec, state = state, actions = actions)
+        if (lineKeys.isNotEmpty()) {
+            // 信息行组（原内层 LinearLayout，padding 8/8/8）
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+            ) {
+                lineKeys.forEach { key -> DetailInfoLineRow(key, spec, state, actions) }
+            }
         }
     }
 }
@@ -153,16 +170,22 @@ internal fun BookInfoKindsRow(
     }
 }
 
-/** 七条信息行（作者/书源/最新章节/分组/标签/目录/阅读时长），可见性由 state 驱动 */
+/**
+ * 单条信息行，按模板 section key 分发内容与交互。
+ *
+ * 行自身的业务可见性（webFile 无目录行、未加书架无标签行、阅读时长双开关等）
+ * 由 [BookInfoUiState] 对应字段驱动，与模板的显隐声明叠加生效；
+ * 图标/文案/尾部操作与迁移前的 [BookInfoInfoRows] 保持一一对应。
+ */
 @Composable
-internal fun BookInfoInfoRows(
+internal fun DetailInfoLineRow(
+    key: DetailSectionKey,
     spec: BookInfoLayoutSpec,
     state: BookInfoUiState,
     actions: BookInfoActions,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        InfoRow(
+    when (key) {
+        DetailSectionKey.AUTHOR -> InfoRow(
             spec = spec,
             iconRes = R.drawable.ic_author,
             iconDescRes = R.string.author,
@@ -170,7 +193,7 @@ internal fun BookInfoInfoRows(
             onTextClick = actions.onAuthorClick,
             onTextLongClick = actions.onAuthorLongClick,
         )
-        InfoRow(
+        DetailSectionKey.SOURCE -> InfoRow(
             spec = spec,
             iconRes = R.drawable.ic_web_outline,
             iconDescRes = R.string.origin_format,
@@ -185,13 +208,13 @@ internal fun BookInfoInfoRows(
                 )
             },
         )
-        InfoRow(
+        DetailSectionKey.LASTED -> InfoRow(
             spec = spec,
             iconRes = R.drawable.ic_book_last,
             iconDescRes = R.string.read_dur_progress,
             text = state.lastedText,
         )
-        InfoRow(
+        DetailSectionKey.GROUP -> InfoRow(
             spec = spec,
             iconRes = R.drawable.ic_groups,
             iconDescRes = R.string.read_dur_progress,
@@ -205,7 +228,7 @@ internal fun BookInfoInfoRows(
                 )
             },
         )
-        if (state.tagRowVisible) {
+        DetailSectionKey.TAGS -> if (state.tagRowVisible) {
             InfoRow(
                 spec = spec,
                 iconRes = R.drawable.ic_label,
@@ -221,7 +244,7 @@ internal fun BookInfoInfoRows(
                 },
             )
         }
-        if (state.tocRowVisible) {
+        DetailSectionKey.TOC -> if (state.tocRowVisible) {
             InfoRow(
                 spec = spec,
                 iconRes = R.drawable.ic_folder_open,
@@ -237,7 +260,7 @@ internal fun BookInfoInfoRows(
                 },
             )
         }
-        if (state.readRecordRowVisible) {
+        DetailSectionKey.READ_RECORD -> if (state.readRecordRowVisible) {
             InfoRow(
                 spec = spec,
                 iconRes = R.drawable.ic_history,
@@ -254,6 +277,7 @@ internal fun BookInfoInfoRows(
                 },
             )
         }
+        else -> Unit
     }
 }
 

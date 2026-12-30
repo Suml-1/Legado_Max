@@ -19,20 +19,59 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.legado.app.R
+import io.legado.app.help.config.DetailPageTemplate
+import io.legado.app.help.config.DetailSectionKey
+import io.legado.app.help.config.isSectionVisible
+import io.legado.app.help.config.visibleKeys
 import io.legado.app.ui.book.info.BookIntroRenderer
 import io.legado.app.ui.book.search.SearchAdapter
+
+/** 信息行组内的 section：连续出现时归入同一个信息块容器（分组容器与原布局同源） */
+private val infoBlockKeys = setOf(
+    DetailSectionKey.NAME,
+    DetailSectionKey.KINDS,
+    DetailSectionKey.AUTHOR,
+    DetailSectionKey.SOURCE,
+    DetailSectionKey.LASTED,
+    DetailSectionKey.GROUP,
+    DetailSectionKey.TAGS,
+    DetailSectionKey.TOC,
+    DetailSectionKey.READ_RECORD,
+)
+
+/** 竖屏滚动区里各 section 的分组结果 */
+private sealed interface DetailBodyGroup {
+
+    /** 弧形头部封面区 */
+    data object Cover : DetailBodyGroup
+
+    /** 信息块：连续的书名/标签条 + 信息行 */
+    data class Info(val keys: List<DetailSectionKey>) : DetailBodyGroup
+
+    /** 简介区 */
+    data object Intro : DetailBodyGroup
+
+    /** 作者其他作品区（仅竖屏） */
+    data object AuthorWorks : DetailBodyGroup
+}
 
 /**
  * 书籍详情页 Compose 主体（View 体系迁移）。
  *
- * 竖屏：下拉刷新 + 弧形头部封面 + 信息 + 简介 + 作者其他作品 + 底部操作栏，
+ * 布局与排版由详情页模板（[BookInfoUiState.template]）驱动：可见 section 按模板
+ * 顺序渲染、visible=false 不渲染、三档字号来自模板参数。底部操作栏（BottomBar）
+ * 不在模板 keys 内，保持固定不定制。
+ *
+ * 竖屏：下拉刷新 + 弧形头部封面 + 信息块 + 简介 + 作者其他作品 + 底部操作栏，
  * 对应原 activity_book_info.xml；
  * 横屏：左栏（封面 + 信息）+ 竖分隔线 + 右栏（简介独立滚动 + 底部操作栏），
  * 对应原 layout-land/activity_book_info.xml，无下拉刷新、无弧形、无作者其他作品。
@@ -46,11 +85,13 @@ fun BookInfoScreen(
     actions: BookInfoActions,
     modifier: Modifier = Modifier,
 ) {
+    val template = state.template
     val isLandscape =
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     if (isLandscape) {
         BookInfoScreenLandscape(
-            spec = BookInfoLandscapeSpec,
+            spec = bookInfoLandscapeSpec(template),
+            template = template,
             state = state,
             introRenderer = introRenderer,
             actions = actions,
@@ -58,7 +99,8 @@ fun BookInfoScreen(
         )
     } else {
         BookInfoScreenPortrait(
-            spec = BookInfoPortraitSpec,
+            spec = bookInfoPortraitSpec(template),
+            template = template,
             state = state,
             worksAdapter = worksAdapter,
             introRenderer = introRenderer,
@@ -72,6 +114,7 @@ fun BookInfoScreen(
 @Composable
 private fun BookInfoScreenPortrait(
     spec: BookInfoLayoutSpec,
+    template: DetailPageTemplate,
     state: BookInfoUiState,
     worksAdapter: SearchAdapter,
     introRenderer: BookIntroRenderer,
@@ -94,31 +137,61 @@ private fun BookInfoScreenPortrait(
                         .fillMaxSize()
                         .verticalScroll(scrollState),
                 ) {
-                    BookInfoHeaderSection(
-                        book = state.book,
-                        coverVersion = state.coverVersion,
-                        onCoverClick = actions.onCoverClick,
-                        onCoverLongClick = actions.onCoverLongClick,
-                        onCoverLoadFinish = actions.onCoverLoadFinish,
-                    )
-                    // 原布局 NoChildScrollNestedScrollView 的 fillViewport：内容不足一屏时
-                    // 用背景色填满剩余区域（对应原 v_spacer_bottom）
+                    val visibleKeys = template.visibleKeys()
+                    // 封面头部渲染在滚动列中它自己的模板位置上；默认模板（COVER 首位）
+                    // 与原布局完全一致，头部以下维持原 fillViewport 撑满行为
+                    val headerFirst = visibleKeys.firstOrNull() == DetailSectionKey.COVER
+                    val bodyKeys = if (headerFirst) visibleKeys.drop(1) else visibleKeys
+                    if (headerFirst) {
+                        BookInfoHeaderSection(
+                            book = state.book,
+                            coverVersion = state.coverVersion,
+                            onCoverClick = actions.onCoverClick,
+                            onCoverLongClick = actions.onCoverLongClick,
+                            onCoverLoadFinish = actions.onCoverLoadFinish,
+                        )
+                    }
+                    val bodyGroups = remember(template) { groupBodySections(bodyKeys) }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(MaterialTheme.colorScheme.background)
                             .heightIn(
-                                min = (scrollAreaHeight - BookInfoHeaderTotalHeight)
-                                    .coerceAtLeast(0.dp),
+                                min = if (headerFirst) {
+                                    (scrollAreaHeight - BookInfoHeaderTotalHeight)
+                                        .coerceAtLeast(0.dp)
+                                } else {
+                                    0.dp
+                                },
                             ),
                     ) {
-                        BookInfoInfoSection(spec = spec, state = state, actions = actions)
-                        BookInfoIntroSection(book = state.book, renderer = introRenderer)
-                        BookInfoAuthorOtherWorksSection(
-                            state = state,
-                            worksAdapter = worksAdapter,
-                            actions = actions,
-                        )
+                        bodyGroups.forEach { group ->
+                            when (group) {
+                                DetailBodyGroup.Cover -> BookInfoHeaderSection(
+                                    book = state.book,
+                                    coverVersion = state.coverVersion,
+                                    onCoverClick = actions.onCoverClick,
+                                    onCoverLongClick = actions.onCoverLongClick,
+                                    onCoverLoadFinish = actions.onCoverLoadFinish,
+                                )
+                                is DetailBodyGroup.Info -> DetailInfoBlock(
+                                    keys = group.keys,
+                                    spec = spec,
+                                    state = state,
+                                    actions = actions,
+                                )
+                                DetailBodyGroup.Intro -> BookInfoIntroSection(
+                                    book = state.book,
+                                    renderer = introRenderer,
+                                    fontSize = template.introFontSize.sp,
+                                )
+                                DetailBodyGroup.AuthorWorks -> BookInfoAuthorOtherWorksSection(
+                                    state = state,
+                                    worksAdapter = worksAdapter,
+                                    actions = actions,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -134,9 +207,41 @@ private fun BookInfoScreenPortrait(
     }
 }
 
+/** 把可见 section key 序列切成竖屏滚动区的分组：信息块吸收连续的信息类 key */
+private fun groupBodySections(keys: List<DetailSectionKey>): List<DetailBodyGroup> {
+    val groups = mutableListOf<DetailBodyGroup>()
+    val pending = mutableListOf<DetailSectionKey>()
+    fun flushPending() {
+        if (pending.isNotEmpty()) {
+            groups.add(DetailBodyGroup.Info(pending.toList()))
+            pending.clear()
+        }
+    }
+    for (key in keys) {
+        when {
+            key in infoBlockKeys -> pending.add(key)
+            key == DetailSectionKey.COVER -> {
+                flushPending()
+                groups.add(DetailBodyGroup.Cover)
+            }
+            key == DetailSectionKey.INTRO -> {
+                flushPending()
+                groups.add(DetailBodyGroup.Intro)
+            }
+            key == DetailSectionKey.AUTHOR_WORKS -> {
+                flushPending()
+                groups.add(DetailBodyGroup.AuthorWorks)
+            }
+        }
+    }
+    flushPending()
+    return groups
+}
+
 @Composable
 private fun BookInfoScreenLandscape(
     spec: BookInfoLayoutSpec,
+    template: DetailPageTemplate,
     state: BookInfoUiState,
     introRenderer: BookIntroRenderer,
     actions: BookInfoActions,
@@ -150,6 +255,7 @@ private fun BookInfoScreenLandscape(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
+        val visibleKeys = template.visibleKeys()
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -157,38 +263,45 @@ private fun BookInfoScreenLandscape(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 8.dp, top = 8.dp, end = 8.dp),
         ) {
-            // 封面卡片（居中，底边距 8dp）
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = spec.coverBottomPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                BookInfoCoverCard(
-                    spec = spec,
-                    book = state.book,
-                    coverVersion = state.coverVersion,
-                    onCoverClick = actions.onCoverClick,
-                    onCoverLongClick = actions.onCoverLongClick,
-                    onCoverLoadFinish = actions.onCoverLoadFinish,
-                )
-            }
-            Column(Modifier.fillMaxWidth().padding(8.dp)) {
-                BookInfoNameRow(
-                    spec = spec,
-                    name = state.name,
-                    onNameClick = actions.onNameClick,
-                    onNameLongClick = actions.onNameLongClick,
-                )
-                if (state.kinds.isNotEmpty()) {
-                    BookInfoKindsRow(
+            // 封面卡片（居中，底边距 8dp）；横屏下封面固定在左栏顶部
+            if (template.isSectionVisible(DetailSectionKey.COVER)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = spec.coverBottomPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BookInfoCoverCard(
                         spec = spec,
-                        kinds = state.kinds,
-                        onKindClick = actions.onKindClick,
-                        onKindLongClick = actions.onKindLongClick,
+                        book = state.book,
+                        coverVersion = state.coverVersion,
+                        onCoverClick = actions.onCoverClick,
+                        onCoverLongClick = actions.onCoverLongClick,
+                        onCoverLoadFinish = actions.onCoverLoadFinish,
                     )
                 }
-                BookInfoInfoRows(spec = spec, state = state, actions = actions)
+            }
+            Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                visibleKeys.forEach { key ->
+                    when (key) {
+                        DetailSectionKey.NAME -> BookInfoNameRow(
+                            spec = spec,
+                            name = state.name,
+                            onNameClick = actions.onNameClick,
+                            onNameLongClick = actions.onNameLongClick,
+                        )
+                        DetailSectionKey.KINDS -> if (state.kinds.isNotEmpty()) {
+                            BookInfoKindsRow(
+                                spec = spec,
+                                kinds = state.kinds,
+                                onKindClick = actions.onKindClick,
+                                onKindLongClick = actions.onKindLongClick,
+                            )
+                        }
+                        in infoBlockKeys -> DetailInfoLineRow(key, spec, state, actions)
+                        else -> Unit
+                    }
+                }
             }
         }
         // 原 1dp 竖分隔线（marginVertical 16dp）
@@ -211,7 +324,13 @@ private fun BookInfoScreenLandscape(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
             ) {
-                BookInfoIntroSection(book = state.book, renderer = introRenderer)
+                if (template.isSectionVisible(DetailSectionKey.INTRO)) {
+                    BookInfoIntroSection(
+                        book = state.book,
+                        renderer = introRenderer,
+                        fontSize = template.introFontSize.sp,
+                    )
+                }
             }
             BookInfoBottomBar(state = state, actions = actions)
         }

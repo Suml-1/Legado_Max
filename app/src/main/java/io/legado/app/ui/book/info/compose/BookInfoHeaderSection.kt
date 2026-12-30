@@ -52,6 +52,7 @@ internal val BookInfoCoverWidth: Dp = 110.dp
  * 弧形与原 ArcView（directionTop、arcHeight 36dp）同曲线：矩形 + quadTo 上弧；
  * 封面经 AndroidView 复用 CoverImageView（图集/HTML 模板/网络图/竖排文字兜底与
  * 墨水屏滤镜都在该控件内），卡片复用 CardView 保持圆角与阴影一致。
+ * 头部不在详情页模板定制范围内（封面尺寸固定），内部使用默认竖屏规格。
  */
 @Composable
 fun BookInfoHeaderSection(
@@ -96,7 +97,7 @@ fun BookInfoHeaderSection(
                 .padding(BookInfoCoverTopMargin),
         ) {
             BookInfoCoverCard(
-                spec = BookInfoPortraitSpec,
+                spec = defaultPortraitSpec(),
                 book = book,
                 coverVersion = coverVersion,
                 onCoverClick = onCoverClick,
