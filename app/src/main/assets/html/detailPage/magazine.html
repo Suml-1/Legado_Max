@@ -147,6 +147,21 @@
   }
   .btn-shelf.shelved { background: var(--sand); border-color: var(--sand); }
   .btn-shelf:active, .btn-read:active { transform: scale(.97); }
+
+  .works { margin-top: 20px; padding: 16px 18px; background: #fff; border-left: 5px solid var(--teal); box-shadow: 0 12px 28px rgba(22,22,22,.07); }
+  .works-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; font-weight: 900; letter-spacing: 2px; color: var(--ink-soft); text-transform: uppercase; }
+  .works-refresh { border: 1.5px solid var(--ink); background: transparent; color: var(--ink); font-family: inherit; font-size: 11px; font-weight: 800; letter-spacing: 1px; padding: 3px 10px; border-radius: 999px; }
+  .works-empty { font-size: 13px; color: var(--ink-soft); }
+  .work-item { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid rgba(22,22,22,.12); }
+  .work-cover { flex: 0 0 44px; height: 60px; border-radius: 6px; overflow: hidden; background: var(--sand); }
+  .work-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .work-info { flex: 1; min-width: 0; }
+  .work-name { font-size: 14px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .work-author { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .work-latest { font-size: 12px; color: var(--ink-soft); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .intro.intro-rich, .intro.intro-webframe { white-space: normal; text-align: left; }
+  .intro.intro-rich img { max-width: 100%; height: auto; border-radius: 4px; }
+  .intro.intro-rich p { margin: 0 0 8px; }
 </style>
 </head>
 <body>
@@ -196,11 +211,22 @@
         <span class="v" id="tags"></span>
         <button class="act" id="btnTag">编辑</button>
       </div>
+      <div class="cell">
+        <span class="no">06</span><span class="k">记录</span>
+        <span class="v single" id="readRecord"></span>
+        <button class="act" id="btnReadRecord">记录</button>
+      </div>
     </section>
 
     <section class="feature">
       <div class="t">Editor's Pick · 内容提要</div>
       <div class="intro" id="intro"></div>
+    </section>
+
+    <section class="works" id="worksCard" style="display:none">
+      <div class="works-head"><span>More · 作者其他作品</span>
+        <button class="works-refresh" id="btnWorksRefresh">刷新</button></div>
+      <div id="worksList"></div>
     </section>
 
     <div class="foot">Book Detail · Curated by Yuedu</div>
@@ -257,10 +283,9 @@
     var tags = Array.isArray(b.tags) ? b.tags : [];
     $('tags').textContent = tags.length ? tags.join(' / ') : '暂无标签';
 
-    var intro = $('intro');
-    var introText = text(b.intro).trim();
-    intro.textContent = introText || '暂无简介';
-    intro.classList.toggle('empty', !introText);
+    renderIntro(b);
+    $('readRecord').textContent = text(b.readRecordText) || '暂无阅读记录';
+    renderWorks(b);
 
     var shelf = $('btnShelf');
     shelf.textContent = b.inBookshelf ? '已在书架' : '加入书架';
@@ -282,6 +307,8 @@
   });
   $('name').addEventListener('click', bridge('searchName'));
   $('author').addEventListener('click', bridge('searchAuthor'));
+  $('btnReadRecord').addEventListener('click', bridge('openReadRecord'));
+  $('btnWorksRefresh').addEventListener('click', bridge('searchAuthorWorks'));
 
   var pressTimer = null;
   $('cover').addEventListener('touchstart', function () {
@@ -294,6 +321,77 @@
   ['touchend', 'touchmove', 'touchcancel'].forEach(function (ev) {
     $('cover').addEventListener(ev, function () { clearTimeout(pressTimer); });
   });
+
+
+  function renderIntro(b) {
+    var box = $('intro');
+    if (!box) return;
+    box.innerHTML = '';
+    box.classList.remove('empty', 'intro-rich', 'intro-webframe');
+    if (b.introType === 'useweb' && b.introWebHtml) {
+      var frame = document.createElement('iframe');
+      frame.style.cssText = 'width:100%;border:0;min-height:120px;display:block;background:transparent;';
+      frame.setAttribute('scrolling', 'no');
+      frame.onload = function () {
+        try {
+          var doc = frame.contentDocument || frame.contentWindow.document;
+          var h = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
+          if (h > 0) frame.style.height = (h + 16) + 'px';
+        } catch (e) {}
+      };
+      frame.srcdoc = b.introWebHtml;
+      box.appendChild(frame);
+      box.classList.add('intro-webframe');
+      return;
+    }
+    if (b.introType === 'usehtml' && b.introHtml) {
+      box.innerHTML = b.introHtml;
+      box.classList.add('intro-rich');
+      return;
+    }
+    var introText = text(b.intro).trim();
+    box.textContent = introText || '暂无简介';
+    if (!introText) box.classList.add('empty');
+  }
+
+  function workStateText(state) {
+    if (state === 'loading') return '正在搜索作者其他作品…';
+    if (state === 'empty') return '暂未找到作者其他作品';
+    if (state === 'error') return '加载失败，点击刷新重试';
+    return '点击刷新获取作者其他作品';
+  }
+
+  function renderWorks(b) {
+    var card = $('worksCard');
+    if (!card) return;
+    if (!b.showAuthorWorks) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    var list = $('worksList');
+    if (!list) return;
+    list.innerHTML = '';
+    var works = Array.isArray(b.authorWorks) ? b.authorWorks : [];
+    if (!works.length) {
+      var tip = document.createElement('div');
+      tip.className = 'works-empty';
+      tip.textContent = workStateText(b.authorWorksState);
+      list.appendChild(tip);
+      return;
+    }
+    works.forEach(function (w, i) {
+      var item = document.createElement('div');
+      item.className = 'work-item';
+      item.addEventListener('click', function () {
+        try { window.AppBookInfo.openAuthorWork(i); } catch (e) {}
+      });
+      var cover = (w.coverUrl && /^https?:/i.test(w.coverUrl)) ? w.coverUrl : '';
+      var safeCover = String(w.coverUrl || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      item.innerHTML = '<div class="work-cover">' + (cover ? '<img src="' + safeCover + '" alt="">' : '') + '</div>' +
+        '<div class="work-info"><div class="work-name">' + esc(w.name) + '</div>' +
+        '<div class="work-author">' + esc(w.author || '') + '</div>' +
+        '<div class="work-latest">' + esc(w.latestChapterTitle || w.intro || '') + '</div></div>';
+      list.appendChild(item);
+    });
+  }
 
   window.onBookDataChanged = render;
   render(window.bookData);

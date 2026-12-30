@@ -165,6 +165,24 @@
   }
   .btn-shelf:active, .btn-read:active { transform: scale(.97); }
   .btn-shelf.shelved { background: rgba(255, 43, 214, .18); }
+
+  .works { margin-top: 16px; border-radius: 14px; padding: 12px 14px; background: var(--panel); border: 1px solid rgba(255, 43, 214, .35); box-shadow: 0 0 16px rgba(255, 43, 214, .12); }
+  .works-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .works-head .k { font-size: 10px; letter-spacing: 2px; color: var(--magenta); text-shadow: 0 0 6px rgba(255, 43, 214, .5); }
+  .works-title { flex: 1; font-size: 12px; letter-spacing: 1px; color: var(--text); }
+  .works-head .act { font-family: inherit; font-size: 11px; color: var(--cyan); background: rgba(0, 240, 255, .08); border: 1px solid rgba(0, 240, 255, .55); border-radius: 6px; padding: 4px 10px; box-shadow: 0 0 10px rgba(0, 240, 255, .25); }
+  .works-empty { font-size: 12px; color: var(--muted); padding: 4px 0; }
+  .work-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px dashed rgba(0, 240, 255, .2); }
+  .work-item:last-child { border-bottom: 0; }
+  .work-cover { flex: 0 0 44px; height: 60px; border-radius: 6px; overflow: hidden; background: #10152a; border: 1px solid rgba(0, 240, 255, .35); }
+  .work-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .work-info { flex: 1; min-width: 0; }
+  .work-name { font-size: 13px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 0 6px rgba(0, 240, 255, .4); }
+  .work-author { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .work-latest { font-size: 11px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .intro.intro-rich, .intro.intro-webframe { white-space: normal; }
+  .intro.intro-rich img { max-width: 100%; height: auto; border-radius: 6px; }
+  .intro.intro-rich p { margin: 0 0 8px; }
 </style>
 </head>
 <body>
@@ -207,6 +225,10 @@
         <button class="act" id="btnToc">列表</button>
       </div>
       <div class="row">
+        <span class="k">RECORD</span><span class="v single" id="readRecord"></span>
+        <button class="act" id="btnReadRecord">日志</button>
+      </div>
+      <div class="row">
         <span class="k">TAGS</span><span class="v" id="tags"></span>
         <button class="act" id="btnTag">编辑</button>
       </div>
@@ -215,6 +237,12 @@
     <section class="terminal">
       <div class="term-bar"><i></i><i></i><i></i><span>INTRO.log</span></div>
       <div class="intro" id="intro"></div>
+    </section>
+
+    <section class="works" id="worksCard" style="display:none">
+      <div class="works-head"><span class="k">WORKS</span><span class="works-title">作者其他作品</span>
+        <button class="act" id="btnWorksRefresh">刷新</button></div>
+      <div id="worksList"></div>
     </section>
   </div>
 
@@ -269,10 +297,9 @@
     var tags = Array.isArray(b.tags) ? b.tags : [];
     $('tags').textContent = tags.length ? tags.join(' / ') : '--';
 
-    var intro = $('intro');
-    var introText = text(b.intro).trim();
-    intro.textContent = introText || 'NO DATA';
-    intro.classList.toggle('empty', !introText);
+    renderIntro(b);
+    $('readRecord').textContent = text(b.readRecordText) || 'NO RECORD';
+    renderWorks(b);
 
     var shelf = $('btnShelf');
     shelf.textContent = b.inBookshelf ? '已入架' : '加书架';
@@ -294,6 +321,8 @@
   });
   $('name').addEventListener('click', bridge('searchName'));
   $('author').addEventListener('click', bridge('searchAuthor'));
+  $('btnReadRecord').addEventListener('click', bridge('openReadRecord'));
+  $('btnWorksRefresh').addEventListener('click', bridge('searchAuthorWorks'));
 
   var pressTimer = null;
   $('cover').addEventListener('touchstart', function () {
@@ -306,6 +335,77 @@
   ['touchend', 'touchmove', 'touchcancel'].forEach(function (ev) {
     $('cover').addEventListener(ev, function () { clearTimeout(pressTimer); });
   });
+
+
+  function renderIntro(b) {
+    var box = $('intro');
+    if (!box) return;
+    box.innerHTML = '';
+    box.classList.remove('empty', 'intro-rich', 'intro-webframe');
+    if (b.introType === 'useweb' && b.introWebHtml) {
+      var frame = document.createElement('iframe');
+      frame.style.cssText = 'width:100%;border:0;min-height:120px;display:block;background:transparent;';
+      frame.setAttribute('scrolling', 'no');
+      frame.onload = function () {
+        try {
+          var doc = frame.contentDocument || frame.contentWindow.document;
+          var h = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
+          if (h > 0) frame.style.height = (h + 16) + 'px';
+        } catch (e) {}
+      };
+      frame.srcdoc = b.introWebHtml;
+      box.appendChild(frame);
+      box.classList.add('intro-webframe');
+      return;
+    }
+    if (b.introType === 'usehtml' && b.introHtml) {
+      box.innerHTML = b.introHtml;
+      box.classList.add('intro-rich');
+      return;
+    }
+    var introText = text(b.intro).trim();
+    box.textContent = introText || 'NO DATA';
+    if (!introText) box.classList.add('empty');
+  }
+
+  function workStateText(state) {
+    if (state === 'loading') return '正在搜索作者其他作品…';
+    if (state === 'empty') return '暂未找到作者其他作品';
+    if (state === 'error') return '加载失败，点击刷新重试';
+    return '点击刷新获取作者其他作品';
+  }
+
+  function renderWorks(b) {
+    var card = $('worksCard');
+    if (!card) return;
+    if (!b.showAuthorWorks) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    var list = $('worksList');
+    if (!list) return;
+    list.innerHTML = '';
+    var works = Array.isArray(b.authorWorks) ? b.authorWorks : [];
+    if (!works.length) {
+      var tip = document.createElement('div');
+      tip.className = 'works-empty';
+      tip.textContent = workStateText(b.authorWorksState);
+      list.appendChild(tip);
+      return;
+    }
+    works.forEach(function (w, i) {
+      var item = document.createElement('div');
+      item.className = 'work-item';
+      item.addEventListener('click', function () {
+        try { window.AppBookInfo.openAuthorWork(i); } catch (e) {}
+      });
+      var cover = (w.coverUrl && /^https?:/i.test(w.coverUrl)) ? w.coverUrl : '';
+      var safeCover = String(w.coverUrl || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      item.innerHTML = '<div class="work-cover">' + (cover ? '<img src="' + safeCover + '" alt="">' : '') + '</div>' +
+        '<div class="work-info"><div class="work-name">' + esc(w.name) + '</div>' +
+        '<div class="work-author">' + esc(w.author || '') + '</div>' +
+        '<div class="work-latest">' + esc(w.latestChapterTitle || w.intro || '') + '</div></div>';
+      list.appendChild(item);
+    });
+  }
 
   window.onBookDataChanged = render;
   render(window.bookData);

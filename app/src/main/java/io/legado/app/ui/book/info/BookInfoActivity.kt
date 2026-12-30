@@ -132,6 +132,9 @@ class BookInfoActivity :
          */
         private const val MAX_STACK_DEPTH = 3
 
+        /** 预览模板 id 的 intent extra：携带时详情页固定以该模板渲染（不改变激活配置） */
+        const val EXTRA_PREVIEW_TEMPLATE_ID = "previewTemplateId"
+
         /** 存活实例注册表（弱引用，按创建顺序排列），用于统计当前堆叠深度 */
         private val liveInstances = ArrayList<WeakReference<BookInfoActivity>>()
 
@@ -273,6 +276,7 @@ class BookInfoActivity :
         BookInfoHtmlRenderer(
             activity = this,
             handler = htmlPageHandler,
+            sourceProvider = { viewModel.bookSource },
             onRenderError = { fallbackToComposeTemplate() },
         )
     }
@@ -333,6 +337,24 @@ class BookInfoActivity :
             if (active()) screenActions.onRefresh()
         }
 
+        override fun searchAuthorWorks() {
+            if (active()) viewModel.searchAuthorOtherWorks()
+        }
+
+        override fun openAuthorWork(index: Int) {
+            if (!active()) return
+            val state = viewModel.authorOtherWorksData.value
+            val books = (state as? BookInfoViewModel.AuthorOtherWorksState.Success)?.books ?: return
+            val work = books.getOrNull(index) ?: return
+            BookInfoActivity.jumpToBookInfo(this@BookInfoActivity) {
+                putExtra("name", work.name)
+                putExtra("author", work.author)
+                putExtra("bookUrl", work.bookUrl)
+                putExtra("origin", work.origin)
+                putExtra("fromAuthorOtherWorks", true)
+            }
+        }
+
         override fun onButtonClick(name: String, click: String) {
             if (active()) viewModel.onButtonClick(this@BookInfoActivity, name, click)
         }
@@ -354,6 +376,16 @@ class BookInfoActivity :
         if (book == null) {
             JSONObject()
         } else {
+            val worksState = viewModel.authorOtherWorksData.value
+            val authorWorks = (worksState as? BookInfoViewModel.AuthorOtherWorksState.Success)
+                ?.books.orEmpty()
+            val worksStateName = when (worksState) {
+                is BookInfoViewModel.AuthorOtherWorksState.Success -> "success"
+                is BookInfoViewModel.AuthorOtherWorksState.Loading -> "loading"
+                is BookInfoViewModel.AuthorOtherWorksState.Empty -> "empty"
+                is BookInfoViewModel.AuthorOtherWorksState.Error -> "error"
+                else -> "idle"
+            }
             BookInfoHtmlDataBuilder.build(
                 context = this,
                 book = book,
@@ -361,6 +393,11 @@ class BookInfoActivity :
                 readRecordText = uiState.readRecordText,
                 inBookshelf = viewModel.inBookshelf,
                 totalChapters = viewModel.chapterListData.value?.size,
+                source = viewModel.bookSource,
+                authorWorks = authorWorks,
+                authorWorksState = worksStateName,
+                showAuthorWorks = AppConfig.bookInfoShowAuthorOtherWorks &&
+                    !book.isLocal && book.getRealAuthor().isNotBlank(),
             )
         }
     }
@@ -391,6 +428,9 @@ class BookInfoActivity :
     private val book get() = viewModel.getBook(false)
     private var readRecordJob: Job? = null
 
+    /** 非空表示处于模板预览模式：固定使用该模板渲染，且忽略激活模板变更事件 */
+    private var previewTemplateId: String? = null
+
     override val binding by viewBinding(ActivityBookInfoBinding::inflate)
     override val viewModel by viewModels<BookInfoViewModel>()
 
@@ -407,6 +447,11 @@ class BookInfoActivity :
         // Compose 侧无法直接 getString，由 Activity 在首次组合前填入
         uiState.tocText = getString(R.string.toc_s, getString(R.string.loading))
         uiState.authorText = getString(R.string.author)
+        // 模板预览模式：固定以 intent 指定的模板渲染（不改变激活配置，事件也不会覆盖）
+        previewTemplateId = intent.getStringExtra(EXTRA_PREVIEW_TEMPLATE_ID)?.takeIf { it.isNotBlank() }
+        previewTemplateId?.let { previewId ->
+            DetailPageTemplateConfig.getTemplateById(previewId)?.let { uiState.template = it }
+        }
         setupComposeContent()
         viewModel.bookData.observe(this) { showBook(it) }
         viewModel.chapterListData.observe(this) { upLoading(false, it) }
@@ -830,7 +875,10 @@ class BookInfoActivity :
         // 模板变更：重读激活模板写入 UiState；切回 COMPOSE 时 BookInfoHtmlPage 离开组合，
         // 由 AndroidView 的 onRelease 释放 WebView（保证 Compose 与 WebView 不并存）
         observeEvent<String>(EventBus.DETAIL_PAGE_TEMPLATE_CHANGED) {
-            uiState.template = DetailPageTemplateConfig.activeTemplate()
+            // 预览页固定展示预览模板，不被激活模板变更覆盖
+            if (previewTemplateId == null) {
+                uiState.template = DetailPageTemplateConfig.activeTemplate()
+            }
         }
     }
 
@@ -1331,6 +1379,7 @@ class BookInfoActivity :
 
     private fun showAuthorOtherWorks(state: BookInfoViewModel.AuthorOtherWorksState) {
         uiState.authorOtherWorksState = state
+        bumpHtmlData()
     }
 
     override fun onStart() {

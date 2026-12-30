@@ -36,7 +36,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import io.legado.app.R
 import io.legado.app.help.config.DetailPageTemplate
 import io.legado.app.help.config.DetailTemplateType
-import io.legado.app.help.config.visibleKeys
+import io.legado.app.ui.book.info.BookInfoActivity
 import io.legado.app.ui.config.detailpage.components.DetailPageEditCallbacks
 import io.legado.app.ui.config.detailpage.components.DetailPageEditDialog
 import io.legado.app.ui.config.widget.ConfigActionButton
@@ -104,6 +104,25 @@ fun DetailPageManageScreen(
         }
     }
 
+    /** 打开详情页预览：以指定模板渲染（不改变激活配置），有书架书用第一本，否则用示例书 */
+    fun openPreview(event: DetailPageEvent.Preview) {
+        context.startActivity<BookInfoActivity> {
+            putExtra(BookInfoActivity.EXTRA_PREVIEW_TEMPLATE_ID, event.templateId)
+            val book = event.book
+            if (book != null) {
+                putExtra("name", book.name)
+                putExtra("author", book.author)
+                putExtra("bookUrl", book.bookUrl)
+                putExtra("origin", book.origin)
+            } else {
+                putExtra("name", context.getString(R.string.detail_preview_sample_name))
+                putExtra("author", context.getString(R.string.detail_preview_sample_author))
+                putExtra("bookUrl", "preview://sample-book")
+                putExtra("origin", "")
+            }
+        }
+    }
+
     LaunchedEffect(Unit) { viewModel.load() }
 
     LaunchedEffect(lifecycleOwner) {
@@ -113,6 +132,7 @@ fun DetailPageManageScreen(
                     is DetailPageEvent.Toast -> actions.onToast(event.resId)
                     is DetailPageEvent.ToastMsg -> actions.onToastMsg(event.msg)
                     is DetailPageEvent.ExitMultiSelect -> state.exitMultiSelect()
+                    is DetailPageEvent.Preview -> openPreview(event)
                 }
             }
         }
@@ -163,6 +183,7 @@ fun DetailPageManageScreen(
                 .fillMaxSize()
                 .padding(contentPadding),
             onApply = viewModel::applyTemplate,
+            onPreview = viewModel::requestPreview,
             onEdit = { template ->
                 if (template.type == DetailTemplateType.HTML) {
                     openHtmlEditor(templateId = template.id)
@@ -244,6 +265,7 @@ private fun TemplateList(
     activeId: String,
     modifier: Modifier = Modifier,
     onApply: (DetailPageTemplate) -> Unit,
+    onPreview: (DetailPageTemplate) -> Unit,
     onEdit: (DetailPageTemplate) -> Unit,
     onDuplicate: (DetailPageTemplate) -> Unit,
     onDelete: (DetailPageTemplate) -> Unit,
@@ -263,6 +285,7 @@ private fun TemplateList(
                 isCurrent = item.id == activeId,
                 state = state,
                 onApply = { onApply(item) },
+                onPreview = { onPreview(item) },
                 onEdit = { onEdit(item) },
                 onDuplicate = { onDuplicate(item) },
                 onDelete = { onDelete(item) },
@@ -283,6 +306,7 @@ private fun TemplateCard(
     isCurrent: Boolean,
     state: ConfigManageState,
     onApply: () -> Unit,
+    onPreview: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
@@ -290,25 +314,10 @@ private fun TemplateCard(
     onToggleSelect: () -> Unit,
 ) {
     val isBuiltin = template.builtin
-    val summary = if (template.type == DetailTemplateType.HTML) {
-        if (template.html.isNotBlank()) {
-            stringResource(R.string.detail_template_html_chars, template.html.length)
-        } else {
-            stringResource(R.string.detail_template_html_summary)
-        }
-    } else {
-        stringResource(
-            R.string.detail_template_summary,
-            template.visibleKeys().size,
-            template.sections.size,
-            template.nameFontSize,
-            template.infoFontSize,
-            template.introFontSize,
-        )
-    }
     ConfigManageCard(
         title = template.name,
-        summary = summary,
+        // 卡片不显示副标题说明（旧版信息项/字号摘要与 HTML 模板说明已移除）
+        summary = "",
         isCurrent = isCurrent,
         showBuiltinBadge = isBuiltin,
         isMultiSelectMode = state.isMultiSelectMode,
@@ -321,6 +330,10 @@ private fun TemplateCard(
                 onClick = onApply,
                 highlighted = isCurrent,
             )
+            ConfigActionButton(
+                text = stringResource(R.string.detail_template_preview),
+                onClick = onPreview,
+            )
             if (!isBuiltin) {
                 ConfigActionButton(
                     text = stringResource(R.string.edit),
@@ -330,6 +343,7 @@ private fun TemplateCard(
             ConfigItemMoreButton(
                 items = buildList {
                     add(ConfigMenuItem(stringResource(R.string.apply), onApply))
+                    add(ConfigMenuItem(stringResource(R.string.detail_template_preview), onPreview))
                     if (!isBuiltin) {
                         add(ConfigMenuItem(stringResource(R.string.edit), onEdit))
                     }

@@ -2417,11 +2417,8 @@
     <string name="bubble_manage_summary">Manage paragraph comment bubble SVG, colors, and size</string>
     <!-- Detail page templates -->
     <string name="detail_template_default">Default</string>
-    <string name="detail_template_compact">Compact</string>
-    <string name="detail_template_minimal">Minimal</string>
     <!-- Detail page manager -->
     <string name="detail_page_manage">Detail page manager</string>
-    <string name="detail_page_manage_summary">Customize book detail page layout, sections and font sizes</string>
     <string name="detail_template_new">New template</string>
     <string name="detail_template_new_base">Choose base template</string>
     <string name="detail_template_blank">Blank template</string>
@@ -2429,7 +2426,6 @@
     <string name="detail_template_name_taken">Template name already exists</string>
     <string name="detail_template_delete_builtin_only">Selected templates are all builtin and cannot be deleted</string>
     <string name="detail_template_copy_name">%1$s copy</string>
-    <string name="detail_template_summary">%1$d/%2$d sections · Font %3$d/%4$d/%5$d</string>
     <string name="detail_section_cover">Cover</string>
     <string name="detail_section_name">Title</string>
     <string name="detail_section_kinds">Kinds</string>
@@ -2446,12 +2442,13 @@
     <string name="detail_font_info_size">Info font size</string>
     <string name="detail_font_intro_size">Intro font size</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="detail_template_preview">Preview</string>
+    <string name="detail_preview_sample_name">Sample Book</string>
+    <string name="detail_preview_sample_author">Yuedu</string>
     <string name="detail_template_anime">Anime Style</string>
     <string name="detail_template_newspaper">Newspaper Style</string>
     <string name="detail_template_magazine">Magazine Style</string>
     <string name="detail_template_neon">Neon Style</string>
-    <string name="detail_template_html_summary">HTML page template with full layout control</string>
-    <string name="detail_template_html_chars">HTML template · %1$d chars</string>
     <string name="detail_html_editor_title">Edit HTML template</string>
     <string name="detail_html_code">HTML code</string>
     <string name="detail_html_empty">HTML code cannot be empty</string>

@@ -178,6 +178,21 @@
     transition: opacity .2s;
   }
   .toast.show { opacity: 1; }
+
+  /* 阅读记录 / 作者其他作品 / 富文本简介 */
+  .works-empty { font-size: 13px; color: var(--ink-soft); padding: 4px 0; }
+  .work-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px dashed rgba(138,125,255,.22); }
+  .work-item:last-child { border-bottom: 0; }
+  .work-cover { flex: 0 0 44px; height: 60px; border-radius: 10px; overflow: hidden; background: linear-gradient(135deg, var(--pink-soft), #e3f4ff); }
+  .work-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .work-info { flex: 1; min-width: 0; }
+  .work-name { font-size: 14px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .work-author { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .work-latest { font-size: 12px; color: var(--ink-soft); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .intro.intro-rich, .intro.intro-webframe { white-space: normal; }
+  .intro.intro-rich img { max-width: 100%; height: auto; border-radius: 8px; }
+  .intro.intro-rich p { margin: 0 0 8px; }
+  .intro.intro-webframe { padding: 0; }
 </style>
 </head>
 <body>
@@ -228,11 +243,22 @@
         <span class="val" id="tocInfo"></span>
         <button class="mini-btn ghost" id="btnToc">查看</button>
       </div>
+      <div class="row" id="rowReadRecord">
+        <span class="ico">&#9200;</span><span class="label">阅读记录</span>
+        <span class="val" id="readRecord"></span>
+        <button class="mini-btn ghost" id="btnReadRecord">查看</button>
+      </div>
     </section>
 
     <section class="intro-card">
       <div class="intro-head"><span class="dot"></span><span class="t">&#9733; 故事简介</span></div>
       <div class="intro" id="intro"></div>
+    </section>
+
+    <section class="intro-card" id="worksCard" style="display:none">
+      <div class="intro-head"><span class="dot"></span><span class="t">&#9734; 作者其他作品</span></div>
+      <button class="mini-btn ghost" id="btnWorksRefresh" style="margin-bottom:8px;">刷新</button>
+      <div id="worksList"></div>
     </section>
   </div>
 
@@ -292,10 +318,9 @@
     $('tocInfo').textContent = (b.durChapterTitle ? ('读至 ' + b.durChapterTitle) : '还没有阅读记录') +
       (b.totalChapters ? (' · 共 ' + b.totalChapters + ' 章') : '');
 
-    var intro = $('intro');
-    var introText = text(b.intro).trim();
-    intro.textContent = introText || '暂无简介';
-    intro.classList.toggle('empty', !introText);
+    renderIntro(b);
+    $('readRecord').textContent = text(b.readRecordText) || '暂无记录';
+    renderWorks(b);
 
     var shelf = $('btnShelf');
     shelf.textContent = b.inBookshelf ? '已加入书架' : '+ 加入书架';
@@ -325,6 +350,8 @@
   bind('btnGroup', bridge('changeGroup'));
   bind('btnTag', bridge('setTag'));
   bind('btnToc', bridge('openToc'));
+  bind('btnReadRecord', bridge('openReadRecord'));
+  bind('btnWorksRefresh', bridge('searchAuthorWorks'));
   bind('btnShelf', bridge('toggleShelf'));
   bind('btnRead', bridge('startRead'));
   $('name').addEventListener('click', bridge('searchName'));
@@ -342,6 +369,77 @@
   $('cover').addEventListener('touchend', cancelPress);
   $('cover').addEventListener('touchmove', cancelPress);
   $('cover').addEventListener('touchcancel', cancelPress);
+
+
+  function renderIntro(b) {
+    var box = $('intro');
+    if (!box) return;
+    box.innerHTML = '';
+    box.classList.remove('empty', 'intro-rich', 'intro-webframe');
+    if (b.introType === 'useweb' && b.introWebHtml) {
+      var frame = document.createElement('iframe');
+      frame.style.cssText = 'width:100%;border:0;min-height:120px;display:block;background:transparent;';
+      frame.setAttribute('scrolling', 'no');
+      frame.onload = function () {
+        try {
+          var doc = frame.contentDocument || frame.contentWindow.document;
+          var h = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
+          if (h > 0) frame.style.height = (h + 16) + 'px';
+        } catch (e) {}
+      };
+      frame.srcdoc = b.introWebHtml;
+      box.appendChild(frame);
+      box.classList.add('intro-webframe');
+      return;
+    }
+    if (b.introType === 'usehtml' && b.introHtml) {
+      box.innerHTML = b.introHtml;
+      box.classList.add('intro-rich');
+      return;
+    }
+    var introText = text(b.intro).trim();
+    box.textContent = introText || '暂无简介';
+    if (!introText) box.classList.add('empty');
+  }
+
+  function workStateText(state) {
+    if (state === 'loading') return '正在搜索作者其他作品…';
+    if (state === 'empty') return '暂未找到作者其他作品';
+    if (state === 'error') return '加载失败，点击刷新重试';
+    return '点击刷新获取作者其他作品';
+  }
+
+  function renderWorks(b) {
+    var card = $('worksCard');
+    if (!card) return;
+    if (!b.showAuthorWorks) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    var list = $('worksList');
+    if (!list) return;
+    list.innerHTML = '';
+    var works = Array.isArray(b.authorWorks) ? b.authorWorks : [];
+    if (!works.length) {
+      var tip = document.createElement('div');
+      tip.className = 'works-empty';
+      tip.textContent = workStateText(b.authorWorksState);
+      list.appendChild(tip);
+      return;
+    }
+    works.forEach(function (w, i) {
+      var item = document.createElement('div');
+      item.className = 'work-item';
+      item.addEventListener('click', function () {
+        try { window.AppBookInfo.openAuthorWork(i); } catch (e) {}
+      });
+      var cover = (w.coverUrl && /^https?:/i.test(w.coverUrl)) ? w.coverUrl : '';
+      var safeCover = String(w.coverUrl || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      item.innerHTML = '<div class="work-cover">' + (cover ? '<img src="' + safeCover + '" alt="">' : '') + '</div>' +
+        '<div class="work-info"><div class="work-name">' + escapeHtml(w.name) + '</div>' +
+        '<div class="work-author">' + escapeHtml(w.author || '') + '</div>' +
+        '<div class="work-latest">' + escapeHtml(w.latestChapterTitle || w.intro || '') + '</div></div>';
+      list.appendChild(item);
+    });
+  }
 
   window.onBookDataChanged = render;
   render(window.bookData);

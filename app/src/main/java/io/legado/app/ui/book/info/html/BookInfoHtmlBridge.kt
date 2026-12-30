@@ -49,6 +49,12 @@ interface BookInfoHtmlPageHandler {
     /** 刷新书籍信息（重新拉取书源详情与目录） */
     fun refresh()
 
+    /** 搜索作者其他作品（结果经 window.onBookDataChanged 回传 authorWorks 等字段） */
+    fun searchAuthorWorks()
+
+    /** 打开作者其他作品中的第 [index] 本详情页（index 对应 window.bookData.authorWorks 下标） */
+    fun openAuthorWork(index: Int)
+
     /**
      * 通用按钮转发：路由到 viewModel.onButtonClick 与 SourceCallBack，
      * 供模板实现书源自定义按钮等扩展交互。
@@ -121,6 +127,12 @@ class BookInfoHtmlBridge(
 
     @JavascriptInterface
     fun refresh() = post { handler.refresh() }
+
+    @JavascriptInterface
+    fun searchAuthorWorks() = post { handler.searchAuthorWorks() }
+
+    @JavascriptInterface
+    fun openAuthorWork(index: Int) = post { handler.openAuthorWork(index) }
 
     @JavascriptInterface
     fun onButtonClick(name: String?, click: String?) = post {

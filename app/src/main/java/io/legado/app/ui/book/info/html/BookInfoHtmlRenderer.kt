@@ -11,10 +11,16 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
 import io.legado.app.constant.AppLog
+import io.legado.app.data.entities.BaseSource
+import io.legado.app.help.WebCacheManager
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.DetailPageTemplate
 import io.legado.app.help.config.DetailPageTemplateConfig
 import io.legado.app.help.config.DetailTemplateType
+import io.legado.app.help.webView.WebJsExtensions
+import io.legado.app.help.webView.WebJsExtensions.Companion.nameCache
+import io.legado.app.help.webView.WebJsExtensions.Companion.nameJava
+import io.legado.app.help.webView.WebJsExtensions.Companion.nameSource
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.setDarkeningAllowed
@@ -57,6 +63,7 @@ class BookInfoHtmlRenderer(
     private val activity: AppCompatActivity,
     handler: BookInfoHtmlPageHandler,
     private val onRenderError: () -> Unit,
+    private val sourceProvider: () -> BaseSource? = { null },
 ) {
 
     private val bridge = BookInfoHtmlBridge(handler)
@@ -131,6 +138,22 @@ class BookInfoHtmlRenderer(
     }
 
     /**
+     * 安装 useweb 简介脚本依赖的 JS 桥（与 [io.legado.app.ui.book.info.BookIntroRenderer]
+     * 的池化 WebView 一致）：`cache`（WebCacheManager）、`source`（书源对象）、
+     * `java`（WebJsExtensions）。无书源时跳过（模板仍可用纯静态 HTML）。
+     */
+    private fun installSourceBridges(view: WebView) {
+        val source = sourceProvider() ?: return
+        runCatching {
+            view.addJavascriptInterface(WebCacheManager, nameCache)
+            view.addJavascriptInterface(source, nameSource)
+            view.addJavascriptInterface(WebJsExtensions(source, activity, view), nameJava)
+        }.onFailure {
+            AppLog.put("AppTag.BookInfoHtmlRenderer install source bridges failed: ${it.message}")
+        }
+    }
+
+    /**
      * 外链路由：http/https/mailto 等交给系统/内置路由，页内锚点、about:、
      * file:、data:、javascript: 等自身跳转不拦截（返回 false 交给 WebView）。
      */
@@ -174,7 +197,10 @@ class BookInfoHtmlRenderer(
             val pageHtml = assemblePage(html, bookData)
             lastLoadKey = loadKey
             // 用宿主 Activity 作为 WebView 上下文（factory 可能尚未执行）
-            obtainWebView(activity).loadDataWithBaseURL(
+            val view = obtainWebView(activity)
+            // useweb 简介 iframe 内的脚本需要与原生简介一致的 JS 桥（cache/source/java）
+            installSourceBridges(view)
+            view.loadDataWithBaseURL(
                 baseUrl(),
                 pageHtml,
                 "text/html",

@@ -2,7 +2,9 @@ package io.legado.app.ui.book.info.html
 
 import android.content.Context
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.BaseSource
 import io.legado.app.data.entities.Book
+import io.legado.app.data.entities.SearchBook
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.book.isAudio
 import io.legado.app.help.book.isImage
@@ -10,6 +12,7 @@ import io.legado.app.help.book.isLocal
 import io.legado.app.help.book.isVideo
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.glide.ImageLoader
+import io.legado.app.help.webView.WebJsExtensions
 import io.legado.app.model.BookCover
 import io.legado.app.utils.MD5Utils
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +44,9 @@ object BookInfoHtmlDataBuilder {
      * | author           | String    | 作者（getRealAuthor，与信息行展示一致） |
      * | originalName     | String    | 原名（Book 实体无该字段，恒为空串占位） |
      * | intro            | String    | 简介纯文本（getDisplayIntroPlainText） |
-     * | introHtml        | String    | 原始简介（可能带 usehtml/md/useweb 标记），模板自行决定是否插入 |
+     * | introType        | String    | 简介格式：text / usehtml / md / useweb |
+     * | introHtml        | String    | usehtml 简介去掉标记后的 HTML（可直接 innerHTML）；其它类型为空串 |
+     * | introWebHtml     | String    | useweb 简介经 jsLib 包装后的完整 HTML（模板用 iframe srcdoc 渲染）；其它类型为空串 |
      * | kinds            | JSONArray | 分类标签条内容（含本地书文件大小项） |
      * | latestChapter    | String?   | 最新章节标题 |
      * | durChapterTitle  | String?   | 当前阅读章节标题 |
@@ -50,6 +55,9 @@ object BookInfoHtmlDataBuilder {
      * | groupName        | String    | 分组名（多分组以 ", " 连接；无分组为空串） |
      * | tags             | JSONArray | 自定义标签（customTag 解析） |
      * | readRecordText   | String    | 阅读时长摘要文案（未开启统计为空串） |
+     * | showAuthorWorks  | Boolean   | 是否显示「作者其他作品」区（设置开关 + 非本地书 + 作者非空） |
+     * | authorWorks      | JSONArray | 作者其他作品列表（name/author/coverUrl/intro/bookUrl/origin/originName/latestChapterTitle） |
+     * | authorWorksState | String    | 作者其他作品加载状态：idle/loading/success/empty/error |
      * | inBookshelf      | Boolean   | 是否在书架 |
      * | isLocal          | Boolean   | 是否本地书 |
      * | isAudio          | Boolean   | 是否听书 |
@@ -68,6 +76,10 @@ object BookInfoHtmlDataBuilder {
      * @param readRecordText 阅读时长摘要文案（复用 upReadRecord 的结果）
      * @param inBookshelf 当前是否在书架（viewModel.inBookshelf）
      * @param totalChapters 目录章节数（chapterListData.size，未加载传 null）
+     * @param source 当前书源（useweb 简介包装 jsLib 用；无书源可传 null）
+     * @param authorWorks 作者其他作品列表（AuthorOtherWorksState.Success 的 books）
+     * @param authorWorksState 作者其他作品加载状态名（idle/loading/success/empty/error）
+     * @param showAuthorWorks 是否显示作者其他作品区
      */
     suspend fun build(
         context: Context,
@@ -76,13 +88,20 @@ object BookInfoHtmlDataBuilder {
         readRecordText: String,
         inBookshelf: Boolean,
         totalChapters: Int?,
+        source: BaseSource? = null,
+        authorWorks: List<SearchBook> = emptyList(),
+        authorWorksState: String = "idle",
+        showAuthorWorks: Boolean = false,
     ): JSONObject = withContext(Dispatchers.IO) {
+        val introInfo = resolveIntro(book, source)
         JSONObject().apply {
             put("name", book.name)
             put("author", book.getRealAuthor())
             put("originalName", "")
             put("intro", book.getDisplayIntroPlainText())
-            put("introHtml", book.getDisplayIntro().orEmpty())
+            put("introType", introInfo.type)
+            put("introHtml", introInfo.html)
+            put("introWebHtml", introInfo.webHtml)
             put("kinds", JSONArray(kinds))
             put("latestChapter", book.latestChapterTitle ?: "")
             put("durChapterTitle", book.durChapterTitle ?: "")
@@ -91,6 +110,9 @@ object BookInfoHtmlDataBuilder {
             put("groupName", resolveGroupName(book.group))
             put("tags", JSONArray(BookTagHelper.parse(book.customTag)))
             put("readRecordText", readRecordText)
+            put("showAuthorWorks", showAuthorWorks)
+            put("authorWorksState", authorWorksState)
+            put("authorWorks", buildAuthorWorks(authorWorks))
             put("inBookshelf", inBookshelf)
             put("isLocal", book.isLocal)
             put("isAudio", book.isAudio)
@@ -106,6 +128,60 @@ object BookInfoHtmlDataBuilder {
             put("isNight", AppConfig.isNightTheme)
         }
     }
+
+    /** 简介格式解析结果：类型 + 可渲染的 HTML（usehtml）/ 包装后的完整页面（useweb） */
+    private data class IntroInfo(val type: String, val html: String, val webHtml: String)
+
+    /**
+     * 解析简介格式以兼容 usehtml / md / useweb：
+     * - `<usehtml>...</usehtml>`：去掉外层标记得到可直接 innerHTML 的 HTML；
+     * - `<useweb>...</useweb>`：原简介内是 HTML/脚本，经 jsLib 包装成完整页面（供模板 iframe 渲染）；
+     * - `<md>...</md>`：标记为 md（模板使用纯文本 intro）；
+     * - 其余：纯文本。
+     */
+    private fun resolveIntro(book: Book, source: BaseSource?): IntroInfo {
+        val displayIntro = book.getDisplayIntro()?.trim().orEmpty()
+        return when {
+            displayIntro.startsWith("<usehtml>") -> {
+                val last = displayIntro.lastIndexOf('<')
+                val html = if (last >= 9) displayIntro.substring(9, last) else ""
+                IntroInfo("usehtml", html, "")
+            }
+
+            displayIntro.startsWith("<useweb>") -> {
+                val last = displayIntro.lastIndexOf('<')
+                val raw = if (last >= 8) displayIntro.substring(8, last) else ""
+                val wrapped = if (raw.isBlank()) {
+                    ""
+                } else {
+                    runCatching { WebJsExtensions.wrapUseWebHtml(raw, source) }.getOrDefault(raw)
+                }
+                IntroInfo("useweb", "", wrapped)
+            }
+
+            displayIntro.startsWith("<md>") -> IntroInfo("md", "", "")
+            else -> IntroInfo("text", "", "")
+        }
+    }
+
+    /** 作者其他作品转 JSON 数组（供 HTML 模板展示，字段裁剪为展示所需的常用项） */
+    private fun buildAuthorWorks(works: List<SearchBook>): JSONArray =
+        JSONArray().apply {
+            works.forEach { work ->
+                put(
+                    JSONObject().apply {
+                        put("name", work.name)
+                        put("author", work.author)
+                        put("coverUrl", work.coverUrl ?: "")
+                        put("intro", work.intro ?: "")
+                        put("bookUrl", work.bookUrl)
+                        put("origin", work.origin)
+                        put("originName", work.originName)
+                        put("latestChapterTitle", work.latestChapterTitle ?: "")
+                    },
+                )
+            }
+        }
 
     /** 分组名解析：group 为位掩码（多分组），getGroupNames 按 & 命中返回全部名 */
     private fun resolveGroupName(group: Long): String {

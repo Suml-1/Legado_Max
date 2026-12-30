@@ -29,6 +29,7 @@
 ## 管理操作
 
 - **应用**：卡片上直接点「应用」，详情页实时切换。
+- **预览**：卡片上的「预览」按钮以当前模板打开一本书的详情页预览（取书架最近阅读的书，书架为空时用示例书），不会改变已应用的模板。
 - **新建**：底部「新建」选择底稿——选「空白模板」得到基础 HTML 骨架；选某个 HTML 模板进入编辑器并预填其代码；选组件模板则沿用组件编辑（显隐/调序/字号）。
 - **编辑**：HTML 模板进入代码编辑器（模板名称 + HTML 代码）；组件模板进入信息项与字号编辑对话框。
 - **复制**：以现有模板为底稿另存一份用户模板（复制内置 HTML 模板时会把内置代码复制到副本，可自由修改）。
@@ -51,8 +52,10 @@
 | `name` | 字符串 | 书名 |
 | `author` | 字符串 | 作者 |
 | `originalName` | 字符串 | 原名（预留，当前为空串） |
-| `intro` | 字符串 | 简介纯文本 |
-| `introHtml` | 字符串 | 原始简介（可能带 usehtml/md/useweb 标记） |
+| `intro` | 字符串 | 简介纯文本（三种标记格式均已转为纯文本，可直接显示） |
+| `introType` | 字符串 | 简介格式：`text` / `usehtml` / `md` / `useweb` |
+| `introHtml` | 字符串 | `<usehtml>` 简介去掉标记后的 HTML，模板可用 `innerHTML` 直接渲染 |
+| `introWebHtml` | 字符串 | `<useweb>` 简介经 jsLib 包装后的完整 HTML，模板用 `<iframe srcdoc>` 渲染 |
 | `kinds` | 数组 | 分类标签条内容 |
 | `latestChapter` | 字符串 | 最新章节标题 |
 | `durChapterTitle` | 字符串 | 当前阅读章节标题（未读为空） |
@@ -61,6 +64,9 @@
 | `groupName` | 字符串 | 分组名 |
 | `tags` | 数组 | 自定义标签 |
 | `readRecordText` | 字符串 | 阅读时长摘要文案 |
+| `showAuthorWorks` | 布尔 | 是否显示「作者其他作品」区（设置开关 + 非本地书 + 作者非空） |
+| `authorWorks` | 数组 | 作者其他作品列表（`name`/`author`/`coverUrl`/`intro`/`bookUrl`/`origin`/`originName`/`latestChapterTitle`） |
+| `authorWorksState` | 字符串 | 作者其他作品加载状态：`idle`/`loading`/`success`/`empty`/`error` |
 | `inBookshelf` | 布尔 | 是否已加入书架 |
 | `isLocal` / `isAudio` / `isVideo` / `isImage` | 布尔 | 书籍类型 |
 | `bookUrl` / `tocUrl` | 字符串 | 书籍地址 / 目录地址 |
@@ -91,11 +97,21 @@
 | `AppBookInfo.changeCover()` | 更换封面 |
 | `AppBookInfo.showCover()` | 查看封面大图 |
 | `AppBookInfo.refresh()` | 刷新书籍信息 |
+| `AppBookInfo.searchAuthorWorks()` | 搜索作者其他作品（结果经 `onBookDataChanged` 更新 `authorWorks`） |
+| `AppBookInfo.openAuthorWork(index)` | 打开 `bookData.authorWorks[index]` 对应书籍的详情页 |
 | `AppBookInfo.openMenu()` | 弹出原生顶部菜单（分享/编辑/缓存等） |
 | `AppBookInfo.onButtonClick(name, click)` | 转发书源自定义按钮回调 |
 | `AppBookInfo.toast(msg)` | 显示系统 Toast |
 
 示例：`<button onclick="AppBookInfo.startRead()">开始阅读</button>`
+
+### 2.5 简介的三种格式
+
+- 纯文本 / `<md>`：直接显示 `bookData.intro`；
+- `<usehtml>`：把 `bookData.introHtml` 写入简介容器的 `innerHTML`（记得为容器加 `.intro` 的富文本样式，`img{max-width:100%}`）；
+- `<useweb>`：用 `<iframe>` 的 `srcdoc` 承载 `bookData.introWebHtml`，脚本可访问 `cache`/`source`/`java` 桥（与原生简介一致）；iframe 加载后可据内容高度自适应。
+
+参考内置模板（动漫风等）的 `renderIntro` 实现。
 
 ### 3. 主题色：CSS 变量
 

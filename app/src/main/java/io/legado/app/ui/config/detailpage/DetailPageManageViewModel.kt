@@ -3,6 +3,8 @@ package io.legado.app.ui.config.detailpage
 import android.app.Application
 import io.legado.app.R
 import io.legado.app.base.BaseViewModel
+import io.legado.app.data.appDb
+import io.legado.app.data.entities.Book
 import io.legado.app.help.config.DetailPageTemplate
 import io.legado.app.help.config.DetailPageTemplateConfig
 import io.legado.app.help.config.normalized
@@ -10,6 +12,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
@@ -120,6 +123,20 @@ class DetailPageManageViewModel(application: Application) : BaseViewModel(applic
         }
     }
 
+    /**
+     * 预览模板：定位一本示例书籍（书架按最近阅读倒序的第一本，书架为空时为 null，
+     * 界面层以内置示例书兜底），结果经 [DetailPageEvent.Preview] 发给界面层启动预览页。
+     * 预览不改变激活模板与持久化配置。
+     */
+    fun requestPreview(template: DetailPageTemplate) {
+        execute {
+            val book = runCatching {
+                appDb.bookDao.flowAll().first().firstOrNull()
+            }.getOrNull()
+            _events.trySend(DetailPageEvent.Preview(template.id, book))
+        }
+    }
+
     /** 应用模板；详情页经事件总线实时刷新 */
     fun applyTemplate(template: DetailPageTemplate) {
         execute {
@@ -157,4 +174,7 @@ sealed interface DetailPageEvent {
 
     /** 请求界面退出多选模式（如所选模板全部为内置模板、无可删项时） */
     data object ExitMultiSelect : DetailPageEvent
+
+    /** 启动详情页预览：templateId + 预览用书籍（null 表示书架为空，界面层用示例书兜底） */
+    data class Preview(val templateId: String, val book: Book?) : DetailPageEvent
 }

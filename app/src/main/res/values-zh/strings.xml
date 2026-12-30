@@ -2401,11 +2401,8 @@
     <string name="bubble_manage_summary">管理段评气泡 SVG、颜色与大小</string>
     <!-- 详情页模板 -->
     <string name="detail_template_default">默认</string>
-    <string name="detail_template_compact">紧凑</string>
-    <string name="detail_template_minimal">极简</string>
     <!-- 详情页模板管理 -->
     <string name="detail_page_manage">详情页管理</string>
-    <string name="detail_page_manage_summary">自定义书籍详情页的布局、信息项与字号</string>
     <string name="detail_template_new">新建模板</string>
     <string name="detail_template_new_base">选择模板底稿</string>
     <string name="detail_template_blank">空白模板</string>
@@ -2413,7 +2410,6 @@
     <string name="detail_template_name_taken">已存在同名模板</string>
     <string name="detail_template_delete_builtin_only">所选模板均为内置模板，不可删除</string>
     <string name="detail_template_copy_name">%1$s 副本</string>
-    <string name="detail_template_summary">显示 %1$d/%2$d 项 · 字号 %3$d/%4$d/%5$d</string>
     <string name="detail_section_cover">封面</string>
     <string name="detail_section_name">书名</string>
     <string name="detail_section_kinds">分类</string>
@@ -2430,12 +2426,13 @@
     <string name="detail_font_info_size">信息字号</string>
     <string name="detail_font_intro_size">简介字号</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="detail_template_preview">预览</string>
+    <string name="detail_preview_sample_name">示例书籍</string>
+    <string name="detail_preview_sample_author">阅读</string>
     <string name="detail_template_anime">动漫风</string>
     <string name="detail_template_newspaper">报纸风</string>
     <string name="detail_template_magazine">杂志风</string>
     <string name="detail_template_neon">霓虹风</string>
-    <string name="detail_template_html_summary">HTML 整页模板，可自定义界面与布局</string>
-    <string name="detail_template_html_chars">HTML 模板 · %1$d 字符</string>
     <string name="detail_html_editor_title">编辑 HTML 模板</string>
     <string name="detail_html_code">HTML 代码</string>
     <string name="detail_html_empty">HTML 代码不能为空</string>
