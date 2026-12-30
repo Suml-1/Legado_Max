@@ -148,8 +148,13 @@ object DetailPageTemplateConfig {
     val configFilePath = FileUtils.getPath(appCtx.filesDir, configFileName)
 
     const val BUILTIN_DEFAULT_ID = "builtin_default"
-    const val BUILTIN_COMPACT_ID = "builtin_compact"
-    const val BUILTIN_MINIMAL_ID = "builtin_minimal"
+    const val BUILTIN_HTML_ANIME_ID = "builtin_html_anime"
+    const val BUILTIN_HTML_NEWSPAPER_ID = "builtin_html_newspaper"
+    const val BUILTIN_HTML_MAGAZINE_ID = "builtin_html_magazine"
+    const val BUILTIN_HTML_NEON_ID = "builtin_html_neon"
+
+    /** 内置 HTML 风格模板的 assets 目录（相对 assets 根） */
+    private const val HTML_ASSET_DIR = "html/detailPage"
 
     private val lock = Any()
 
@@ -285,8 +290,22 @@ object DetailPageTemplateConfig {
      * @throws IllegalStateException 新名称与既有用户模板重名
      */
     fun duplicate(template: DetailPageTemplate, newName: String): DetailPageTemplate {
+        // 复制内置 HTML 模板时把 assets 文档物化进 html 字段，副本才可被用户编辑
+        val materializedHtml = if (template.type == DetailTemplateType.HTML &&
+            template.html.isBlank() && template.assetPath.isNotBlank()
+        ) {
+            readAssetHtmlSync(template.assetPath)
+        } else {
+            template.html
+        }
         val copy = template.normalized()
-            .copy(id = newId(), name = newName.trim(), builtin = false)
+            .copy(
+                id = newId(),
+                name = newName.trim(),
+                builtin = false,
+                html = materializedHtml,
+                assetPath = if (materializedHtml.isNotBlank()) "" else template.assetPath,
+            )
         saveOrUpdate(copy)
         return copy
     }
@@ -345,68 +364,53 @@ object DetailPageTemplateConfig {
         return Loaded(templates, fixedActiveId)
     }
 
+    /** 同步读取 assets 内置 HTML 文档（仅复制内置模板时在 IO 线程调用） */
+    private fun readAssetHtmlSync(assetPath: String): String =
+        runCatching {
+            appCtx.assets.open(assetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+        }.getOrDefault("")
+
     /**
      * 内置模板：始终由代码生成（名字随语言资源），不入盘。
-     * 「紧凑」隐藏分组与阅读时长；「极简」仅保留封面/书名/作者/简介。
+     * 「默认」= 重构后的 Compose 原生界面；其余为 HTML 整页风格模板（文档存 assets）。
      */
     private fun builtinTemplates(): List<DetailPageTemplate> =
         builtinComposeTemplates() + builtinHtmlTemplates()
 
-    private fun builtinComposeTemplates(): List<DetailPageTemplate> {
-        val compactHidden = setOf(DetailSectionKey.GROUP, DetailSectionKey.READ_RECORD)
-        val minimalVisible = setOf(
-            DetailSectionKey.COVER,
-            DetailSectionKey.NAME,
-            DetailSectionKey.AUTHOR,
-            DetailSectionKey.INTRO,
-        )
-        fun sections(hidden: Set<DetailSectionKey>) =
-            DetailSectionKey.values().map { SectionSpec(it, it !in hidden) }
-        fun minimal() =
-            DetailSectionKey.values().map { SectionSpec(it, it in minimalVisible) }
-        return listOf(
-            DetailPageTemplate(
-                id = BUILTIN_DEFAULT_ID,
-                name = appCtx.getString(R.string.detail_template_default),
-                builtin = true,
-                type = DetailTemplateType.COMPOSE,
-                sections = DetailSectionKey.values().map { SectionSpec(it) },
-                nameFontSize = 18,
-                infoFontSize = 13,
-                introFontSize = 14,
-            ),
-            DetailPageTemplate(
-                id = BUILTIN_COMPACT_ID,
-                name = appCtx.getString(R.string.detail_template_compact),
-                builtin = true,
-                type = DetailTemplateType.COMPOSE,
-                sections = sections(compactHidden),
-                nameFontSize = 17,
-                infoFontSize = 12,
-                introFontSize = 13,
-            ),
-            DetailPageTemplate(
-                id = BUILTIN_MINIMAL_ID,
-                name = appCtx.getString(R.string.detail_template_minimal),
-                builtin = true,
-                type = DetailTemplateType.COMPOSE,
-                sections = minimal(),
-                nameFontSize = 18,
-                infoFontSize = 13,
-                introFontSize = 14,
-            ),
-        )
-    }
+    private fun builtinComposeTemplates(): List<DetailPageTemplate> = listOf(
+        DetailPageTemplate(
+            id = BUILTIN_DEFAULT_ID,
+            name = appCtx.getString(R.string.detail_template_default),
+            builtin = true,
+            type = DetailTemplateType.COMPOSE,
+            sections = DetailSectionKey.values().map { SectionSpec(it) },
+            nameFontSize = 18,
+            infoFontSize = 13,
+            introFontSize = 14,
+        ),
+    )
 
     /**
-     * 内置 HTML 模板注册位（本阶段先留空，下一阶段填入模板内容）。
-     *
-     * API 定型约定：与内置 COMPOSE 模板一致，始终由代码生成、不入盘，因此不存在
-     * "内置模板被外部文件删除"的状态；模板文档存 assets（建议 assets/html/detailPage/ 下），
-     * 模板实体仅携带 [DetailPageTemplate.assetPath] 引用而非内联 html（大文档不入库），
-     * 内容经 [loadTemplateHtml] 读取。内置 HTML 模板同样不可删除/改名，可复制为用户模板。
+     * 内置 HTML 风格模板：整页 HTML/CSS/JS 文档存 assets，模板实体仅携带
+     * [DetailPageTemplate.assetPath] 引用而非内联 html（大文档不入库），内容经
+     * [loadTemplateHtml] 读取。不可删除/改名，可复制为用户模板（复制时物化 html）。
+     * 文档内可用的变量与 JS 桥接口见帮助文档 detailPageHelp.md。
      */
-    private fun builtinHtmlTemplates(): List<DetailPageTemplate> = emptyList()
+    private fun builtinHtmlTemplates(): List<DetailPageTemplate> = listOf(
+        htmlBuiltin(BUILTIN_HTML_ANIME_ID, R.string.detail_template_anime, "anime.html"),
+        htmlBuiltin(BUILTIN_HTML_NEWSPAPER_ID, R.string.detail_template_newspaper, "newspaper.html"),
+        htmlBuiltin(BUILTIN_HTML_MAGAZINE_ID, R.string.detail_template_magazine, "magazine.html"),
+        htmlBuiltin(BUILTIN_HTML_NEON_ID, R.string.detail_template_neon, "neon.html"),
+    )
+
+    private fun htmlBuiltin(id: String, nameRes: Int, fileName: String) = DetailPageTemplate(
+        id = id,
+        name = appCtx.getString(nameRes),
+        builtin = true,
+        type = DetailTemplateType.HTML,
+        html = "",
+        assetPath = "$HTML_ASSET_DIR/$fileName",
+    )
 
     /**
      * 原子写盘：先写同名 `.tmp` 临时文件再 rename 覆盖目标，

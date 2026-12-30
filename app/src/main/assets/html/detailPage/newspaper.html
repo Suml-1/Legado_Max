@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>报纸风详情页</title>
+<style>
+  :root {
+    --paper: #f3ead7;
+    --paper-deep: #e9dcc0;
+    --ink: #1c1814;
+    --ink-soft: #5a5147;
+    --accent: #8c1c13;
+    --rule: #221c16;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    padding: 0 0 104px;
+    color: var(--ink);
+    font-family: Georgia, "Times New Roman", "Songti SC", "SimSun", "Noto Serif SC", serif;
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,.018) 0 1px, transparent 1px 4px),
+      radial-gradient(circle at 50% 0%, #f8f1e2 0, var(--paper) 42%, var(--paper-deep) 100%);
+  }
+  .paper { max-width: 720px; margin: 0 auto; padding: 14px 16px 0; }
+
+  /* 报头 */
+  .masthead { text-align: center; padding: 4px 0 8px; }
+  .masthead .kicker { font-size: 11px; letter-spacing: 4px; color: var(--ink-soft); }
+  .masthead .title {
+    margin: 6px 0 6px; font-size: 30px; font-weight: 900; letter-spacing: 10px;
+    text-indent: 10px;
+  }
+  .masthead .meta {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: var(--ink-soft); letter-spacing: 1px;
+    padding: 4px 2px; border-top: 3px double var(--rule); border-bottom: 1px solid var(--rule);
+  }
+
+  /* 头条区 */
+  .lead {
+    display: flex; gap: 14px; padding: 16px 0 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .lead .cover-wrap { flex: 0 0 104px; }
+  .cover {
+    width: 104px; height: 148px; object-fit: cover; display: block;
+    border: 1px solid var(--ink);
+    box-shadow: 4px 4px 0 rgba(28, 24, 20, .18);
+    background: #d9ccb2;
+    filter: sepia(.18) contrast(1.04);
+  }
+  .cover-cap {
+    display: none; width: 104px; height: 148px; border: 1px solid var(--ink);
+    align-items: center; justify-content: center; text-align: center;
+    padding: 8px; font-weight: 700; font-size: 14px; line-height: 1.4;
+    background: repeating-linear-gradient(45deg, #e4d6ba 0 6px, #ece1c9 6px 12px);
+  }
+  .lead.no-cover .cover { display: none; }
+  .lead.no-cover .cover-cap { display: flex; }
+  .lead-text { flex: 1; min-width: 0; }
+  .headline {
+    margin: 0; font-size: 25px; font-weight: 900; line-height: 1.22; letter-spacing: .5px;
+    word-break: break-word;
+  }
+  .subhead { margin: 8px 0 0; font-size: 13px; color: var(--ink-soft); font-style: italic; }
+  .subhead b { color: var(--ink); font-style: normal; }
+  .dateline {
+    margin-top: 10px; font-size: 11px; letter-spacing: 2px; color: var(--accent);
+    font-weight: 700; text-transform: uppercase;
+  }
+  .tags-line { margin-top: 8px; font-size: 12px; color: var(--ink-soft); line-height: 1.7; }
+  .tags-line span { border-bottom: 1px dotted var(--ink-soft); margin-right: 8px; }
+
+  /* 分栏资讯 */
+  .section-title {
+    display: flex; align-items: center; gap: 10px;
+    margin: 14px 0 8px; font-size: 15px; font-weight: 900; letter-spacing: 3px;
+  }
+  .section-title::before, .section-title::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+  .facts {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+    border: 1px solid var(--rule); border-bottom: 2px solid var(--rule);
+    background: rgba(255, 250, 240, .55);
+  }
+  .fact {
+    padding: 9px 11px; border-right: 1px solid rgba(34, 28, 22, .35);
+    border-bottom: 1px solid rgba(34, 28, 22, .35);
+    min-width: 0;
+  }
+  .fact:nth-child(2n) { border-right: 0; }
+  .fact.wide { grid-column: 1 / -1; border-right: 0; margin-top: -1px; }
+  .fact .k { font-size: 10px; letter-spacing: 2px; color: var(--ink-soft); text-transform: uppercase; }
+  .fact .v {
+    margin-top: 3px; font-size: 13.5px; font-weight: 700; line-height: 1.5;
+    overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .fact .v.single { white-space: nowrap; text-overflow: ellipsis; display: block; }
+  .fact .act {
+    margin-top: 5px; border: 1px solid var(--ink); background: transparent; color: var(--ink);
+    font-size: 11px; font-weight: 700; letter-spacing: 1px; padding: 2px 9px;
+    font-family: inherit;
+  }
+  .fact .act:active { background: var(--ink); color: var(--paper); }
+
+  /* 简介正文：首字下沉 */
+  .intro-wrap {
+    margin-top: 14px; padding: 14px 14px 16px;
+    border-top: 2px solid var(--rule); border-bottom: 1px solid var(--rule);
+    background: rgba(255, 250, 240, .4);
+  }
+  .intro {
+    font-size: 14px; line-height: 1.95; text-align: justify;
+    white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+  }
+  .intro::first-letter {
+    float: left; font-size: 46px; line-height: .92; font-weight: 900;
+    margin: 4px 8px 0 0; color: var(--accent);
+  }
+  .intro.empty { text-align: center; color: var(--ink-soft); font-style: italic; }
+  .intro.empty::first-letter { float: none; font-size: inherit; margin: 0; color: inherit; }
+
+  .colophon {
+    margin: 16px 0 8px; text-align: center; font-size: 10px; letter-spacing: 3px;
+    color: var(--ink-soft);
+  }
+
+  /* 底部操作栏：铅字按钮 */
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: flex; gap: 0;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, rgba(243,234,215,0), var(--paper) 30%);
+  }
+  .btn-shelf {
+    flex: 1; height: 48px; border: 2px solid var(--ink); background: var(--paper);
+    color: var(--ink); font-size: 15px; font-weight: 900; letter-spacing: 3px;
+    font-family: inherit;
+  }
+  .btn-read {
+    flex: 1.4; height: 48px; border: 2px solid var(--ink); background: var(--ink);
+    color: var(--paper); font-size: 16px; font-weight: 900; letter-spacing: 3px;
+    font-family: inherit; box-shadow: 4px 4px 0 rgba(28, 24, 20, .28);
+  }
+  .btn-shelf:active, .btn-read:active { transform: translate(2px, 2px); box-shadow: none; }
+  .btn-shelf.shelved { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+</style>
+</head>
+<body>
+  <div class="paper">
+    <header class="masthead">
+      <div class="kicker">DAILY BOOK REVIEW</div>
+      <div class="title">书籍日报</div>
+      <div class="meta">
+        <span id="dateLine"></span>
+        <span id="edition">第 NO.1 期 · 今日特刊</span>
+      </div>
+    </header>
+
+    <section class="lead" id="lead">
+      <div class="cover-wrap">
+        <img id="cover" class="cover" alt="封面">
+        <div class="cover-cap" id="coverCap"></div>
+      </div>
+      <div class="lead-text">
+        <h1 class="headline" id="name"></h1>
+        <p class="subhead" id="author"></p>
+        <div class="dateline" id="badge"></div>
+        <div class="tags-line" id="kinds"></div>
+      </div>
+    </section>
+
+    <div class="section-title">图书档案</div>
+    <section class="facts">
+      <div class="fact">
+        <div class="k">来源 SOURCE</div>
+        <div class="v single" id="sourceName"></div>
+        <button class="act" id="btnSource">换源</button>
+      </div>
+      <div class="fact">
+        <div class="k">分组 GROUP</div>
+        <div class="v single" id="groupName"></div>
+        <button class="act" id="btnGroup">设置</button>
+      </div>
+      <div class="fact">
+        <div class="k">最新章节 LATEST</div>
+        <div class="v" id="latestChapter"></div>
+      </div>
+      <div class="fact">
+        <div class="k">目录 TOC</div>
+        <div class="v" id="tocInfo"></div>
+        <button class="act" id="btnToc">翻目录</button>
+      </div>
+      <div class="fact wide">
+        <div class="k">标签 TAGS</div>
+        <div class="v" id="tags"></div>
+        <button class="act" id="btnTag">编辑标签</button>
+      </div>
+    </section>
+
+    <div class="section-title">内容提要</div>
+    <section class="intro-wrap">
+      <div class="intro" id="intro"></div>
+    </section>
+
+    <div class="colophon">— 本文由「阅读」自动付印 —</div>
+  </div>
+
+  <div class="bar">
+    <button class="btn-shelf" id="btnShelf"></button>
+    <button class="btn-read" id="btnRead">开始阅读</button>
+  </div>
+
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function text(v) { return v === null || v === undefined ? '' : String(v); }
+  function esc(s) {
+    return text(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  var now = new Date();
+  $('dateLine').textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 · 星期' +
+    ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+
+  function render(b) {
+    if (!b) return;
+    $('name').textContent = text(b.name).trim() || '未命名书籍';
+    $('author').innerHTML = '文 / <b>' + esc(text(b.author).trim() || '佚名') + '</b>';
+    $('badge').textContent = (b.isLocal ? 'LOCAL EDITION' : 'SERIAL EDITION') +
+      (b.totalChapters ? (' · 全 ' + b.totalChapters + ' 章') : '');
+    $('edition').textContent = b.inBookshelf ? '已藏于书架 · 今日特刊' : '未入库 · 今日特刊';
+
+    var lead = $('lead'), cover = $('cover');
+    var path = text(b.coverPath), url = text(b.coverUrl);
+    lead.classList.remove('no-cover');
+    cover.onerror = function () {
+      if (cover.src !== url && url) { cover.src = url; return; }
+      lead.classList.add('no-cover');
+      $('coverCap').textContent = text(b.name);
+    };
+    if (path) cover.src = 'file://' + path;
+    else if (url) cover.src = url;
+    else { lead.classList.add('no-cover'); $('coverCap').textContent = text(b.name); }
+
+    var kinds = Array.isArray(b.kinds) ? b.kinds : [];
+    $('kinds').innerHTML = kinds.slice(0, 6).map(function (k) {
+      return '<span>' + esc(k) + '</span>';
+    }).join('');
+
+    $('sourceName').textContent = text(b.sourceName) || (b.isLocal ? '本地书' : '未知来源');
+    $('groupName').textContent = text(b.groupName) || '未分组';
+    $('latestChapter').textContent = text(b.latestChapter) || '暂无章节';
+    $('tocInfo').textContent = (b.durChapterTitle ? ('读至「' + b.durChapterTitle + '」') : '尚未开卷') +
+      (b.totalChapters ? (' / 共' + b.totalChapters + '章') : '');
+    var tags = Array.isArray(b.tags) ? b.tags : [];
+    $('tags').textContent = tags.length ? tags.join(' / ') : '暂无标签';
+
+    var intro = $('intro');
+    var introText = text(b.intro).trim();
+    intro.textContent = introText || '暂无简介';
+    intro.classList.toggle('empty', !introText);
+
+    var shelf = $('btnShelf');
+    shelf.textContent = b.inBookshelf ? '已在书架' : '加入书架';
+    shelf.classList.toggle('shelved', !!b.inBookshelf);
+    $('btnRead').textContent = b.durChapterTitle ? '继续阅读' : '开始阅读';
+  }
+
+  function bridge(name) {
+    return function () { try { window.AppBookInfo[name](); } catch (e) {} };
+  }
+  ['btnSource:changeSource', 'btnGroup:changeGroup', 'btnTag:setTag',
+   'btnToc:openToc', 'btnShelf:toggleShelf', 'btnRead:startRead'].forEach(function (pair) {
+    var parts = pair.split(':');
+    $(parts[0]).addEventListener('click', bridge(parts[1]));
+  });
+  $('cover').addEventListener('click', bridge('changeCover'));
+  $('name').addEventListener('click', bridge('searchName'));
+  $('author').addEventListener('click', bridge('searchAuthor'));
+
+  var pressTimer = null;
+  $('cover').addEventListener('touchstart', function () {
+    pressTimer = setTimeout(bridge('showCover'), 600);
+  });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(function (ev) {
+    $('cover').addEventListener(ev, function () { clearTimeout(pressTimer); });
+  });
+
+  window.onBookDataChanged = render;
+  render(window.bookData);
+})();
+</script>
+</body>
+</html>

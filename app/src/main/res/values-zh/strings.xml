@@ -2430,6 +2430,15 @@
     <string name="detail_font_info_size">信息字号</string>
     <string name="detail_font_intro_size">简介字号</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="detail_template_anime">动漫风</string>
+    <string name="detail_template_newspaper">报纸风</string>
+    <string name="detail_template_magazine">杂志风</string>
+    <string name="detail_template_neon">霓虹风</string>
+    <string name="detail_template_html_summary">HTML 整页模板，可自定义界面与布局</string>
+    <string name="detail_template_html_chars">HTML 模板 · %1$d 字符</string>
+    <string name="detail_html_editor_title">编辑 HTML 模板</string>
+    <string name="detail_html_code">HTML 代码</string>
+    <string name="detail_html_empty">HTML 代码不能为空</string>
     <string name="detail_page_html_render_failed">模板渲染失败，已回退默认模板</string>
     <string name="detail_section_move_up">上移</string>
     <string name="detail_section_move_down">下移</string>

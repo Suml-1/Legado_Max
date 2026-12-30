@@ -2051,6 +2051,15 @@
     <string name="detail_font_info_size">資訊字號</string>
     <string name="detail_font_intro_size">簡介字号</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="detail_template_anime">動漫風</string>
+    <string name="detail_template_newspaper">報紙風</string>
+    <string name="detail_template_magazine">雜誌風</string>
+    <string name="detail_template_neon">霓虹風</string>
+    <string name="detail_template_html_summary">HTML 整頁模板，可自訂介面與版面</string>
+    <string name="detail_template_html_chars">HTML 模板 · %1$d 字元</string>
+    <string name="detail_html_editor_title">編輯 HTML 模板</string>
+    <string name="detail_html_code">HTML 程式碼</string>
+    <string name="detail_html_empty">HTML 程式碼不能為空</string>
     <string name="detail_page_html_render_failed">模板渲染失敗，已回退預設模板</string>
     <string name="detail_section_move_up">上移</string>
     <string name="detail_section_move_down">下移</string>

@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,13 +26,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import io.legado.app.R
 import io.legado.app.help.config.DetailPageTemplate
+import io.legado.app.help.config.DetailTemplateType
 import io.legado.app.help.config.visibleKeys
 import io.legado.app.ui.config.detailpage.components.DetailPageEditCallbacks
 import io.legado.app.ui.config.detailpage.components.DetailPageEditDialog
@@ -50,6 +54,7 @@ import io.legado.app.ui.config.widget.rememberConfigManageState
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.VerticalScrollbar
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
+import io.legado.app.utils.startActivity
 
 /** 详情页模板管理页的对外回调。 */
 data class DetailPageManageActions(
@@ -77,9 +82,26 @@ fun DetailPageManageScreen(
     val activeId by viewModel.activeId.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
     var pendingDelete by remember { mutableStateOf<List<DetailPageTemplate>>(emptyList()) }
     var pendingDuplicate by remember { mutableStateOf<DetailPageTemplate?>(null) }
     var showBaseChoice by remember { mutableStateOf(false) }
+
+    // HTML 编辑器是独立 Activity，保存后返回本页需要重载列表（ON_RESUME 每次刷新）
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.load()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun openHtmlEditor(templateId: String? = null, sourceId: String? = null) {
+        context.startActivity<DetailHtmlEditActivity> {
+            templateId?.let { putExtra(DetailHtmlEditActivity.EXTRA_TEMPLATE_ID, it) }
+            sourceId?.let { putExtra(DetailHtmlEditActivity.EXTRA_SOURCE_ID, it) }
+        }
+    }
 
     LaunchedEffect(Unit) { viewModel.load() }
 
@@ -140,7 +162,13 @@ fun DetailPageManageScreen(
                 .fillMaxSize()
                 .padding(contentPadding),
             onApply = viewModel::applyTemplate,
-            onEdit = viewModel::startEdit,
+            onEdit = { template ->
+                if (template.type == DetailTemplateType.HTML) {
+                    openHtmlEditor(templateId = template.id)
+                } else {
+                    viewModel.startEdit(template)
+                }
+            },
             onDuplicate = { pendingDuplicate = it },
             onDelete = { pendingDelete = listOf(it) },
             onLongClick = { state.enterMultiSelect(it.id) },
@@ -165,7 +193,15 @@ fun DetailPageManageScreen(
             items = items,
             onPick = { base ->
                 showBaseChoice = false
-                viewModel.startCreate(base)
+                when {
+                    // 空白模板 → 进入 HTML 编辑器（内置基础骨架）
+                    base == null -> openHtmlEditor()
+                    // 以 HTML 模板为底稿 → 打开 HTML 编辑器并预填其文档
+                    base.type == DetailTemplateType.HTML ->
+                        openHtmlEditor(sourceId = base.id)
+                    // 以组件模板为底稿 → 沿用原有的 section/字号编辑对话框
+                    else -> viewModel.startCreate(base)
+                }
             },
             onDismissRequest = { showBaseChoice = false },
         )
@@ -253,14 +289,22 @@ private fun TemplateCard(
     onToggleSelect: () -> Unit,
 ) {
     val isBuiltin = template.builtin
-    val summary = stringResource(
-        R.string.detail_template_summary,
-        template.visibleKeys().size,
-        template.sections.size,
-        template.nameFontSize,
-        template.infoFontSize,
-        template.introFontSize,
-    )
+    val summary = if (template.type == DetailTemplateType.HTML) {
+        if (template.html.isNotBlank()) {
+            stringResource(R.string.detail_template_html_chars, template.html.length)
+        } else {
+            stringResource(R.string.detail_template_html_summary)
+        }
+    } else {
+        stringResource(
+            R.string.detail_template_summary,
+            template.visibleKeys().size,
+            template.sections.size,
+            template.nameFontSize,
+            template.infoFontSize,
+            template.introFontSize,
+        )
+    }
     ConfigManageCard(
         title = template.name,
         summary = summary,

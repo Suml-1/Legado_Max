@@ -2446,6 +2446,15 @@
     <string name="detail_font_info_size">Info font size</string>
     <string name="detail_font_intro_size">Intro font size</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="detail_template_anime">Anime Style</string>
+    <string name="detail_template_newspaper">Newspaper Style</string>
+    <string name="detail_template_magazine">Magazine Style</string>
+    <string name="detail_template_neon">Neon Style</string>
+    <string name="detail_template_html_summary">HTML page template with full layout control</string>
+    <string name="detail_template_html_chars">HTML template · %1$d chars</string>
+    <string name="detail_html_editor_title">Edit HTML template</string>
+    <string name="detail_html_code">HTML code</string>
+    <string name="detail_html_empty">HTML code cannot be empty</string>
     <string name="detail_page_html_render_failed">Template rendering failed, fell back to the default template</string>
     <string name="detail_section_move_up">Move up</string>
     <string name="detail_section_move_down">Move down</string>
