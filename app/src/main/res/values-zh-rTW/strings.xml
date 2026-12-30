@@ -2032,6 +2032,7 @@
     <string name="detail_template_blank">空白範本</string>
     <string name="detail_template_name">範本名稱</string>
     <string name="detail_template_name_taken">已有同名範本</string>
+    <string name="detail_template_delete_builtin_only">所選範本均為內置範本，無法刪除</string>
     <string name="detail_template_copy_name">%1$s 副本</string>
     <string name="detail_template_summary">顯示 %1$d/%2$d 項 · 字号 %3$d/%4$d/%5$d</string>
     <string name="detail_section_cover">封面</string>
@@ -2049,6 +2050,7 @@
     <string name="detail_font_name_size">書名字號</string>
     <string name="detail_font_info_size">資訊字號</string>
     <string name="detail_font_intro_size">簡介字号</string>
+    <string name="detail_font_size_value">%1$d sp</string>
     <string name="detail_section_move_up">上移</string>
     <string name="detail_section_move_down">下移</string>
     <string name="bubble_name">气泡名称</string>

@@ -34,13 +34,15 @@ internal class BookInfoLayoutSpec(
     val isPortrait: Boolean,
 )
 
-/** 原竖屏布局基线：书名 18sp、信息行 13sp */
+/** 原竖屏布局基线：书名 18sp、信息行 13sp、信息行图标 18sp（图标字号独立于信息行文本） */
 private const val PORTRAIT_NAME_BASELINE = 18f
 private const val PORTRAIT_INFO_BASELINE = 13f
+private const val PORTRAIT_ICON_BASELINE = 18f
 
-/** 原横屏布局基线：书名 20sp、信息行 14sp（相对竖屏基线的比例用于换算模板字号） */
+/** 原横屏布局基线：书名 20sp、信息行 14sp、信息行图标 20sp（相对竖屏基线的比例用于换算模板字号） */
 private const val LANDSCAPE_NAME_BASELINE = 20f
 private const val LANDSCAPE_INFO_BASELINE = 14f
+private const val LANDSCAPE_ICON_BASELINE = 20f
 
 /**
  * 与原竖屏布局完全一致的默认规格。头部封面区固定使用（封面尺寸不随模板定制），
@@ -77,7 +79,7 @@ internal fun bookInfoPortraitSpec(template: DetailPageTemplate): BookInfoLayoutS
         kindsBottomPadding = 6.dp * infoScale,
         coverWidth = 110.dp,
         coverBottomPadding = 0.dp,
-        iconSize = template.infoFontSize.sp,
+        iconSize = (PORTRAIT_ICON_BASELINE * infoScale).sp,
         iconEndPadding = 2.sp * infoScale,
         rowTextSize = template.infoFontSize.sp,
         rowVerticalPadding = 3.dp * infoScale,
@@ -92,13 +94,16 @@ internal fun bookInfoPortraitSpec(template: DetailPageTemplate): BookInfoLayoutS
 internal fun bookInfoLandscapeSpec(template: DetailPageTemplate): BookInfoLayoutSpec {
     val nameScale = template.nameFontSize * LANDSCAPE_NAME_BASELINE / PORTRAIT_NAME_BASELINE
     val infoScale = template.infoFontSize * LANDSCAPE_INFO_BASELINE / PORTRAIT_INFO_BASELINE
+    // 图标字号独立于信息行文本：按各自基线比例从模板 infoFontSize 换算，
+    // 默认档（13）时精确回到原布局的 20sp，不随文本的横屏基线换算放大
+    val iconScale = template.infoFontSize * LANDSCAPE_ICON_BASELINE / PORTRAIT_INFO_BASELINE
     return BookInfoLayoutSpec(
         nameTextSize = nameScale.sp,
         nameBottomPadding = 12.dp,
         kindsBottomPadding = 12.dp,
         coverWidth = 165.dp,
         coverBottomPadding = 8.dp,
-        iconSize = infoScale.sp,
+        iconSize = iconScale.sp,
         iconEndPadding = 0.sp,
         rowTextSize = infoScale.sp,
         rowVerticalPadding = 6.dp,

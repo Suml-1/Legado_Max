@@ -2427,6 +2427,7 @@
     <string name="detail_template_blank">Blank template</string>
     <string name="detail_template_name">Template name</string>
     <string name="detail_template_name_taken">Template name already exists</string>
+    <string name="detail_template_delete_builtin_only">Selected templates are all builtin and cannot be deleted</string>
     <string name="detail_template_copy_name">%1$s copy</string>
     <string name="detail_template_summary">%1$d/%2$d sections · Font %3$d/%4$d/%5$d</string>
     <string name="detail_section_cover">Cover</string>
@@ -2444,6 +2445,7 @@
     <string name="detail_font_name_size">Title font size</string>
     <string name="detail_font_info_size">Info font size</string>
     <string name="detail_font_intro_size">Intro font size</string>
+    <string name="detail_font_size_value">%1$d sp</string>
     <string name="detail_section_move_up">Move up</string>
     <string name="detail_section_move_down">Move down</string>
     <string name="bubble_name">Bubble name</string>

@@ -103,6 +103,11 @@ class DetailPageManageViewModel(application: Application) : BaseViewModel(applic
 
     /** 复制模板（内置或用户模板均可）为新的用户模板，不改变激活状态 */
     fun duplicate(template: DetailPageTemplate, newName: String) {
+        // 与 saveDraft 一致先做重名预检，给出本地化提示，不依赖底层英文异常消息
+        if (DetailPageTemplateConfig.isNameTaken(newName)) {
+            _events.trySend(DetailPageEvent.Toast(R.string.detail_template_name_taken))
+            return
+        }
         execute {
             runCatching {
                 DetailPageTemplateConfig.duplicate(template, newName)
@@ -127,7 +132,12 @@ class DetailPageManageViewModel(application: Application) : BaseViewModel(applic
     /** 批量删除（多选）；内置模板被静默过滤，删除激活模板时详情页自动回退默认 */
     fun deleteTemplates(templates: List<DetailPageTemplate>) {
         val removable = templates.filter { !it.builtin }
-        if (removable.isEmpty()) return
+        if (removable.isEmpty()) {
+            // 所选全部为内置模板时无可删项：提示后退出多选，避免停在无意义的选择状态
+            _events.trySend(DetailPageEvent.Toast(R.string.detail_template_delete_builtin_only))
+            _events.trySend(DetailPageEvent.ExitMultiSelect)
+            return
+        }
         execute {
             removable.forEach { DetailPageTemplateConfig.deleteTemplate(it.id) }
             reload()
@@ -144,4 +154,7 @@ class DetailPageManageViewModel(application: Application) : BaseViewModel(applic
 sealed interface DetailPageEvent {
     data class Toast(val resId: Int) : DetailPageEvent
     data class ToastMsg(val msg: String) : DetailPageEvent
+
+    /** 请求界面退出多选模式（如所选模板全部为内置模板、无可删项时） */
+    data object ExitMultiSelect : DetailPageEvent
 }

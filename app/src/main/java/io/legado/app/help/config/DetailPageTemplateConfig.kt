@@ -58,7 +58,7 @@ data class SectionSpec(
  * @property builtin 是否内置；内置模板不可删除、不可改名，仅可复制为用户模板
  * @property sections section 声明列表，必须覆盖全部 [DetailSectionKey]
  * @property nameFontSize 书名字号（sp）
- * @property infoFontSize 信息行字号（sp），书名行外的图标行与标签条随之缩放
+ * @property infoFontSize 信息行字号（sp），信息行图标随之等比缩放（标签条字号未接模板，仅其底距随该字号缩放）
  * @property introFontSize 简介字号（sp）
  */
 @Keep

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.legado.app.R
+import java.util.Locale
 import io.legado.app.help.config.DetailPageTemplate
 import io.legado.app.help.config.DetailSectionKey
 import io.legado.app.help.config.SectionSpec
@@ -104,17 +105,17 @@ fun DetailPageEditDialog(
 
         ConfigDialogRow(
             title = stringResource(R.string.detail_font_name_size),
-            value = "${template.nameFontSize} sp",
+            value = stringResource(R.string.detail_font_size_value, template.nameFontSize),
             onClick = { fontPicker = FontPicker.NAME },
         )
         ConfigDialogRow(
             title = stringResource(R.string.detail_font_info_size),
-            value = "${template.infoFontSize} sp",
+            value = stringResource(R.string.detail_font_size_value, template.infoFontSize),
             onClick = { fontPicker = FontPicker.INFO },
         )
         ConfigDialogRow(
             title = stringResource(R.string.detail_font_intro_size),
-            value = "${template.introFontSize} sp",
+            value = stringResource(R.string.detail_font_size_value, template.introFontSize),
             onClick = { fontPicker = FontPicker.INTRO },
         )
 
@@ -185,11 +186,12 @@ private fun FontSliderDialog(
     onConfirm: (Int) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
+    val valueFormat = stringResource(R.string.detail_font_size_value)
     ConfigSliderDialog(
         title = title,
         value = value,
         range = DETAIL_FONT_SIZE_RANGE,
-        valueText = { "$it sp" },
+        valueText = { String.format(Locale.ROOT, valueFormat, it) },
         onConfirm = onConfirm,
         onDismissRequest = onDismissRequest,
     )

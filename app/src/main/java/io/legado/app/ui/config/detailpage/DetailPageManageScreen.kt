@@ -89,6 +89,7 @@ fun DetailPageManageScreen(
                 when (event) {
                     is DetailPageEvent.Toast -> actions.onToast(event.resId)
                     is DetailPageEvent.ToastMsg -> actions.onToastMsg(event.msg)
+                    is DetailPageEvent.ExitMultiSelect -> state.exitMultiSelect()
                 }
             }
         }
