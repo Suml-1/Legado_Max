@@ -1,0 +1,59 @@
+package io.legado.app.ui.book.info.compose
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.legado.app.R
+import io.legado.app.data.entities.Book
+import io.legado.app.ui.book.info.BookInfoViewModel
+
+/**
+ * 书籍详情页 Compose 渲染状态。
+ *
+ * 由 BookInfoActivity 既有的 LiveData 观察逻辑驱动（ViewModel 与数据流保持不变），
+ * Screen 只读不写。字段含义与原布局控件一一对应。
+ */
+class BookInfoUiState {
+
+    /** 当前书籍；每次 bookData 发射都会更新实例 */
+    var book by mutableStateOf<Book?>(null)
+
+    /** 封面重载计数：showCover 每次被调用（含换封面、bookData 重发射）时自增，驱动封面重载 */
+    var coverVersion by mutableIntStateOf(0)
+
+    var name by mutableStateOf("")
+    var authorText by mutableStateOf("")
+    var originText by mutableStateOf("")
+    var lastedText by mutableStateOf("")
+
+    /** 目录行文本（原 tv_toc），由 upLoading 驱动 */
+    var tocText by mutableStateOf("")
+
+    /** 标签条内容（原 LabelsBar），空列表时整行隐藏 */
+    var kinds by mutableStateOf(emptyList<String>())
+
+    var groupText by mutableStateOf("")
+
+    /** 目录行可见性：webFile 书籍隐藏（原 ll_toc） */
+    var tocRowVisible by mutableStateOf(true)
+
+    /** 标签行可见性（原 ll_book_tag） */
+    var tagRowVisible by mutableStateOf(true)
+
+    /** 标签行文本（原 tv_tag） */
+    var tagText by mutableStateOf("")
+
+    /** 阅读时长行可见性（原 ll_read_record，受 enableReadRecord + bookInfoShowReadRecord 双开关） */
+    var readRecordRowVisible by mutableStateOf(true)
+    var readRecordText by mutableStateOf("")
+
+    /** 底部书架按钮文案；初始值与原布局 XML 默认文案一致 */
+    var shelfTextRes by mutableStateOf(R.string.remove_from_bookshelf)
+
+    /** 作者其他作品区可见性（原 ll_author_other_works，默认 gone） */
+    var authorOtherWorksVisible by mutableStateOf(false)
+    var authorOtherWorksState by mutableStateOf<BookInfoViewModel.AuthorOtherWorksState>(
+        BookInfoViewModel.AuthorOtherWorksState.Idle,
+    )
+}
