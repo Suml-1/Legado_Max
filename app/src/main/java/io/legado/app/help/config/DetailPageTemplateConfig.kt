@@ -7,8 +7,24 @@ import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.postEvent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import java.io.File
+
+/**
+ * 详情页模板的渲染引擎类型。
+ *
+ * - [COMPOSE]：现有 section 显隐/排序/字号系统，渲染走 BookInfoScreen 分组路径；
+ * - [HTML]：模板携带完整 HTML 文档（[DetailPageTemplate.html]，或经
+ *   [DetailPageTemplate.assetPath] 引用 assets 内置模板），由 WebView 整页渲染，
+ *   书籍数据经 window.bookData 注入、交互经 AppBookInfo JS 桥回调。
+ */
+@Keep
+enum class DetailTemplateType {
+    COMPOSE,
+    HTML,
+}
 
 /**
  * 书籍详情页的 section（信息块）枚举。
@@ -56,20 +72,27 @@ data class SectionSpec(
  * @property id 唯一标识，内置模板为 [DetailPageTemplateConfig.BUILTIN_DEFAULT_ID] 等固定值
  * @property name 模板名；内置模板名随语言资源解析，不可修改
  * @property builtin 是否内置；内置模板不可删除、不可改名，仅可复制为用户模板
- * @property sections section 声明列表，必须覆盖全部 [DetailSectionKey]
- * @property nameFontSize 书名字号（sp）
- * @property infoFontSize 信息行字号（sp），信息行图标随之等比缩放（标签条字号未接模板，仅其底距随该字号缩放）
- * @property introFontSize 简介字号（sp）
+ * @property type 渲染引擎类型；旧 JSON 无该字段时反序列化兜底为 [DetailTemplateType.COMPOSE]
+ * @property sections section 声明列表，必须覆盖全部 [DetailSectionKey]（仅 COMPOSE 类型使用）
+ * @property nameFontSize 书名字号（sp），仅 COMPOSE 类型使用
+ * @property infoFontSize 信息行字号（sp），信息行图标随之等比缩放（标签条字号未接模板，仅其底距随该字号缩放），仅 COMPOSE 类型使用
+ * @property introFontSize 简介字号（sp），仅 COMPOSE 类型使用
+ * @property html 完整 HTML 文档（含内联 CSS/JS）；仅 [DetailTemplateType.HTML] 类型使用，
+ *   内置 HTML 模板不携带 html 而是经 [assetPath] 引用 assets
+ * @property assetPath assets 内置 HTML 模板的相对路径；仅内置 [DetailTemplateType.HTML] 模板使用
  */
 @Keep
 data class DetailPageTemplate(
     val id: String = "",
     val name: String = "",
     val builtin: Boolean = false,
+    val type: DetailTemplateType = DetailTemplateType.COMPOSE,
     val sections: List<SectionSpec> = DetailSectionKey.values().map { SectionSpec(it) },
     val nameFontSize: Int = 18,
     val infoFontSize: Int = 13,
     val introFontSize: Int = 14,
+    val html: String = "",
+    val assetPath: String = "",
 )
 
 /** 按模板声明过滤出可见 section 的 key 列表（渲染顺序 = 列表顺序） */
@@ -94,6 +117,15 @@ fun DetailPageTemplate.normalized(): DetailPageTemplate {
         .map { SectionSpec(it) }
     return copy(sections = fixed)
 }
+
+/**
+ * HTML 模板的文档内容是否为空。
+ *
+ * 空文档的 HTML 模板在保存/激活时被拦截（渲染侧无法整页渲染，只能回退默认模板）；
+ * COMPOSE 类型恒为 false。HTML 模板的 sections/字号字段为空是合法状态（不使用）。
+ */
+fun DetailPageTemplate.isHtmlContentBlank(): Boolean =
+    type == DetailTemplateType.HTML && html.isBlank() && assetPath.isBlank()
 
 /**
  * 详情页模板配置管理类。
@@ -156,6 +188,25 @@ object DetailPageTemplateConfig {
         return state.templates.first { it.id == state.activeId }
     }
 
+    /**
+     * 读取模板的 HTML 文档内容。
+     *
+     * 内置 HTML 模板存 assets（经 [DetailPageTemplate.assetPath] 引用，不入库），
+     * 用户模板携带内联 [DetailPageTemplate.html]；两者都命中时优先 assetPath。
+     *
+     * @return HTML 文档；模板类型非 HTML、内容为空或 assets 读取失败时返回 null
+     */
+    suspend fun loadTemplateHtml(template: DetailPageTemplate): String? = withContext(Dispatchers.IO) {
+        if (template.type != DetailTemplateType.HTML) return@withContext null
+        runCatching {
+            if (template.assetPath.isNotBlank()) {
+                appCtx.assets.open(template.assetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+            } else {
+                template.html
+            }
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
     /** 按模板 id 查找，不存在时返回 null */
     fun getTemplateById(id: String): DetailPageTemplate? =
         cachedOrLoad().templates.firstOrNull { it.id == id }
@@ -181,7 +232,9 @@ object DetailPageTemplateConfig {
         var changed = false
         synchronized(lock) {
             val state = cachedOrLoad()
-            if (state.templates.none { it.id == id }) return false
+            val target = state.templates.firstOrNull { it.id == id } ?: return false
+            // 空文档的 HTML 模板不可激活（保存/加载期已拦截，这里是最后防线）
+            if (target.isHtmlContentBlank()) return false
             if (state.activeId == id) return true
             persist(id, state.templates.filterNot { it.builtin })
             cache = Loaded(state.templates, id)
@@ -203,6 +256,9 @@ object DetailPageTemplateConfig {
         val name = template.name.trim()
         require(name.isNotBlank()) { "detail page template name is blank" }
         val normalized = template.normalized().copy(name = name, builtin = false)
+        if (normalized.isHtmlContentBlank()) {
+            throw IllegalStateException("detail page html template has empty html: $name")
+        }
         var notify = false
         synchronized(lock) {
             val state = cachedOrLoad()
@@ -293,7 +349,10 @@ object DetailPageTemplateConfig {
      * 内置模板：始终由代码生成（名字随语言资源），不入盘。
      * 「紧凑」隐藏分组与阅读时长；「极简」仅保留封面/书名/作者/简介。
      */
-    private fun builtinTemplates(): List<DetailPageTemplate> {
+    private fun builtinTemplates(): List<DetailPageTemplate> =
+        builtinComposeTemplates() + builtinHtmlTemplates()
+
+    private fun builtinComposeTemplates(): List<DetailPageTemplate> {
         val compactHidden = setOf(DetailSectionKey.GROUP, DetailSectionKey.READ_RECORD)
         val minimalVisible = setOf(
             DetailSectionKey.COVER,
@@ -310,6 +369,7 @@ object DetailPageTemplateConfig {
                 id = BUILTIN_DEFAULT_ID,
                 name = appCtx.getString(R.string.detail_template_default),
                 builtin = true,
+                type = DetailTemplateType.COMPOSE,
                 sections = DetailSectionKey.values().map { SectionSpec(it) },
                 nameFontSize = 18,
                 infoFontSize = 13,
@@ -319,6 +379,7 @@ object DetailPageTemplateConfig {
                 id = BUILTIN_COMPACT_ID,
                 name = appCtx.getString(R.string.detail_template_compact),
                 builtin = true,
+                type = DetailTemplateType.COMPOSE,
                 sections = sections(compactHidden),
                 nameFontSize = 17,
                 infoFontSize = 12,
@@ -328,6 +389,7 @@ object DetailPageTemplateConfig {
                 id = BUILTIN_MINIMAL_ID,
                 name = appCtx.getString(R.string.detail_template_minimal),
                 builtin = true,
+                type = DetailTemplateType.COMPOSE,
                 sections = minimal(),
                 nameFontSize = 18,
                 infoFontSize = 13,
@@ -335,6 +397,16 @@ object DetailPageTemplateConfig {
             ),
         )
     }
+
+    /**
+     * 内置 HTML 模板注册位（本阶段先留空，下一阶段填入模板内容）。
+     *
+     * API 定型约定：与内置 COMPOSE 模板一致，始终由代码生成、不入盘，因此不存在
+     * "内置模板被外部文件删除"的状态；模板文档存 assets（建议 assets/html/detailPage/ 下），
+     * 模板实体仅携带 [DetailPageTemplate.assetPath] 引用而非内联 html（大文档不入库），
+     * 内容经 [loadTemplateHtml] 读取。内置 HTML 模板同样不可删除/改名，可复制为用户模板。
+     */
+    private fun builtinHtmlTemplates(): List<DetailPageTemplate> = emptyList()
 
     /**
      * 原子写盘：先写同名 `.tmp` 临时文件再 rename 覆盖目标，
@@ -379,10 +451,13 @@ object DetailPageTemplateConfig {
     private data class UserTemplateDto(
         val id: String? = null,
         val name: String? = null,
+        val type: String? = null,
         val sections: List<SectionDto>? = null,
         val nameFontSize: Int? = null,
         val infoFontSize: Int? = null,
         val introFontSize: Int? = null,
+        val html: String? = null,
+        val assetPath: String? = null,
     )
 
     @Keep
@@ -394,16 +469,32 @@ object DetailPageTemplateConfig {
     private fun DetailPageTemplate.toDto() = UserTemplateDto(
         id = id,
         name = name,
+        type = type.name,
         sections = sections.map { SectionDto(it.key.name, it.visible) },
         nameFontSize = nameFontSize,
         infoFontSize = infoFontSize,
         introFontSize = introFontSize,
+        html = html.takeIf { it.isNotEmpty() },
+        assetPath = assetPath.takeIf { it.isNotEmpty() },
     )
 
     /** 容错反序列化：非法 key/缺失字段逐项兜底，无法定位实体的条目直接丢弃 */
     private fun UserTemplateDto.toTemplate(): DetailPageTemplate? {
         val templateId = id?.takeIf { it.isNotBlank() } ?: return null
         val templateName = name?.takeIf { it.isNotBlank() } ?: return null
+        // 旧 JSON 无 type 字段 → COMPOSE（升级安装后现有激活模板行为不变）；
+        // 未知 type 值同样兜底为 COMPOSE
+        val templateType = when (type?.uppercase()) {
+            DetailTemplateType.HTML.name -> DetailTemplateType.HTML
+            else -> DetailTemplateType.COMPOSE
+        }
+        val templateHtml = html.orEmpty()
+        // 空文档的 HTML 模板无法渲染，直接丢弃（激活 id 缺失时加载期已回退默认）
+        if (templateType == DetailTemplateType.HTML &&
+            templateHtml.isBlank() && assetPath.isNullOrBlank()
+        ) {
+            return null
+        }
         val parsedSections = sections.orEmpty().mapNotNull { section ->
             val key = DetailSectionKey.values().firstOrNull { it.name == section.key }
                 ?: return@mapNotNull null
@@ -413,10 +504,13 @@ object DetailPageTemplateConfig {
             id = templateId,
             name = templateName,
             builtin = false,
+            type = templateType,
             sections = parsedSections,
             nameFontSize = nameFontSize ?: 18,
             infoFontSize = infoFontSize ?: 13,
             introFontSize = introFontSize ?: 14,
+            html = templateHtml,
+            assetPath = assetPath.orEmpty(),
         ).normalized()
     }
 }
