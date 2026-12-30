@@ -2430,6 +2430,7 @@
     <string name="detail_font_info_size">信息字号</string>
     <string name="detail_font_intro_size">简介字号</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="detail_page_html_render_failed">模板渲染失败，已回退默认模板</string>
     <string name="detail_section_move_up">上移</string>
     <string name="detail_section_move_down">下移</string>
     <string name="bubble_name">气泡名称</string>

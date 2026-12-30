@@ -30,10 +30,14 @@ import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.help.config.DetailPageTemplate
 import io.legado.app.help.config.DetailSectionKey
+import io.legado.app.help.config.DetailTemplateType
 import io.legado.app.help.config.isSectionVisible
 import io.legado.app.help.config.visibleKeys
 import io.legado.app.ui.book.info.BookIntroRenderer
+import io.legado.app.ui.book.info.html.BookInfoHtmlPage
+import io.legado.app.ui.book.info.html.BookInfoHtmlRenderer
 import io.legado.app.ui.book.search.SearchAdapter
+import org.json.JSONObject
 
 /** 信息行组内的 section：连续出现时归入同一个信息块容器（分组容器与原布局同源） */
 private val infoBlockKeys = setOf(
@@ -76,16 +80,31 @@ private sealed interface DetailBodyGroup {
  * 横屏：左栏（封面 + 信息）+ 竖分隔线 + 右栏（简介独立滚动 + 底部操作栏），
  * 对应原 layout-land/activity_book_info.xml，无下拉刷新、无弧形、无作者其他作品。
  * 宿主布局中的 bg_book 模糊底图、遮罩与 View 版 TitleBar 保持不变。
+ *
+ * HTML 模板（[DetailTemplateType.HTML]）：整个滚动内容区（含底部操作栏区域）替换为
+ * WebView 整页渲染（[BookInfoHtmlPage]），COMPOSE 与 HTML 渲染路径互斥不并存。
  */
 @Composable
 fun BookInfoScreen(
     state: BookInfoUiState,
     worksAdapter: SearchAdapter,
     introRenderer: BookIntroRenderer,
+    htmlRenderer: BookInfoHtmlRenderer,
+    buildBookData: suspend () -> JSONObject,
     actions: BookInfoActions,
     modifier: Modifier = Modifier,
 ) {
     val template = state.template
+    if (template.type == DetailTemplateType.HTML) {
+        BookInfoHtmlPage(
+            template = template,
+            renderer = htmlRenderer,
+            state = state,
+            buildBookData = buildBookData,
+            modifier = modifier,
+        )
+        return
+    }
     val isLandscape =
         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     if (isLandscape) {

@@ -15,7 +15,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -49,6 +48,7 @@ import io.legado.app.help.book.isWebFile
 import io.legado.app.help.book.removeType
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.DetailPageTemplateConfig
+import io.legado.app.help.config.DetailTemplateType
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.dialogs.selector
@@ -65,6 +65,9 @@ import io.legado.app.ui.book.group.GroupSelectDialog
 import io.legado.app.ui.book.info.compose.BookInfoActions
 import io.legado.app.ui.book.info.compose.BookInfoScreen
 import io.legado.app.ui.book.info.compose.BookInfoUiState
+import io.legado.app.ui.book.info.html.BookInfoHtmlDataBuilder
+import io.legado.app.ui.book.info.html.BookInfoHtmlPageHandler
+import io.legado.app.ui.book.info.html.BookInfoHtmlRenderer
 import io.legado.app.ui.book.info.edit.BookInfoEditActivity
 import io.legado.app.ui.book.manga.ReadMangaActivity
 import io.legado.app.ui.book.read.ReadBookActivity
@@ -102,6 +105,7 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.lang.ref.WeakReference
 
 /**
@@ -256,6 +260,81 @@ class BookInfoActivity :
         SearchAdapter(this, this).apply { showOriginCount = false }
     }
 
+    /** Compose 侧交互事件集（Screen 与 HTML 模板 JS 桥共用同一份路由） */
+    private val screenActions by lazy { createActions() }
+
+    /** HTML 模板渲染回退只提示一次的标记 */
+    private var htmlFallbackToasted = false
+
+    /**
+     * HTML 模板渲染引擎（独立 WebView，不经简介区的 WebViewPool）。
+     * 渲染失败回退默认 COMPOSE 模板（仅内存态，不改动激活配置）并提示一次。
+     */
+    private val htmlRenderer by lazy {
+        BookInfoHtmlRenderer(
+            activity = this,
+            handler = htmlPageHandler,
+            onRenderError = { fallbackToComposeTemplate() },
+        )
+    }
+
+    /** HTML 模板 JS 桥（AppBookInfo）的宿主能力实现，全部路由到既有交互逻辑 */
+    private val htmlPageHandler = object : BookInfoHtmlPageHandler {
+        override fun startRead() = screenActions.onReadClick()
+        override fun toggleShelf() = screenActions.onShelfClick()
+        override fun changeSource() = screenActions.onChangeSourceClick()
+        override fun openToc() = screenActions.onOpenTocClick()
+        override fun changeGroup() = screenActions.onChangeGroupClick()
+        override fun setTag() = screenActions.onSetTagClick()
+        override fun openReadRecord() = screenActions.onReadRecordClick()
+        override fun searchName() = screenActions.onNameClick()
+        override fun searchAuthor() = screenActions.onAuthorClick()
+        override fun changeCover() = screenActions.onCoverClick()
+        override fun showCover() = screenActions.onCoverLongClick()
+        override fun refresh() = screenActions.onRefresh()
+        override fun onButtonClick(name: String, click: String) {
+            viewModel.onButtonClick(this@BookInfoActivity, name, click)
+        }
+        override fun toast(msg: String) = toastOnUi(msg)
+        override fun openMenu() {
+            // 弹出与顶部溢出菜单一致的菜单（Template 内自绘 ⋯ 按钮时可调用）
+            binding.titleBar.toolbar.showOverflowMenu()
+        }
+    }
+
+    /** 构建 HTML 模板的注入数据（window.bookData），耗时操作在 IO 完成 */
+    private val buildHtmlBookData: suspend () -> JSONObject = {
+        val book = viewModel.getBook(false)
+        if (book == null) {
+            JSONObject()
+        } else {
+            BookInfoHtmlDataBuilder.build(
+                context = this,
+                book = book,
+                kinds = uiState.kinds,
+                readRecordText = uiState.readRecordText,
+                inBookshelf = viewModel.inBookshelf,
+                totalChapters = viewModel.chapterListData.value?.size,
+            )
+        }
+    }
+
+    /** HTML 模板渲染失败：仅内存态回退默认 COMPOSE 模板并提示一次（不改动激活配置） */
+    private fun fallbackToComposeTemplate() {
+        DetailPageTemplateConfig.getTemplateById(DetailPageTemplateConfig.BUILTIN_DEFAULT_ID)
+            ?.let { uiState.template = it }
+        htmlRenderer.release()
+        if (!htmlFallbackToasted) {
+            htmlFallbackToasted = true
+            toastOnUi(R.string.detail_page_html_render_failed)
+        }
+    }
+
+    /** HTML 模板的 window.bookData 依赖的 UiState 变更时通知渲染页增量刷新 */
+    private fun bumpHtmlData() {
+        uiState.htmlDataVersion++
+    }
+
     /** 书籍底部弹窗状态 */
     private var showBookSheet by mutableStateOf(false)
     private var selectedBook by mutableStateOf<SearchBook?>(null)
@@ -308,9 +387,11 @@ class BookInfoActivity :
                     state = uiState,
                     worksAdapter = authorOtherWorksAdapter,
                     introRenderer = introRenderer,
+                    htmlRenderer = htmlRenderer,
+                    buildBookData = buildHtmlBookData,
                     // actions 捕获的 viewModel / binding / adapter 均为 Activity 生命周期内
-                    // 稳定引用，书籍等运行时状态都在回调内实时读取，remember 一次即可
-                    actions = remember { createActions() },
+                    // 稳定引用（screenActions 单例），书籍等运行时状态都在回调内实时读取
+                    actions = screenActions,
                 )
             }
         }
@@ -699,7 +780,12 @@ class BookInfoActivity :
         // 详情页模板变更（管理页切换/编辑/删除激活模板）：重读激活模板写入 UiState，
         // Compose 侧按模板的 section 显隐排序与字号重组；堆叠的多层详情页实例都会收到
         observeEvent<String>(EventBus.DETAIL_PAGE_TEMPLATE_CHANGED) {
-            uiState.template = DetailPageTemplateConfig.activeTemplate()
+            val template = DetailPageTemplateConfig.activeTemplate()
+            uiState.template = template
+            // 切回非 HTML 模板时释放 WebView，保证 Compose 与 WebView 不并存渲染
+            if (template.type != DetailTemplateType.HTML) {
+                htmlRenderer.release()
+            }
         }
     }
 
@@ -778,11 +864,13 @@ class BookInfoActivity :
         upGroup(book.group)
         viewModel.prepareAuthorOtherWorks(book)
         upAuthorOtherWorksVisibility(book)
+        bumpHtmlData()
     }
 
     private fun upAuthorOtherWorksVisibility(book: Book) {
         uiState.authorOtherWorksVisible = AppConfig.bookInfoShowAuthorOtherWorks &&
             !book.isLocal && book.getRealAuthor().isNotBlank()
+        bumpHtmlData()
     }
 
     private fun showCover(book: Book) {
@@ -823,6 +911,7 @@ class BookInfoActivity :
                 }
             }
         }
+        bumpHtmlData()
     }
 
     private fun upTvBookshelf() {
@@ -834,6 +923,7 @@ class BookInfoActivity :
         editMenuItem?.isVisible = viewModel.inBookshelf
         // 书架状态变化（如加入书架）时同步刷新标签行的可见性
         viewModel.getBook(false)?.let { upTag(it) }
+        bumpHtmlData()
     }
 
     private fun upGroup(groupId: Long) {
@@ -847,6 +937,7 @@ class BookInfoActivity :
             } else {
                 getString(R.string.group_s, it)
             }
+            bumpHtmlData()
         }
     }
 
@@ -854,6 +945,7 @@ class BookInfoActivity :
         // 标签属于书架管理功能，未加入书架的书籍不显示标签行与设置入口
         if (!AppConfig.bookInfoShowBookTag || !viewModel.inBookshelf) {
             uiState.tagRowVisible = false
+            bumpHtmlData()
             return
         }
         uiState.tagRowVisible = true
@@ -864,6 +956,7 @@ class BookInfoActivity :
             tags.joinToString(", ")
         }
         uiState.tagText = getString(R.string.book_tag_s, text)
+        bumpHtmlData()
     }
 
     private fun openBookReadRecord() {
@@ -892,6 +985,7 @@ class BookInfoActivity :
                         getString(R.string.book_read_time_label, totalStr)
                     }
                     uiState.readRecordText = summary
+                    bumpHtmlData()
                 }
         }
     }
@@ -909,6 +1003,7 @@ class BookInfoActivity :
                 }
             }
             uiState.kinds = kinds
+            bumpHtmlData()
         }
     }
 
@@ -1206,6 +1301,7 @@ class BookInfoActivity :
         unregister(this)
         readRecordJob?.cancel()
         introRenderer.destroyWeb()
+        htmlRenderer.destroy()
         // 清理动态添加的 ComposeView，避免 Activity 销毁后 ComposeView 仍被
         // AccessibilityInteractionController.mTempArrayList 持有导致内存泄漏
         bookSheetComposeView?.let { view ->

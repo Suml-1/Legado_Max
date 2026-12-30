@@ -69,4 +69,11 @@ class BookInfoUiState {
     var authorOtherWorksState by mutableStateOf<BookInfoViewModel.AuthorOtherWorksState>(
         BookInfoViewModel.AuthorOtherWorksState.Idle,
     )
+
+    /**
+     * HTML 模板数据版本：Activity 侧任何影响 window.bookData 的书籍状态更新
+     * （showBook/upLoading/upReadRecord/upKinds/upGroup/upTag/upTvBookshelf）都会自增，
+     * HTML 渲染页以此触发 bookData 增量通知。COMPOSE 渲染路径不消费该字段。
+     */
+    var htmlDataVersion by mutableIntStateOf(0)
 }

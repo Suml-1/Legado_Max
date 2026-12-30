@@ -2446,6 +2446,7 @@
     <string name="detail_font_info_size">Info font size</string>
     <string name="detail_font_intro_size">Intro font size</string>
     <string name="detail_font_size_value">%1$d sp</string>
+    <string name="detail_page_html_render_failed">Template rendering failed, fell back to the default template</string>
     <string name="detail_section_move_up">Move up</string>
     <string name="detail_section_move_down">Move down</string>
     <string name="bubble_name">Bubble name</string>
