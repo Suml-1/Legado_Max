@@ -18,6 +18,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.data.entities.Book
 import io.legado.app.ui.book.info.BookIntroRenderer
@@ -84,8 +85,13 @@ internal fun BookInfoIntroText(
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
             fontSize = fontSize,
+            // 还原原 TextView 的排版：行距取字号 1.17 倍（Paint.fontMetrics 自然行高）、
+            // 字距为 0——不设的话会继承 M3 默认档位的 24sp 行距与 0.5sp 字距，
+            // 与重构前 View 版简介观感差距明显
+            lineHeight = fontSize * 1.17f,
+            letterSpacing = 0.sp,
             color = colorResource(R.color.secondaryText),
         )
     }
