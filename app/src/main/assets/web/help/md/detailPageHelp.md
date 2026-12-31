@@ -91,6 +91,7 @@
 | `AppBookInfo.startRead()` | 开始/继续阅读 |
 | `AppBookInfo.toggleShelf()` | 加入/移出书架 |
 | `AppBookInfo.changeSource()` | 换源 |
+| `AppBookInfo.openSourceEdit()` | 点击来源信息行时调用，跳转书源编辑页（本地书忽略、书源缺失时提示） |
 | `AppBookInfo.openToc()` | 打开目录 |
 | `AppBookInfo.changeGroup()` | 设置分组 |
 | `AppBookInfo.setTag()` | 设置标签 |

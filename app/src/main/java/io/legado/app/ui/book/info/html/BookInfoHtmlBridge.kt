@@ -22,6 +22,9 @@ interface BookInfoHtmlPageHandler {
     /** 打开换源弹窗 */
     fun changeSource()
 
+    /** 点击来源信息行跳转书源编辑页（本地书忽略、书源缺失时提示，与组件模板一致） */
+    fun openSourceEdit()
+
     /** 打开目录页（未加入书架时先保存书籍与目录） */
     fun openToc()
 
@@ -106,6 +109,9 @@ class BookInfoHtmlBridge(
 
     @JavascriptInterface
     fun changeSource() = post { handler.changeSource() }
+
+    @JavascriptInterface
+    fun openSourceEdit() = post { handler.openSourceEdit() }
 
     @JavascriptInterface
     fun openToc() = post { handler.openToc() }

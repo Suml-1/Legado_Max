@@ -356,6 +356,8 @@
   bind('btnRead', bridge('startRead'));
   $('name').addEventListener('click', bridge('searchName'));
   $('author').addEventListener('click', bridge('searchAuthor'));
+  // 点击来源名跳转书源编辑页（与组件模板行为一致）
+  $('sourceName').addEventListener('click', bridge('openSourceEdit'));
 
   var pressTimer = null;
   $('cover').addEventListener('touchstart', function () {

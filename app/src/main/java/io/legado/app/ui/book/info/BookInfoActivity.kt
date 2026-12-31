@@ -301,6 +301,10 @@ class BookInfoActivity :
             if (active()) screenActions.onChangeSourceClick()
         }
 
+        override fun openSourceEdit() {
+            if (active()) screenActions.onOriginClick()
+        }
+
         override fun openToc() {
             if (active()) screenActions.onOpenTocClick()
         }
