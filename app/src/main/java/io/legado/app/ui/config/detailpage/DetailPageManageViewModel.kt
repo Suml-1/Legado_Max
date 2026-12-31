@@ -12,16 +12,13 @@ import io.legado.app.help.config.isHtmlContentBlank
 import io.legado.app.help.config.normalized
 import io.legado.app.utils.GSON
 import io.legado.app.utils.externalFiles
-import io.legado.app.utils.fromJsonArrayOrObject
 import io.legado.app.utils.getFile
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.withContext
 import java.io.File
 import splitties.init.appCtx
 
@@ -171,7 +168,7 @@ class DetailPageManageViewModel(application: Application) : BaseViewModel(applic
                 val json = GSON.toJson(materializeForExport(template))
                 val dir = appCtx.externalFiles.getFile("detailPageExports").apply { mkdirs() }
                 val safeName = template.name.replace(INVALID_FILE_NAME_REGEX, "_")
-                val file = File(dir, "详情页模板_${safeName}.json")
+                val file = File(dir, "详情页模板_$safeName.json")
                 file.writeText(json)
                 file
             }.onSuccess { _events.trySend(DetailPageEvent.ExportTemplate(it)) }
@@ -197,8 +194,9 @@ class DetailPageManageViewModel(application: Application) : BaseViewModel(applic
     fun importTemplates(file: File) {
         execute {
             runCatching {
-                val text = file.readText()
-                val parsed = GSON.fromJsonArrayOrObject<DetailPageTemplate>(text).getOrThrow()
+                // 解析走 Config 的容错逻辑（与磁盘加载一致的逐字段兜底），
+                // 缺省字段的第三方 JSON 不会因 GSON 反射绕过构造器得到 null/0
+                val parsed = DetailPageTemplateConfig.parseImportedTemplates(file.readText())
                 var imported = 0
                 parsed.forEach { raw ->
                     val template = raw.copy(

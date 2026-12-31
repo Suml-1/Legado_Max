@@ -57,6 +57,7 @@ import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.VerticalScrollbar
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
 import io.legado.app.utils.startActivity
+import java.io.File
 
 /** 详情页模板管理页的对外回调。 */
 data class DetailPageManageActions(
@@ -68,7 +69,7 @@ data class DetailPageManageActions(
     /** 请求选择模板 JSON 文件导入 */
     val onImportTemplates: () -> Unit = {},
     /** 导出完成：拿导出文件走 SAF 另存 */
-    val onExportTemplateLaunch: (java.io.File) -> Unit = {},
+    val onExportTemplateLaunch: (File) -> Unit = {},
     /** 分享完成：拿模板 JSON 文本走系统分享 */
     val onShareTemplateText: (String) -> Unit = {},
 )
