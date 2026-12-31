@@ -50,6 +50,7 @@ import io.legado.app.ui.book.explore.compose.ExploreShowListContent
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageTopBarBackground
 import io.legado.app.ui.theme.pageTopBarColors
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.ModernTagBar
 import io.legado.app.ui.widget.components.dialog.AppSearchableChoiceDialog
 import io.legado.app.ui.widget.components.dialog.AppTagGridDialog
@@ -389,7 +390,6 @@ private fun ModernExploreHeader(
         ?: stringResource(R.string.discovery)
     // 对齐旧版书源条目的长按菜单：没有登录地址的书源不显示「登录」
     val hasLoginUrl = currentSource?.hasLoginUrl == true
-    var showMoreMenu by remember { mutableStateOf(false) }
     // 头部行顶替旧版 TitleBar，配色必须继续走 TopBarConfig 统一体系
     val topBarColors = pageTopBarColors()
 
@@ -445,98 +445,87 @@ private fun ModernExploreHeader(
                 )
             }
         }
-        Box {
-            IconButton(onClick = { showMoreMenu = true }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_more_vert),
-                    contentDescription = stringResource(R.string.more),
-                    tint = topBarColors.contentColor,
+        AppTopBarActionMenu(
+            iconTint = topBarColors.contentColor,
+        ) { closeMenu ->
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.menu_page, controller.currentPage)) },
+                onClick = {
+                    closeMenu()
+                    actions.onPagePick(controller.currentPage) { controller.skipPageTo(it) }
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.refresh)) },
+                onClick = {
+                    closeMenu()
+                    onRefreshSource()
+                },
+            )
+            if (hasLoginUrl) {
+                DropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.login)) },
+                    onClick = {
+                        closeMenu()
+                        onLogin()
+                    },
                 )
             }
-            DropdownMenu(
-                modifier = Modifier.eInkGrayscale(),
-                expanded = showMoreMenu,
-                onDismissRequest = { showMoreMenu = false },
-            ) {
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.add_all_to_shelf)) },
+                onClick = {
+                    closeMenu()
+                    actions.onAddAllToShelfClick()
+                },
+            )
+            DropdownMenuItem(
+                text = {
+                    val modeName = when (controller.layoutMode) {
+                        EXPLORE_LAYOUT_GRID -> stringResource(R.string.switch_layout_grid)
+                        EXPLORE_LAYOUT_WATERFALL -> stringResource(R.string.switch_layout_waterfall)
+                        else -> stringResource(R.string.switch_layout_list)
+                    }
+                    Text(text = stringResource(R.string.switch_layout_current, modeName))
+                },
+                onClick = {
+                    closeMenu()
+                    controller.switchLayout()
+                },
+            )
+            // 列表布局没有列数概念，不显示选列入口
+            if (controller.layoutMode != EXPLORE_LAYOUT_LIST) {
                 DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.menu_page, controller.currentPage)) },
+                    text = { Text(text = stringResource(R.string.select_column_count)) },
                     onClick = {
-                        showMoreMenu = false
-                        actions.onPagePick(controller.currentPage) { controller.skipPageTo(it) }
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.refresh)) },
-                    onClick = {
-                        showMoreMenu = false
-                        onRefreshSource()
-                    },
-                )
-                if (hasLoginUrl) {
-                    DropdownMenuItem(
-                        text = { Text(text = stringResource(R.string.login)) },
-                        onClick = {
-                            showMoreMenu = false
-                            onLogin()
-                        },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.add_all_to_shelf)) },
-                    onClick = {
-                        showMoreMenu = false
-                        actions.onAddAllToShelfClick()
-                    },
-                )
-                DropdownMenuItem(
-                    text = {
-                        val modeName = when (controller.layoutMode) {
-                            EXPLORE_LAYOUT_GRID -> stringResource(R.string.switch_layout_grid)
-                            EXPLORE_LAYOUT_WATERFALL -> stringResource(R.string.switch_layout_waterfall)
-                            else -> stringResource(R.string.switch_layout_list)
+                        closeMenu()
+                        actions.onColumnPick(controller.effectiveColumnCount()) {
+                            controller.selectColumnCount(it)
                         }
-                        Text(text = stringResource(R.string.switch_layout_current, modeName))
-                    },
-                    onClick = {
-                        showMoreMenu = false
-                        controller.switchLayout()
-                    },
-                )
-                // 列表布局没有列数概念，不显示选列入口
-                if (controller.layoutMode != EXPLORE_LAYOUT_LIST) {
-                    DropdownMenuItem(
-                        text = { Text(text = stringResource(R.string.select_column_count)) },
-                        onClick = {
-                            showMoreMenu = false
-                            actions.onColumnPick(controller.effectiveColumnCount()) {
-                                controller.selectColumnCount(it)
-                            }
-                        },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.explore_block_rule)) },
-                    onClick = {
-                        showMoreMenu = false
-                        actions.onShowBlockRuleClick()
-                    },
-                )
-                // 与旧版长按书源菜单里的「编辑」同一动作，作用于当前选中的书源
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.edit)) },
-                    onClick = {
-                        showMoreMenu = false
-                        onEditSource()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.switch_to_old_explore)) },
-                    onClick = {
-                        showMoreMenu = false
-                        onSwitchLegacy()
                     },
                 )
             }
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.explore_block_rule)) },
+                onClick = {
+                    closeMenu()
+                    actions.onShowBlockRuleClick()
+                },
+            )
+            // 与旧版长按书源菜单里的「编辑」同一动作，作用于当前选中的书源
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.edit)) },
+                onClick = {
+                    closeMenu()
+                    onEditSource()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(text = stringResource(R.string.switch_to_old_explore)) },
+                onClick = {
+                    closeMenu()
+                    onSwitchLegacy()
+                },
+            )
         }
     }
 }

@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +24,7 @@ import io.legado.app.R
 import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.composePanelShape
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 
 /**
  * 「更多」菜单中的一项。
@@ -100,20 +99,16 @@ fun ConfigActionIconMenu(
     items: List<ConfigMenuItem>,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    IconButton(onClick = { expanded = true }, modifier = modifier) {
-        Icon(imageVector = icon, contentDescription = contentDescription)
-    }
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = { expanded = false },
-        modifier = Modifier.eInkGrayscale(),
-    ) {
+    AppTopBarActionMenu(
+        modifier = modifier,
+        icon = icon,
+        contentDescription = contentDescription,
+    ) { closeMenu ->
         items.forEach { item ->
             DropdownMenuItem(
                 text = { Text(item.text) },
                 onClick = {
-                    expanded = false
+                    closeMenu()
                     item.onClick()
                 },
             )

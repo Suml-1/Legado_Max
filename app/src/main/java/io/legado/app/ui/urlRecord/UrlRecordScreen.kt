@@ -53,6 +53,7 @@ import io.legado.app.R
 import io.legado.app.data.entities.UrlRecord
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageCardContainerColor
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
@@ -79,7 +80,6 @@ fun UrlRecordScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showFilterPanel by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf<Int?>(null) }
-    var showMenu by remember { mutableStateOf(false) }
     var selectedRecord by remember { mutableStateOf<UrlRecord?>(null) }
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -144,89 +144,79 @@ fun UrlRecordScreen(
                             Icon(Icons.Default.FilterList, contentDescription = stringResource(R.string.filter))
                         }
                     }
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more))
-                        }
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("开启URL记录")
-                                        Spacer(Modifier.weight(1f))
-                                        if (isRecordEnabled) {
-                                            Icon(
-                                                Icons.Default.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                            )
-                                        }
+                    AppTopBarActionMenu { closeMenu ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("开启URL记录")
+                                    Spacer(Modifier.weight(1f))
+                                    if (isRecordEnabled) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
                                     }
-                                },
-                                onClick = {
-                                    val newEnabled = !isRecordEnabled
-                                    viewModel.setRecordUrl(newEnabled)
-                                    Toast.makeText(
-                                        context,
-                                        if (newEnabled) "已开启URL记录" else "已关闭URL记录",
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        if (isRecordEnabled) {
-                                            Icons.Default.ToggleOn
-                                        } else {
-                                            Icons.Default.ToggleOff
-                                        },
-                                        contentDescription = null,
-                                    )
-                                },
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("清除7天前的记录") },
-                                onClick = {
-                                    showClearDialog = 7
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.DeleteSweep, contentDescription = null)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("清除30天前的记录") },
-                                onClick = {
-                                    showClearDialog = 30
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.DeleteSweep, contentDescription = null)
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Text("清除所有记录", color = MaterialTheme.colorScheme.error)
-                                },
-                                onClick = {
-                                    showClearDialog = 0
-                                    showMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.DeleteForever,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
-                                },
-                            )
-                        }
+                                }
+                            },
+                            onClick = {
+                                val newEnabled = !isRecordEnabled
+                                viewModel.setRecordUrl(newEnabled)
+                                Toast.makeText(
+                                    context,
+                                    if (newEnabled) "已开启URL记录" else "已关闭URL记录",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                closeMenu()
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (isRecordEnabled) {
+                                        Icons.Default.ToggleOn
+                                    } else {
+                                        Icons.Default.ToggleOff
+                                    },
+                                    contentDescription = null,
+                                )
+                            },
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("清除7天前的记录") },
+                            onClick = {
+                                showClearDialog = 7
+                                closeMenu()
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Default.DeleteSweep, contentDescription = null)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("清除30天前的记录") },
+                            onClick = {
+                                showClearDialog = 30
+                                closeMenu()
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Default.DeleteSweep, contentDescription = null)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text("清除所有记录", color = MaterialTheme.colorScheme.error)
+                            },
+                            onClick = {
+                                showClearDialog = 0
+                                closeMenu()
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.DeleteForever,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                        )
                     }
                 },
             )

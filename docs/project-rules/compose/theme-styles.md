@@ -1,7 +1,7 @@
 # Compose UI 规范 — 主题与样式
 
 > 原 `UI-ARCHITECTURE.md`（2026-08-19）拆分产物：§7，章节编号沿用原编号，跨文件引用按「文件名 §编号」格式书写。生效范围、执行方式、老代码策略等通用约定见 [README.md](./README.md)。
-> **最后更新**：2026-12-27
+> **最后更新**：2026-12-31
 
 ---
 
@@ -209,6 +209,12 @@ TopAppBar(
 - **连体顶栏**（`showBackground = false`，外层 `Column(pageTopBarBackground)` 承载背景，如 `DownloadManageScreen` / `FileManageScreen`）**同样**遵守本口径。
 - **View 体系**新页面继续使用 `TitleBar`（默认单行 56dp），**禁止**逐页覆写 `android:layout_height` 或改 `?attr/actionBarSize` 制造第三种高度；View 侧已有双标题的 `TitleBar`（Toolbar 双标题自然增高）同样保留现状。
 - **Dialog / 浮层顶栏**（§7.7.2）按浮层尺寸自行适配，不与页面级顶栏强行等高。
+
+#### 7.7.7 Compose 顶栏溢出菜单
+
+- 页面顶栏的「更多」按钮和下拉弹层统一使用 [`AppTopBarActionMenu`](../../../app/src/main/java/io/legado/app/ui/widget/components/AppTopBarActionMenu.kt)。按钮默认用三点图标，在 `AppPageTopBar` 内继承顶栏内容色；自定义顶栏传入 `pageTopBarColors().contentColor`。
+- 弹层统一使用页面主题的 `surfaceContainer`、`composePanelShape()` 和 `AppDimens.topBarMenuShadowElevation`，墨水屏模式下关闭阴影，独立窗口的灰阶处理由组件负责。页面只提供菜单项、点击动作及勾选或危险操作等语义，不单独覆盖弹层外观。
+- 同一按钮打开的子菜单用 `AppTopBarMenuPopup` 复用弹层样式，和按钮放在同一个 `Box` 内。列表行、卡片菜单、弹窗内菜单和 View 菜单不强制套用顶栏组件。
 
 ### 7.8 主题切换与页面重建
 

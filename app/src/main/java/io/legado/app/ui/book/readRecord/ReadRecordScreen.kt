@@ -42,6 +42,7 @@ import io.legado.app.ui.book.readRecord.components.HeatmapCalendarBottomSheet
 import io.legado.app.ui.book.readRecord.components.HeatmapMode
 import io.legado.app.ui.book.readRecord.components.SummaryCard
 import io.legado.app.ui.theme.AppDimens
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
@@ -74,7 +75,6 @@ fun ReadRecordScreen(
     val enableReadRecord by viewModel.enableReadRecord.collectAsState()
     var showSearch by remember { mutableStateOf(false) }
     var showCalendar by remember { mutableStateOf(false) }
-    var showOverflowMenu by remember { mutableStateOf(false) }
     var heatmapMode by remember { mutableStateOf(HeatmapMode.TIME) }
     val listState = rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -262,50 +262,43 @@ fun ReadRecordScreen(
                                 contentDescription = stringResource(R.string.rr_switch_view),
                             )
                         }
-                        Box {
-                            IconButton(onClick = { showOverflowMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_menu))
-                            }
-                            DropdownMenu(
-                                modifier = Modifier.eInkGrayscale(),
-                                expanded = showOverflowMenu,
-                                onDismissRequest = { showOverflowMenu = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(if (enableReadRecord) stringResource(R.string.rr_close_record) else stringResource(R.string.rr_open_record))
-                                    },
-                                    onClick = {
-                                        viewModel.setEnableReadRecord(!enableReadRecord)
-                                        showOverflowMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = if (enableReadRecord) {
-                                                Icons.Default.VisibilityOff
-                                            } else {
-                                                Icons.Default.Visibility
-                                            },
-                                            contentDescription = null,
-                                        )
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(stringResource(R.string.rr_merge_all_same_name))
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        showMergeAllDialog = true
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.MergeType,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                )
-                            }
+                        AppTopBarActionMenu(
+                            contentDescription = stringResource(R.string.more_menu),
+                        ) { closeMenu ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(if (enableReadRecord) stringResource(R.string.rr_close_record) else stringResource(R.string.rr_open_record))
+                                },
+                                onClick = {
+                                    viewModel.setEnableReadRecord(!enableReadRecord)
+                                    closeMenu()
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (enableReadRecord) {
+                                            Icons.Default.VisibilityOff
+                                        } else {
+                                            Icons.Default.Visibility
+                                        },
+                                        contentDescription = null,
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(R.string.rr_merge_all_same_name))
+                                },
+                                onClick = {
+                                    closeMenu()
+                                    showMergeAllDialog = true
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.MergeType,
+                                        contentDescription = null,
+                                    )
+                                },
+                            )
                         }
                     },
                 )
