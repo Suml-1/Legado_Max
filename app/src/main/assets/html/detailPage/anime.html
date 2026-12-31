@@ -417,6 +417,33 @@
     if (!introText) box.classList.add('empty');
   }
 
+  // 作者其他作品长按 → 弹出书籍详细信息（与组件模板长按行为一致）
+  var workLongPressed = false;
+  var workPressTimer = null;
+  var worksListBox = $('worksList');
+  if (worksListBox) {
+    worksListBox.addEventListener('touchstart', function (e) {
+      workLongPressed = false;
+      var t = e.target;
+      while (t && t !== worksListBox && !(t.classList && t.classList.contains('work-item'))) {
+        t = t.parentNode;
+      }
+      if (!t || t === worksListBox || !(t.classList && t.classList.contains('work-item'))) return;
+      var idx = -1;
+      var children = worksListBox.children;
+      for (var i = 0; i < children.length; i++) { if (children[i] === t) { idx = i; break; } }
+      if (idx < 0) return;
+      workPressTimer = setTimeout(function () {
+        workPressTimer = null;
+        workLongPressed = true;
+        try { window.AppBookInfo.longPressAuthorWork(idx); } catch (err) {}
+      }, 600);
+    });
+    ['touchend', 'touchmove', 'touchcancel'].forEach(function (ev) {
+      worksListBox.addEventListener(ev, function () { clearTimeout(workPressTimer); });
+    });
+  }
+
   function workStateText(state) {
     if (state === 'loading') return '正在搜索作者其他作品…';
     if (state === 'empty') return '暂未找到作者其他作品';
@@ -444,6 +471,7 @@
       var item = document.createElement('div');
       item.className = 'work-item';
       item.addEventListener('click', function () {
+        if (workLongPressed) { workLongPressed = false; return; }
         try { window.AppBookInfo.openAuthorWork(i); } catch (e) {}
       });
       var cover = (w.coverUrl && /^https?:/i.test(w.coverUrl)) ? w.coverUrl : '';

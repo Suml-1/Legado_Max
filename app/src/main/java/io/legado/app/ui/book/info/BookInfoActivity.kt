@@ -355,6 +355,15 @@ class BookInfoActivity :
             }
         }
 
+        override fun longPressAuthorWork(index: Int) {
+            if (!active()) return
+            val state = viewModel.authorOtherWorksData.value
+            val books = (state as? BookInfoViewModel.AuthorOtherWorksState.Success)?.books ?: return
+            val work = books.getOrNull(index) ?: return
+            // 与搜索列表长按行为一致：弹出书籍详细信息底部弹窗
+            onBookLongClick(work)
+        }
+
         override fun onButtonClick(name: String, click: String) {
             if (active()) viewModel.onButtonClick(this@BookInfoActivity, name, click)
         }

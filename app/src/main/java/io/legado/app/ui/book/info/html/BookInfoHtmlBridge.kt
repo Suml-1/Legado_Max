@@ -56,6 +56,12 @@ interface BookInfoHtmlPageHandler {
     fun openAuthorWork(index: Int)
 
     /**
+     * 长按作者其他作品中的第 [index] 本（index 对应 window.bookData.authorWorks 下标），
+     * 弹出与组件模板长按一致的书籍详细信息底部弹窗。
+     */
+    fun longPressAuthorWork(index: Int)
+
+    /**
      * 通用按钮转发：路由到 viewModel.onButtonClick 与 SourceCallBack，
      * 供模板实现书源自定义按钮等扩展交互。
      */
@@ -133,6 +139,9 @@ class BookInfoHtmlBridge(
 
     @JavascriptInterface
     fun openAuthorWork(index: Int) = post { handler.openAuthorWork(index) }
+
+    @JavascriptInterface
+    fun longPressAuthorWork(index: Int) = post { handler.longPressAuthorWork(index) }
 
     @JavascriptInterface
     fun onButtonClick(name: String?, click: String?) = post {

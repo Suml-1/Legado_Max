@@ -102,6 +102,7 @@
 | `AppBookInfo.refresh()` | 刷新书籍信息 |
 | `AppBookInfo.searchAuthorWorks()` | 搜索作者其他作品（结果经 `onBookDataChanged` 更新 `authorWorks`） |
 | `AppBookInfo.openAuthorWork(index)` | 打开 `bookData.authorWorks[index]` 对应书籍的详情页 |
+| `AppBookInfo.longPressAuthorWork(index)` | 长按 `bookData.authorWorks[index]` 对应条目时调用，弹出书籍详细信息底部弹窗（与组件模板长按一致） |
 | `AppBookInfo.openMenu()` | 弹出原生顶部菜单（分享/编辑/缓存等） |
 | `AppBookInfo.onButtonClick(name, click)` | 转发书源自定义按钮回调 |
 | `AppBookInfo.toast(msg)` | 显示系统 Toast |
