@@ -282,12 +282,67 @@ class BookInfoHtmlRenderer(
 
     // ── 装配实现 ─────────────────────────────────────────────
 
-    /** 整页装配：占位符替换 → CSS 变量注入 → bookData 注入（顺序无关，均为文本操作） */
+    /**
+     * 整页装配：占位符替换 → CSS 变量注入 → 简介按钮支持注入 → bookData 注入
+     * （顺序无关，均为文本操作）。
+     */
     private fun assemblePage(rawHtml: String, bookData: JSONObject): String {
         var html = replacePlaceholders(rawHtml, bookData)
         html = injectToHead(html, buildThemeCss())
         html = injectToHead(html, buildDataScript(bookData))
+        html = injectToHead(html, buildIntroButtonSupport())
         return html
+    }
+
+    /**
+     * 简介 `<button>名称@onclick:回调</button>` 按钮的统一支持。
+     *
+     * 组件模板经 TextViewTagHandler 把该写法渲染成带底色的可点击按钮，HTML 模板
+     * 里同样的简介由 WebView 按原生 `<button>` 展示，按钮文本会带着原始伪协议
+     * （如「查看评论@onclick:showCom()」）且点击无响应——这里注入一段与所有模板
+     * 解耦的 CSS + JS：把含 `@onclick:` 的 button 元素替换为样式化元素（配色取
+     * 注入的主题变量，与组件模板观感对齐），点击经 `AppBookInfo.onButtonClick`
+     * 走与组件模板相同的书源回调；MutationObserver 兜住模板动态重渲染的简介。
+     */
+    private fun buildIntroButtonSupport(): String {
+        val css = "<style id=\"app-intro-btn-style\">" +
+            ".app-intro-btn{display:inline-block;margin:6px 8px 6px 0;padding:5px 14px;" +
+            "border-radius:8px;background:var(--app-accent,#7c4dff);" +
+            "color:var(--app-intro-btn-text,#fff);" +
+            "font-size:.92em;font-weight:700;line-height:1.5;cursor:pointer;" +
+            "-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;" +
+            "vertical-align:middle;}</style>"
+        val js = "<script id=\"app-intro-btn-script\">" +
+            "(function(){" +
+            "var SPLIT='@onclick:';" +
+            "function accentText(){" +
+            "try{var c=(getComputedStyle(document.documentElement).getPropertyValue('--app-accent')||'').trim();" +
+            "var m=/^#([0-9a-fA-F]{6})$/.exec(c);if(!m)return '#fff';" +
+            "var v=parseInt(m[1],16);var r=(v>>16)&255,g=(v>>8)&255,b=v&255;" +
+            "return (r*299+g*587+b*114)/1000>=160?'#000':'#fff';}catch(e){return '#fff';}}" +
+            "function toBtn(el){" +
+            "var label=el.textContent||'';var i=label.indexOf(SPLIT);if(i<0)return;" +
+            "var s=document.createElement('span');s.className='app-intro-btn';" +
+            "s.textContent=label.substring(0,i).trim();" +
+            "var click=label.substring(i+SPLIT.length).trim();" +
+            "if(click)s.setAttribute('data-app-click',click);" +
+            "el.parentNode.replaceChild(s,el);}" +
+            "function scan(root){if(!root||!root.querySelectorAll)return;" +
+            "var list=root.querySelectorAll('button');for(var i=0;i<list.length;i++)toBtn(list[i]);}" +
+            "document.addEventListener('click',function(e){" +
+            "var t=e.target;while(t&&t!==document.body){if(t.classList&&t.classList.contains('app-intro-btn'))break;t=t.parentNode;}" +
+            "if(t&&t!==document.body){var click=t.getAttribute('data-app-click')||'';" +
+            "var name=(t.textContent||'').trim();" +
+            "try{if(window.AppBookInfo)window.AppBookInfo.onButtonClick(name,click);}catch(err){}}},true);" +
+            "function start(){scan(document);" +
+            "try{document.documentElement.style.setProperty('--app-intro-btn-text',accentText());}catch(e){}" +
+            "try{new MutationObserver(function(muts){" +
+            "for(var i=0;i<muts.length;i++){var added=muts[i].addedNodes;" +
+            "for(var j=0;j<added.length;j++){var n=added[j];if(n.nodeType===1){toBtn(n);scan(n);}}}" +
+            "}).observe(document.body,{childList:true,subtree:true});}catch(e){}}" +
+            "if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',start);}" +
+            "else{start();}})();</script>"
+        return css + js
     }
 
     /**
