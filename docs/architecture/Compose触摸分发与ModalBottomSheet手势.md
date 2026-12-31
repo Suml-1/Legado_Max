@@ -219,6 +219,8 @@ override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScr
 
 效果：sheet 手势保持默认开启，拖拽手柄可正常上下拖动（展开 / 收起 / 关闭），而网页区域滑动只滚网页、不带动 sheet。适用边界：`enableContentScroll = false`，sheet 内容只有 WebView 与加载态 Text / ProgressIndicator，无 Compose nestedScroll 来源；若内容加入 `verticalScroll` / `LazyColumn`，需回到规范 §2.3 重新评估。此前"关闭整块 sheet 手势 + 拖动条改点击关闭"的方案已废弃——它牺牲了手柄拖动能力。
 
+补充（2026-12-31，模拟器实测）：仅保留手势还不够，**内容高度必须在打开动画期间保持稳定**。最初加载态用 200dp 占位、加载完成后 WebView 变为 0.82 屏高，锚点突变使 Material3 1.4.0 内部 `AnchoredDraggableState.currentValue` 停在 `Hidden`（`anchoredDrag` 只在 offset 距最近锚点 0.5px 内才写入 `currentValue`），`anchoredDraggable(enabled = gesturesEnabled && currentValue != Hidden)` 因此禁用整块拖动，拖动条和标题区上下拖都无反应；点一下拖动条会走 `show()` 动画到新锚点，之后拖拽才恢复。修复方式是让加载/失败态占位与 WebView 同高（`RssPreviewSheet` 的 `previewHeight`），使锚点从第一帧就固定。
+
 ## 7. 升级复核点
 
 BOM 升级后重查三处：① `AndroidViewHolder.requestDisallowInterceptTouchEvent` 是否仍转发；② `BottomSheet.kt` 的 `Surface` modifier 链是否仍是 `nestedScroll + anchoredDraggable`；③ `SheetDefaults.kt` 的 connection 是否仍直接 `dispatchRawDelta`。任一变化需同步更新本文与规范文件。

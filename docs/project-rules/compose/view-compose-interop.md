@@ -28,6 +28,8 @@ sheet 的 `ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection` 直接 `an
 
 sheet 内容仅为 WebView（或加载态 Text / ProgressIndicator）、**无 Compose `verticalScroll` / `LazyColumn` 等 nestedScroll 来源**时，按规则 2.1 在 WebView 上做 disallow intercept，保持 `sheetGesturesEnabled` 默认 `true`——这样拖拽手柄可正常上下拖动，网页滚动也不会带动 sheet。订阅源调试四个预览即采用此方案，见 `RssPreviewWebView` 的 `AndroidView`。
 
+**sheet 内容高度在开场期间必须稳定**：加载态占位要与最终内容（WebView）同高，避免 `show()` 动画/展开过程中锚点变化——Material3 1.4 的 `anchoredDraggable` 以 `state.currentValue != Hidden` 为启用条件，锚点突变后 `SheetState.currentValue` 可能停在 `Hidden`，整块弹窗的拖拽（含拖动条）会失效，且只能通过调用 `show()` 恢复。订阅源预览的加载/失败占位因此与 WebView 同高（`RssPreviewSheet` 的 `previewHeight`）。
+
 仅当 sheet 内容含不可控的 Compose 可滚动组件（nestedScroll 旁路无法靠 pointer 消费挡住）且不需要拖拽手柄时，才退而关闭手势（`sheetGesturesEnabled = false`，`AppModalBottomSheet` 已透传该参数）；此时须把拖动条改为可点击关闭，避免用户无法收起面板。
 
 ### 2.4 `NestedScrollInteropConnection` 只用于 View 父 + Compose 子

@@ -15,6 +15,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.legado.app.R
 import io.legado.app.constant.AppConst
@@ -100,6 +102,11 @@ fun RssPreviewSheet(
 ) {
     val context = LocalContext.current
     val activity = context as? AppCompatActivity
+    // 加载态 / 失败态与 WebView 必须同高：若加载完成时内容高度突变，锚点会在 show() 动画期间变化，
+    // Material3 SheetState.currentValue 会停在 Hidden，导致整个弹窗的拖拽手势被禁用（拖不动）。
+    val previewHeight = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.height.toDp() * AppDimens.RSS_PREVIEW_WEB_HEIGHT_RATIO
+    }
     val result by produceState<RssPreviewLoadResult?>(initialValue = null, key1 = state) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -132,22 +139,32 @@ fun RssPreviewSheet(
             null -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(AppDimens.rssPreviewLoadingHeight),
+                    .height(previewHeight),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 CircularProgressIndicator()
             }
 
-            RssPreviewLoadResult.Failed -> Text(
-                text = stringResource(R.string.unknown_error),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
+            RssPreviewLoadResult.Failed -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(previewHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.unknown_error),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
 
             is RssPreviewLoadResult.Success -> RssPreviewWebView(
                 result = loadResult,
                 activity = activity,
                 onDismiss = onDismiss,
+                height = previewHeight,
             )
         }
     }
@@ -158,10 +175,8 @@ private fun RssPreviewWebView(
     result: RssPreviewLoadResult.Success,
     activity: AppCompatActivity?,
     onDismiss: () -> Unit,
+    height: Dp,
 ) {
-    val height = with(LocalDensity.current) {
-        LocalWindowInfo.current.containerSize.height.toDp() * AppDimens.RSS_PREVIEW_WEB_HEIGHT_RATIO
-    }
     key(result) {
         AndroidView(
             modifier = Modifier

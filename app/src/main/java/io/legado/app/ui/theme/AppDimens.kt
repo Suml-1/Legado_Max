@@ -566,7 +566,4 @@ object AppDimens {
 
     /** 预览 WebView 占容器高度的比例（底部留出标题栏与拖动条空间） */
     const val RSS_PREVIEW_WEB_HEIGHT_RATIO = 0.82f
-
-    /** 预览加载中占位高度 */
-    val rssPreviewLoadingHeight: Dp = 200.dp
 }
