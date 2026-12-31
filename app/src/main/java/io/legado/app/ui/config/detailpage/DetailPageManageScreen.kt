@@ -62,8 +62,15 @@ import io.legado.app.utils.startActivity
 data class DetailPageManageActions(
     val onBackClick: () -> Unit = {},
     val onToast: (Int) -> Unit = {},
+    val onToastArgs: (Int, List<Any>) -> Unit = { _, _ -> },
     val onToastMsg: (String) -> Unit = {},
     val onHelp: () -> Unit = {},
+    /** 请求选择模板 JSON 文件导入 */
+    val onImportTemplates: () -> Unit = {},
+    /** 导出完成：拿导出文件走 SAF 另存 */
+    val onExportTemplateLaunch: (java.io.File) -> Unit = {},
+    /** 分享完成：拿模板 JSON 文本走系统分享 */
+    val onShareTemplateText: (String) -> Unit = {},
 )
 
 /**
@@ -131,10 +138,17 @@ fun DetailPageManageScreen(
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.events.collect { event ->
                 when (event) {
-                    is DetailPageEvent.Toast -> actions.onToast(event.resId)
+                    is DetailPageEvent.Toast ->
+                        if (event.args.isEmpty()) {
+                            actions.onToast(event.resId)
+                        } else {
+                            actions.onToastArgs(event.resId, event.args)
+                        }
                     is DetailPageEvent.ToastMsg -> actions.onToastMsg(event.msg)
                     is DetailPageEvent.ExitMultiSelect -> state.exitMultiSelect()
                     is DetailPageEvent.Preview -> openPreview(event)
+                    is DetailPageEvent.ExportTemplate -> actions.onExportTemplateLaunch(event.file)
+                    is DetailPageEvent.ShareTemplate -> actions.onShareTemplateText(event.json)
                 }
             }
         }
@@ -154,6 +168,10 @@ fun DetailPageManageScreen(
                 icon = Icons.Default.MoreVert,
                 contentDescription = stringResource(R.string.more),
                 items = listOf(
+                    ConfigMenuItem(
+                        text = stringResource(R.string.import_str),
+                        onClick = actions.onImportTemplates,
+                    ),
                     ConfigMenuItem(
                         text = stringResource(R.string.help),
                         onClick = actions.onHelp,
@@ -195,6 +213,8 @@ fun DetailPageManageScreen(
             },
             onDuplicate = { pendingDuplicate = it },
             onDelete = { pendingDelete = listOf(it) },
+            onExport = viewModel::exportTemplate,
+            onShare = viewModel::shareTemplate,
             onLongClick = { state.enterMultiSelect(it.id) },
             onToggleSelect = { state.toggleSelection(it.id) },
         )
@@ -271,6 +291,8 @@ private fun TemplateList(
     onEdit: (DetailPageTemplate) -> Unit,
     onDuplicate: (DetailPageTemplate) -> Unit,
     onDelete: (DetailPageTemplate) -> Unit,
+    onExport: (DetailPageTemplate) -> Unit,
+    onShare: (DetailPageTemplate) -> Unit,
     onLongClick: (DetailPageTemplate) -> Unit,
     onToggleSelect: (DetailPageTemplate) -> Unit,
 ) {
@@ -291,6 +313,8 @@ private fun TemplateList(
                 onEdit = { onEdit(item) },
                 onDuplicate = { onDuplicate(item) },
                 onDelete = { onDelete(item) },
+                onExport = { onExport(item) },
+                onShare = { onShare(item) },
                 onLongClick = { onLongClick(item) },
                 onToggleSelect = { onToggleSelect(item) },
             )
@@ -312,6 +336,8 @@ private fun TemplateCard(
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    onExport: () -> Unit,
+    onShare: () -> Unit,
     onLongClick: () -> Unit,
     onToggleSelect: () -> Unit,
 ) {
@@ -364,6 +390,8 @@ private fun TemplateCard(
                         add(ConfigMenuItem(stringResource(R.string.edit), onEdit))
                     }
                     add(ConfigMenuItem(stringResource(R.string.copy), onDuplicate))
+                    add(ConfigMenuItem(stringResource(R.string.export_str), onExport))
+                    add(ConfigMenuItem(stringResource(R.string.share), onShare))
                     if (!isBuiltin && !isCurrent) {
                         add(ConfigMenuItem(stringResource(R.string.delete), onDelete))
                     }

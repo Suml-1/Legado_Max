@@ -2409,6 +2409,7 @@
     <string name="detail_template_name">模板名称</string>
     <string name="detail_template_name_taken">已存在同名模板</string>
     <string name="detail_template_delete_builtin_only">所选模板均为内置模板，不可删除</string>
+    <string name="detail_template_import_count">成功导入 %1$d 个详情页模板</string>
     <string name="detail_template_copy_name">%1$s 副本</string>
     <string name="detail_section_cover">封面</string>
     <string name="detail_section_name">书名</string>

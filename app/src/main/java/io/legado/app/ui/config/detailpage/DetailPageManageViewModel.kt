@@ -7,13 +7,23 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.help.config.DetailPageTemplate
 import io.legado.app.help.config.DetailPageTemplateConfig
+import io.legado.app.help.config.DetailTemplateType
+import io.legado.app.help.config.isHtmlContentBlank
 import io.legado.app.help.config.normalized
+import io.legado.app.utils.GSON
+import io.legado.app.utils.externalFiles
+import io.legado.app.utils.fromJsonArrayOrObject
+import io.legado.app.utils.getFile
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.withContext
+import java.io.File
+import splitties.init.appCtx
 
 /**
  * 详情页模板管理的数据层。
@@ -24,6 +34,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * 事件驱动，不经过本类。
  */
 class DetailPageManageViewModel(application: Application) : BaseViewModel(application) {
+
+    companion object {
+        /** 导出文件名清洗：Windows/Android 文件名非法字符统一替换为下划线 */
+        private val INVALID_FILE_NAME_REGEX = Regex("[\\\\/:*?\"<>|]")
+    }
 
     private val _items = MutableStateFlow<List<DetailPageTemplate>>(emptyList())
     val items: StateFlow<List<DetailPageTemplate>> = _items.asStateFlow()
@@ -146,6 +161,95 @@ class DetailPageManageViewModel(application: Application) : BaseViewModel(applic
         }
     }
 
+    /**
+     * 导出模板：序列化为 JSON 文件（内置 HTML 模板先物化 assets 文档），
+     * 文件经 [DetailPageEvent.ExportTemplate] 发给界面层走 SAF 另存。
+     */
+    fun exportTemplate(template: DetailPageTemplate) {
+        execute {
+            runCatching {
+                val json = GSON.toJson(materializeForExport(template))
+                val dir = appCtx.externalFiles.getFile("detailPageExports").apply { mkdirs() }
+                val safeName = template.name.replace(INVALID_FILE_NAME_REGEX, "_")
+                val file = File(dir, "详情页模板_${safeName}.json")
+                file.writeText(json)
+                file
+            }.onSuccess { _events.trySend(DetailPageEvent.ExportTemplate(it)) }
+                .onFailure { _events.trySend(DetailPageEvent.ToastMsg(it.localizedMessage.orEmpty())) }
+        }
+    }
+
+    /** 分享模板：与导出同一份 JSON 文本，经系统分享（无分享目标时落剪贴板） */
+    fun shareTemplate(template: DetailPageTemplate) {
+        execute {
+            runCatching { GSON.toJson(materializeForExport(template)) }
+                .onSuccess { _events.trySend(DetailPageEvent.ShareTemplate(it)) }
+                .onFailure { _events.trySend(DetailPageEvent.ToastMsg(it.localizedMessage.orEmpty())) }
+        }
+    }
+
+    /**
+     * 导入模板文件：兼容单个模板对象、模板数组与持久化文件结构 `{templates:[...]}`。
+     *
+     * 导入条目一律转为用户模板：重新生成 id（避免与既有模板冲突）、去掉 assetPath
+     * （外部 assets 引用在本机无意义）、重名时追加序号；HTML 文档为空的条目跳过。
+     */
+    fun importTemplates(file: File) {
+        execute {
+            runCatching {
+                val text = file.readText()
+                val parsed = GSON.fromJsonArrayOrObject<DetailPageTemplate>(text).getOrThrow()
+                var imported = 0
+                parsed.forEach { raw ->
+                    val template = raw.copy(
+                        id = "",
+                        builtin = false,
+                        assetPath = "",
+                    ).normalized()
+                    if (template.isHtmlContentBlank()) return@forEach
+                    val name = uniqueImportName(template.name.ifBlank { template.id })
+                    if (name.isBlank()) return@forEach
+                    DetailPageTemplateConfig.saveOrUpdate(template.copy(name = name))
+                    imported++
+                }
+                imported
+            }.onSuccess { count ->
+                reload()
+                _events.trySend(
+                    if (count > 1) {
+                        DetailPageEvent.Toast(R.string.detail_template_import_count, listOf(count))
+                    } else if (count == 1) {
+                        DetailPageEvent.Toast(R.string.import_success)
+                    } else {
+                        DetailPageEvent.Toast(R.string.import_failed)
+                    },
+                )
+            }.onFailure {
+                _events.trySend(DetailPageEvent.Toast(R.string.import_failed))
+            }
+        }
+    }
+
+    /** 内置 HTML 模板（assetPath 引用）导出/分享前物化 assets 文档到 html 字段 */
+    private suspend fun materializeForExport(template: DetailPageTemplate): DetailPageTemplate {
+        if (template.type != DetailTemplateType.HTML || template.html.isNotBlank()) return template
+        val html = DetailPageTemplateConfig.loadTemplateHtml(template).orEmpty()
+        if (html.isBlank()) {
+            throw IllegalStateException("template html is blank: ${template.name}")
+        }
+        return template.copy(html = html, assetPath = "")
+    }
+
+    /** 导入重名处理：与既有用户模板重名时追加 " (n)" 序号 */
+    private fun uniqueImportName(baseName: String): String {
+        val name = baseName.trim()
+        if (name.isBlank()) return ""
+        if (!DetailPageTemplateConfig.isNameTaken(name)) return name
+        var index = 2
+        while (DetailPageTemplateConfig.isNameTaken("$name ($index)")) index++
+        return "$name ($index)"
+    }
+
     /** 批量删除（多选）；内置模板被静默过滤，删除激活模板时详情页自动回退默认 */
     fun deleteTemplates(templates: List<DetailPageTemplate>) {
         val removable = templates.filter { !it.builtin }
@@ -169,7 +273,7 @@ class DetailPageManageViewModel(application: Application) : BaseViewModel(applic
 
 /** 详情页模板管理的一次性事件。 */
 sealed interface DetailPageEvent {
-    data class Toast(val resId: Int) : DetailPageEvent
+    data class Toast(val resId: Int, val args: List<Any> = emptyList()) : DetailPageEvent
     data class ToastMsg(val msg: String) : DetailPageEvent
 
     /** 请求界面退出多选模式（如所选模板全部为内置模板、无可删项时） */
@@ -177,4 +281,10 @@ sealed interface DetailPageEvent {
 
     /** 启动详情页预览：templateId + 预览用书籍（null 表示书架为空，界面层用示例书兜底） */
     data class Preview(val templateId: String, val book: Book?) : DetailPageEvent
+
+    /** 导出完成：界面层拿文件走 SAF 另存 */
+    data class ExportTemplate(val file: File) : DetailPageEvent
+
+    /** 分享完成：界面层拿 JSON 文本走系统分享 */
+    data class ShareTemplate(val json: String) : DetailPageEvent
 }

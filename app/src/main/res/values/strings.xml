@@ -2425,6 +2425,7 @@
     <string name="detail_template_name">Template name</string>
     <string name="detail_template_name_taken">Template name already exists</string>
     <string name="detail_template_delete_builtin_only">Selected templates are all builtin and cannot be deleted</string>
+    <string name="detail_template_import_count">Imported %1$d detail page templates</string>
     <string name="detail_template_copy_name">%1$s copy</string>
     <string name="detail_section_cover">Cover</string>
     <string name="detail_section_name">Title</string>
