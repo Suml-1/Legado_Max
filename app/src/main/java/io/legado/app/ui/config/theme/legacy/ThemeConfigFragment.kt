@@ -34,6 +34,7 @@ import io.legado.app.ui.config.ConfigActivity
 import io.legado.app.ui.config.ConfigTag
 import io.legado.app.ui.config.ShareNoteTemplateManageActivity
 import io.legado.app.ui.config.bubble.BubbleManageActivity
+import io.legado.app.ui.config.detailpage.DetailPageManageActivity
 import io.legado.app.ui.config.navigationbar.NavigationBarManageActivity
 import io.legado.app.ui.config.topbar.TopBarManageActivity
 import io.legado.app.ui.file.HandleFileContract
@@ -303,6 +304,8 @@ class ThemeConfigFragment :
             "topBarManage" -> startActivity<TopBarManageActivity>()
 
             "bubbleManage" -> startActivity<BubbleManageActivity>()
+
+            "detailPageManage" -> startActivity<DetailPageManageActivity>()
 
             "welcomeStyle" -> startActivity<ConfigActivity> {
                 putExtra("configTag", ConfigTag.WELCOME_CONFIG)

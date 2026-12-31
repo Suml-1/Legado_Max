@@ -72,6 +72,9 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
     private var changeSourceCoroutine: Coroutine<*>? = null
     private var authorOtherWorksBookKey: String? = null
     private var fromAuthorOtherWorks = false
+
+    /** 模板预览模式（BookInfoActivity 传入 previewTemplateId）：仅展示，不触发书源请求 */
+    private var previewMode = false
     val waitDialogData = MutableLiveData<Boolean>()
     val actionLive = MutableLiveData<String>()
     val tocLoading = MutableLiveData<Boolean>()
@@ -82,6 +85,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             hasCustomBtn = false
             bookSource = null
             fromAuthorOtherWorks = intent.getBooleanExtra("fromAuthorOtherWorks", false)
+            previewMode = intent.getStringExtra("previewTemplateId") != null
             val name = intent.getStringExtra("name") ?: ""
             val author = intent.getStringExtra("author") ?: ""
             val bookUrl = intent.getStringExtra("bookUrl") ?: ""
@@ -180,7 +184,7 @@ class BookInfoViewModel(application: Application) : BaseViewModel(application) {
             )
             bookData.postValue(book)
             upCoverByRule(book)
-            if (book.tocUrl.isEmpty() && !book.isLocal) {
+            if (book.tocUrl.isEmpty() && !book.isLocal && !previewMode) {
                 AppLog.putReaderDebug("[TOC] upBook: tocUrl为空, 走loadBookInfo分支")
                 loadBookInfo(book, runPreUpdateJs = inBookshelf)
             } else {
