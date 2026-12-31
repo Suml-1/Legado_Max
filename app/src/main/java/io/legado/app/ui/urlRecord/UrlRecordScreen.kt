@@ -52,7 +52,8 @@ import androidx.compose.ui.res.stringResource
 import io.legado.app.R
 import io.legado.app.data.entities.UrlRecord
 import io.legado.app.ui.theme.AppDimens
-import io.legado.app.ui.theme.pageCardContainerColor
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.AppSearchBar
@@ -69,27 +70,22 @@ fun UrlRecordScreen(
     viewModel: UrlRecordViewModel = viewModel(),
     onBackClick: () -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val domains by viewModel.domains.collectAsState()
-    val sourceNames by viewModel.sourceNames.collectAsState()
-    val methods by viewModel.methods.collectAsState()
-    val recordCount by viewModel.recordCount.collectAsState()
-    val isRecordEnabled by viewModel.isRecordEnabled.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val domains by viewModel.domains.collectAsStateWithLifecycle()
+    val sourceNames by viewModel.sourceNames.collectAsStateWithLifecycle()
+    val methods by viewModel.methods.collectAsStateWithLifecycle()
+    val recordCount by viewModel.recordCount.collectAsStateWithLifecycle()
+    val isRecordEnabled by viewModel.isRecordEnabled.collectAsStateWithLifecycle()
+    val filters by viewModel.filters.state.collectAsStateWithLifecycle()
 
-    var showSearch by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
     var showFilterPanel by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf<Int?>(null) }
     var selectedRecord by remember { mutableStateOf<UrlRecord?>(null) }
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val containerColor = pageCardContainerColor()
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
-
-    LaunchedEffect(searchQuery) {
-        viewModel.setSearchQuery(searchQuery.ifBlank { null })
-    }
 
     if (showClearDialog != null) {
         val days = showClearDialog!!
@@ -131,7 +127,7 @@ fun UrlRecordScreen(
                         Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search))
                     }
                     IconButton(onClick = { showFilterPanel = !showFilterPanel }) {
-                        val hasFilters = viewModel.hasActiveFilters()
+                        val hasFilters = filters.isActive
                         BadgedBox(
                             badge = {
                                 if (hasFilters) {
@@ -232,8 +228,8 @@ fun UrlRecordScreen(
                     horizontal = AppDimens.searchBarHorizontalPadding,
                     vertical = AppDimens.searchBarVerticalPadding,
                 ),
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
+                query = filters.query,
+                onQueryChange = viewModel.filters::setSearchQuery,
                 hint = stringResource(R.string.search_url_record_hint),
                 visible = showSearch,
                 animateVisibility = true,
@@ -241,15 +237,15 @@ fun UrlRecordScreen(
 
             AnimatedVisibility(visible = showFilterPanel) {
                 FilterPanel(
-                    viewModel = viewModel,
+                    actions = viewModel.filters,
+                    filters = filters,
                     domains = domains,
                     sourceNames = sourceNames,
                     methods = methods,
-                    containerColor = containerColor,
                 )
             }
 
-            ActiveFilterChips(viewModel = viewModel)
+            ActiveFilterChips(filters, viewModel.filters)
 
             when (val state = uiState) {
                 is UrlRecordUIState.Loading -> {
@@ -301,7 +297,7 @@ fun UrlRecordScreen(
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = state.message,
+                                text = state.message.ifBlank { stringResource(R.string.unknown_error) },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -376,11 +372,11 @@ private fun getRelativeTime(timestamp: Long): String {
  */
 @Composable
 private fun FilterPanel(
-    viewModel: UrlRecordViewModel,
+    actions: UrlRecordFilterState,
+    filters: UrlRecordFilters,
     domains: List<String>,
     sourceNames: List<String>,
     methods: List<String>,
-    containerColor: Color,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -394,8 +390,8 @@ private fun FilterPanel(
                 FilterSection(
                     title = "域名",
                     items = domains,
-                    selectedItem = viewModel.currentDomain,
-                    onSelect = { viewModel.filterByDomain(it) },
+                    selectedItem = filters.domain,
+                    onSelect = { actions.filterByDomain(it) },
                 )
             }
 
@@ -403,8 +399,8 @@ private fun FilterPanel(
                 FilterSection(
                     title = "来源",
                     items = sourceNames,
-                    selectedItem = viewModel.currentSourceName,
-                    onSelect = { viewModel.filterBySourceName(it) },
+                    selectedItem = filters.sourceName,
+                    onSelect = { actions.filterBySourceName(it) },
                 )
             }
 
@@ -412,8 +408,8 @@ private fun FilterPanel(
                 FilterSection(
                     title = "方法",
                     items = methods,
-                    selectedItem = viewModel.currentMethod,
-                    onSelect = { viewModel.filterByMethod(it) },
+                    selectedItem = filters.method,
+                    onSelect = { actions.filterByMethod(it) },
                 )
             }
 
@@ -427,14 +423,14 @@ private fun FilterPanel(
                     modifier = Modifier.width(50.dp),
                 )
                 FilterChip(
-                    selected = viewModel.currentSuccess == true,
-                    onClick = { viewModel.filterByStatus(if (viewModel.currentSuccess == true) null else true) },
+                    selected = filters.success == true,
+                    onClick = { actions.filterByStatus(if (filters.success == true) null else true) },
                     label = { Text("成功") },
                     modifier = Modifier.padding(end = 4.dp),
                 )
                 FilterChip(
-                    selected = viewModel.currentSuccess == false,
-                    onClick = { viewModel.filterByStatus(if (viewModel.currentSuccess == false) null else false) },
+                    selected = filters.success == false,
+                    onClick = { actions.filterByStatus(if (filters.success == false) null else false) },
                     label = { Text("失败") },
                 )
             }
@@ -500,8 +496,8 @@ private fun FilterSection(
  * 激活的筛选条件标签
  */
 @Composable
-private fun ActiveFilterChips(viewModel: UrlRecordViewModel) {
-    val hasFilters = viewModel.hasActiveFilters()
+private fun ActiveFilterChips(filters: UrlRecordFilters, actions: UrlRecordFilterState) {
+    val hasFilters = filters.isActive
 
     if (hasFilters) {
         Surface(
@@ -514,80 +510,78 @@ private fun ActiveFilterChips(viewModel: UrlRecordViewModel) {
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                viewModel.currentDomain?.let { domain ->
+                filters.domain?.let { domain ->
                     FilterChip(
                         selected = true,
-                        onClick = { viewModel.filterByDomain(null) },
+                        onClick = { actions.filterByDomain(null) },
                         label = { Text("域名: ${domain.take(20)}") },
                         trailingIcon = {
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = "清除",
+                                contentDescription = stringResource(R.string.clear),
                                 modifier = Modifier.size(16.dp),
                             )
                         },
                     )
                 }
-                viewModel.currentSourceName?.let { source ->
+                filters.sourceName?.let { source ->
                     FilterChip(
                         selected = true,
-                        onClick = { viewModel.filterBySourceName(null) },
+                        onClick = { actions.filterBySourceName(null) },
                         label = { Text("来源: ${source.take(15)}") },
                         trailingIcon = {
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = "清除",
+                                contentDescription = stringResource(R.string.clear),
                                 modifier = Modifier.size(16.dp),
                             )
                         },
                     )
                 }
-                viewModel.currentMethod?.let { method ->
+                filters.method?.let { method ->
                     FilterChip(
                         selected = true,
-                        onClick = { viewModel.filterByMethod(null) },
+                        onClick = { actions.filterByMethod(null) },
                         label = { Text("方法: $method") },
                         trailingIcon = {
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = "清除",
+                                contentDescription = stringResource(R.string.clear),
                                 modifier = Modifier.size(16.dp),
                             )
                         },
                     )
                 }
-                viewModel.currentSuccess?.let { success ->
+                filters.success?.let { success ->
                     FilterChip(
                         selected = true,
-                        onClick = { viewModel.filterByStatus(null) },
+                        onClick = { actions.filterByStatus(null) },
                         label = { Text(if (success) "状态: 成功" else "状态: 失败") },
                         trailingIcon = {
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = "清除",
+                                contentDescription = stringResource(R.string.clear),
                                 modifier = Modifier.size(16.dp),
                             )
                         },
                     )
                 }
-                viewModel.searchViewQuery?.let { query ->
-                    if (query.isNotBlank()) {
-                        FilterChip(
-                            selected = true,
-                            onClick = { viewModel.setSearchQuery(null) },
-                            label = { Text("搜索: ${query.take(10)}") },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = "清除",
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            },
-                        )
-                    }
+                filters.keyword?.let { query ->
+                    FilterChip(
+                        selected = true,
+                        onClick = { actions.setSearchQuery("") },
+                        label = { Text("${stringResource(R.string.search)}: ${query.take(10)}") },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(R.string.clear),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                    )
                 }
                 TextButton(
-                    onClick = { viewModel.clearAllFilters() },
+                    onClick = actions::clearAllFilters,
                     contentPadding = PaddingValues(start = 8.dp, top = 0.dp, end = 8.dp, bottom = navigationBarBottomInset),
                 ) {
                     Text("清除全部", style = MaterialTheme.typography.labelSmall)

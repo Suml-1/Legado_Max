@@ -20,6 +20,9 @@ object AppDimens {
     /** 整页列表（精准管理、下载管理等）的四周内边距 */
     val screenPadding: Dp = 16.dp
 
+    /** 阅读日历的星期标题和日期格必须采用相同的列间距。 */
+    val readCalendarCellSpacing: Dp = 4.dp
+
     // ── 搜索框 ──
 
     /** 搜索框的可点击高度，满足无障碍最小命中区 */

@@ -357,14 +357,8 @@ class ReadRecordRepository(
     }
 
     suspend fun deleteDetail(detail: ReadRecordDetail) {
-        dao.deleteDetail(detail)
-        dao.deleteSessionsByBookAndDate(
-            detail.deviceId,
-            detail.bookName,
-            detail.bookAuthor,
-            detail.date,
-        )
-        updateReadRecordTotal(detail.deviceId, detail.bookName, detail.bookAuthor)
+        val record = ReadRecord(detail.deviceId, detail.bookName, detail.bookAuthor)
+        deleteReadRecordByDate(record, detail.date)
     }
 
     suspend fun deleteSession(session: ReadRecordSession) {
@@ -407,75 +401,13 @@ class ReadRecordRepository(
             )?.let { dao.insertDetail(it) }
         }
 
-        updateReadRecordTotal(session.deviceId, session.bookName, session.bookAuthor)
+        dao.updateReadRecordTotal(session.deviceId, session.bookName, session.bookAuthor)
     }
 
-    private suspend fun updateReadRecordTotal(
-        deviceId: String,
-        bookName: String,
-        bookAuthor: String,
-        minimumReadTime: Long = 0L,
-        minimumLastRead: Long = 0L,
-    ) {
-        val allRemainingSessions = dao.getSessionsByBook(deviceId, bookName, bookAuthor)
-        val allRemainingDetails = dao.getDetailsByBook(deviceId, bookName, bookAuthor)
+    /** 日期为 ISO_LOCAL_DATE；调用方必须显式传入筛选日期或表示全部日期的 null。 */
+    suspend fun deleteReadRecords(records: List<ReadRecord>, date: String?) = dao.deleteReadRecords(records, date)
 
-        if (allRemainingSessions.isEmpty() && allRemainingDetails.isEmpty()) {
-            dao.getReadRecord(deviceId, bookName, bookAuthor)?.let { existing ->
-                if (minimumReadTime > 0L || minimumLastRead > 0L) {
-                    dao.update(
-                        existing.copy(
-                            readTime = max(existing.readTime, minimumReadTime),
-                            lastRead = max(existing.lastRead, minimumLastRead),
-                        ),
-                    )
-                } else {
-                    dao.deleteReadRecord(existing)
-                }
-            }
-        } else {
-            val sessionTotalTime = allRemainingSessions.sumOf { it.endTime - it.startTime }
-            val detailTotalTime = allRemainingDetails.sumOf { it.readTime }
-            val totalTime = max(max(sessionTotalTime, detailTotalTime), minimumReadTime)
-            val sessionLastRead = allRemainingSessions.maxOfOrNull { it.endTime } ?: 0L
-            val detailLastRead = allRemainingDetails.maxOfOrNull { it.lastReadTime } ?: 0L
-            val lastRead = max(max(sessionLastRead, detailLastRead), minimumLastRead)
-
-            val existingRecord = dao.getReadRecord(deviceId, bookName, bookAuthor)
-            if (existingRecord != null) {
-                dao.update(
-                    existingRecord.copy(
-                        readTime = totalTime,
-                        lastRead = lastRead,
-                    ),
-                )
-            } else {
-                dao.insert(
-                    ReadRecord(
-                        deviceId = deviceId,
-                        bookName = bookName,
-                        bookAuthor = bookAuthor,
-                        readTime = totalTime,
-                        lastRead = lastRead,
-                    ),
-                )
-            }
-        }
-    }
-
-    suspend fun deleteReadRecord(record: ReadRecord) {
-        dao.deleteReadRecord(record)
-        dao.deleteDetailsByBook(record.deviceId, record.bookName, record.bookAuthor)
-        dao.deleteSessionsByBook(record.deviceId, record.bookName, record.bookAuthor)
-    }
-
-    suspend fun deleteReadRecordByDate(record: ReadRecord, date: String) {
-        dao.getDetail(record.deviceId, record.bookName, record.bookAuthor, date)?.let {
-            dao.deleteDetail(it)
-        }
-        dao.deleteSessionsByBookAndDate(record.deviceId, record.bookName, record.bookAuthor, date)
-        updateReadRecordTotal(record.deviceId, record.bookName, record.bookAuthor)
-    }
+    suspend fun deleteReadRecordByDate(record: ReadRecord, date: String) = deleteReadRecords(listOf(record), date)
 
     /**
      * 合并全部同名书籍的阅读记录：每个书名组以 lastRead 最新（其次 readTime 最大）的记录为目标，
@@ -582,7 +514,7 @@ class ReadRecordRepository(
         }
 
         dao.deleteReadRecord(source)
-        updateReadRecordTotal(
+        dao.updateReadRecordTotal(
             targetRecord.deviceId,
             targetRecord.bookName,
             targetRecord.bookAuthor,

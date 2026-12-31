@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import androidx.compose.ui.platform.LocalContext
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.utils.formatReadDuration
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -299,7 +300,7 @@ fun HeatmapCalendarSection(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.readCalendarCellSpacing),
         ) {
             listOf(
                 stringResource(R.string.rr_heatmap_mon),
@@ -356,25 +357,15 @@ fun MonthCalendarGrid(
     focusedDate: LocalDate,
     onDateSelected: (LocalDate?) -> Unit,
 ) {
-    val firstDayOfMonth = yearMonth.atDay(1)
-    val lastDayOfMonth = yearMonth.atEndOfMonth()
-    val firstDayOfWeek = firstDayOfMonth.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-
-    val days = remember(firstDayOfWeek, lastDayOfMonth) {
-        generateSequence(firstDayOfWeek) { it.plusDays(1) }
-            .takeWhile { !it.isAfter(lastDayOfMonth) || it.dayOfWeek != DayOfWeek.SUNDAY }
-            .toList()
-    }
-
-    val weeks = days.chunked(7)
+    val weeks = remember(yearMonth) { calendarWeeks(yearMonth) }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(AppDimens.readCalendarCellSpacing),
     ) {
         weeks.forEach { week ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.readCalendarCellSpacing),
             ) {
                 week.forEach { date ->
                     val isCurrentMonth = date.month == yearMonth.month

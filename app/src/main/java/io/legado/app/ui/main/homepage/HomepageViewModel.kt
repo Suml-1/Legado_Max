@@ -3,6 +3,7 @@ package io.legado.app.ui.main.homepage
 import android.app.Application
 import android.os.Build
 import android.text.Html
+import android.util.Log
 import androidx.lifecycle.viewModelScope
 import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
@@ -24,7 +25,9 @@ import io.legado.app.domain.usecase.ExploreBooksUseCase
 import io.legado.app.domain.usecase.SaveSearchBooksUseCase
 import io.legado.app.help.book.BookshelfMatcher
 import io.legado.app.data.entities.rule.ExploreKind
+import io.legado.app.help.source.clearExploreKindsCache
 import io.legado.app.help.source.exploreKinds
+import io.legado.app.help.source.removeSortCache
 import io.legado.app.help.source.sortUrls
 import io.legado.app.model.rss.Rss
 import io.legado.app.utils.GSON
@@ -1229,39 +1232,27 @@ class HomepageViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    /**
-     * 获取书源的发现分类列表（支持 JS 动态生成的分类）
-     *
-     * 使用 suspend 版本的 exploreKinds()，能够执行 @js: 或 <js> 脚本
-     * 动态生成分类列表，并缓存结果。
-     *
-     * @param sourceUrl 书源 URL
-     * @return 发现分类列表，每项为 (分类标题, 分类URL) 对
-     */
-    suspend fun getExploreKinds(sourceUrl: String): List<ExploreKind> {
-        val source = _bookSourcesCache.value[sourceUrl] ?: return emptyList()
-        return runCatching {
+    /** 获取书源发现分类；手动重试时不能再读取上次缓存的空列表或脚本错误。 */
+    suspend fun getExploreKinds(sourceUrl: String, refresh: Boolean): DiscoveryCategories =
+        loadDiscoveryCategories(onFailure = { Log.e("AppTag.HomepageViewModel", "Load book categories failed", it) }) {
             withContext(Dispatchers.IO) {
-                appDb.bookSourceDao.getBookSource(sourceUrl)?.exploreKinds() ?: emptyList()
+                val source = appDb.bookSourceDao.getBookSource(sourceUrl) ?: return@withContext null
+                if (refresh) source.clearExploreKindsCache()
+                source.exploreKinds()
             }
-        }.getOrDefault(emptyList())
-    }
+        }
 
-    /**
-     * 获取订阅源的分类列表（支持 JS 动态生成的分类）
-     *
-     * 使用 RssSource.sortUrls() 解析 sortUrl 字段中的分类定义，
-     * 若 sortUrl 为空或无效则返回含空标题的默认条目。
-     *
-     * @param sourceUrl 订阅源 URL
-     * @return 分类列表，每项为 (分类标题, 分类URL) 对
-     */
-    suspend fun getRssKinds(sourceUrl: String): List<Pair<String, String>> {
-        val source = appDb.rssSourceDao.getByKey(sourceUrl) ?: return emptyList()
-        return runCatching {
-            source.sortUrls()
-        }.getOrDefault(listOf(Pair("", sourceUrl)))
-    }
+    /** 无分类规则的订阅源有默认入口；解析器返回空列表则代表加载失败。 */
+    suspend fun getRssKinds(sourceUrl: String, refresh: Boolean): DiscoveryCategories =
+        loadDiscoveryCategories(onFailure = { Log.e("AppTag.HomepageViewModel", "Load RSS categories failed", it) }) {
+            withContext(Dispatchers.IO) {
+                val source = appDb.rssSourceDao.getByKey(sourceUrl) ?: return@withContext null
+                if (refresh) source.removeSortCache()
+                source.sortUrls().takeIf { it.isNotEmpty() }?.map { (title, url) ->
+                    ExploreKind(title = title, url = url)
+                }
+            }
+        }
 
     /**
      * 确保订阅源对应的集存在（不存在则自动创建）
