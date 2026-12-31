@@ -31,20 +31,25 @@ import io.legado.app.ui.book.info.BookIntroRenderer
  * 的 View 渲染管线（Spannable + GlideImageGetter / Markwon / 池化 WebView），行为不变。
  *
  * @param fontSize 简介字号，来自详情页模板的 introFontSize
+ * @param bookVersion 书籍数据版本（BookInfoUiState.bookVersion）。bookData 发射的
+ *   Book 可能是同一实例原地更新（如发现进详情页时 intro 从列表快照变为 `<useweb>`），
+ *   引用判等会让本函数被强跳过策略跳过、简介停留在列表数据；该参数按值比较打破跳过。
  */
 @Composable
 fun BookInfoIntroSection(
     book: Book?,
+    bookVersion: Int,
     renderer: BookIntroRenderer,
     fontSize: TextUnit,
     modifier: Modifier = Modifier,
 ) {
     val intro = book?.getDisplayIntro()
-    val isComplexMode = intro != null && (
-        intro.startsWith("<useweb>") ||
-            intro.startsWith("<usehtml>") ||
-            intro.startsWith("<md>")
-        )
+    val isComplexMode = intro != null &&
+        (
+            intro.startsWith("<useweb>") ||
+                intro.startsWith("<usehtml>") ||
+                intro.startsWith("<md>")
+            )
     if (isComplexMode) {
         var container by remember { mutableStateOf<FrameLayout?>(null) }
         AndroidView(

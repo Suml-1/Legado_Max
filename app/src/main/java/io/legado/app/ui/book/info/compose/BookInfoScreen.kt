@@ -201,6 +201,7 @@ private fun BookInfoScreenPortrait(
                                 )
                                 DetailBodyGroup.Intro -> BookInfoIntroSection(
                                     book = state.book,
+                                    bookVersion = state.bookVersion,
                                     renderer = introRenderer,
                                     fontSize = template.introFontSize.sp,
                                 )
@@ -332,6 +333,7 @@ private fun BookInfoScreenLandscape(
                 if (template.isSectionVisible(DetailSectionKey.INTRO)) {
                     BookInfoIntroSection(
                         book = state.book,
+                        bookVersion = state.bookVersion,
                         renderer = introRenderer,
                         fontSize = template.introFontSize.sp,
                     )

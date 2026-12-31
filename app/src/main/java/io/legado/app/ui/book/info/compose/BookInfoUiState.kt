@@ -3,6 +3,7 @@ package io.legado.app.ui.book.info.compose
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
 import io.legado.app.R
 import io.legado.app.data.entities.Book
@@ -29,8 +30,22 @@ class BookInfoUiState {
      */
     var template by mutableStateOf(DetailPageTemplateConfig.activeTemplate())
 
-    /** 当前书籍；每次 bookData 发射都会更新实例 */
-    var book by mutableStateOf<Book?>(null)
+    /**
+     * 当前书籍。bookData 每次发射的可能是**同一实例**（WebBook.getBookInfo 对列表书
+     * 原地填充详情，intro 会从列表快照变成 `<useweb>` 等复杂格式），因此 policy 用
+     * [neverEqualPolicy] 强制每次写入都触发读取方失效。
+     *
+     * 但这仍不够：后续由其他字段带动的重组中，Book 实例引用相同，消费它的
+     * Composable 会被强跳过策略跳过（函数体不执行）——简介区等直接以 book 为参数
+     * 的组件需要配合 [bookVersion] 打破跳过，见 [io.legado.app.ui.book.info.compose.BookInfoIntroSection]。
+     */
+    var book by mutableStateOf<Book?>(null, neverEqualPolicy())
+
+    /**
+     * 书籍数据版本：每次 bookData 发射自增。用于让以 [book] 为参数的 Composable
+     * 在"同一实例原地更新"时也能跳过判等失败（int 按值比较）而重新执行。
+     */
+    var bookVersion by mutableIntStateOf(0)
 
     /** 封面重载计数：showCover 每次被调用（含换封面、bookData 重发射）时自增，驱动封面重载 */
     var coverVersion by mutableIntStateOf(0)

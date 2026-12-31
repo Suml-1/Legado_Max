@@ -955,6 +955,7 @@ class BookInfoActivity :
         showCover(book)
         uiState.apply {
             this.book = book
+            bookVersion++
             name = book.name
             authorText = getString(R.string.author_show, book.getRealAuthor())
             originText = getString(R.string.origin_show, book.originName)
