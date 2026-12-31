@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.legado.app.R
+import io.legado.app.domain.model.CacheBookItem
 import io.legado.app.ui.book.storage.components.BatchActionButton
 import io.legado.app.ui.book.storage.components.CacheBatchBar
 import io.legado.app.ui.book.storage.components.CacheChapterDialog
@@ -117,13 +118,7 @@ fun CacheManageScreen(
     }
 
     LaunchedEffect(showStats) {
-        if (showStats) storageViewModel.loadCacheInfo()
-    }
-
-    //统计页清了缓存就作废按书列表里算好的概况（否则切回分类还是删除前的数字）。
-    //等清理状态落地再作废：清理是异步的，抢在删除完成前作废会立刻又算到删除前的值
-    LaunchedEffect(storageState) {
-        if (storageState !is StorageUiState.Clearing) cacheViewModel.invalidateCacheInfo()
+        if (showStats) storageViewModel.loadCacheInfo(bookRevision = cacheViewModel.bookRevision)
     }
 
     state.chapterDialog?.let { dialog ->
@@ -190,14 +185,14 @@ fun CacheManageScreen(
         is StorageDialogState.ClearConfirm -> ClearConfirmDialog(
             targetName = dialog.detailId ?: storageViewModel.getCacheName(dialog.cacheType),
             onConfirm = {
-                storageViewModel.clearCache(dialog.cacheType, dialog.detailId)
+                storageViewModel.clearCache(dialog.cacheType, dialog.detailId, cacheViewModel::onBooksCleared)
                 storageViewModel.dismissDialog()
             },
             onDismiss = { storageViewModel.dismissDialog() }
         )
         is StorageDialogState.ClearAll -> ClearAllConfirmDialog(
             onConfirm = {
-                storageViewModel.clearAllCache()
+                storageViewModel.clearAllCache(cacheViewModel::onBooksCleared)
                 storageViewModel.dismissDialog()
             },
             onDismiss = { storageViewModel.dismissDialog() }
@@ -235,9 +230,9 @@ fun CacheManageScreen(
                 IconButton(
                     onClick = {
                         if (showStats) {
-                            storageViewModel.loadCacheInfo()
+                            storageViewModel.loadCacheInfo(force = true, bookRevision = cacheViewModel.bookRevision)
                         } else {
-                            cacheViewModel.load()
+                            cacheViewModel.refresh()
                         }
                     }
                 ) {
@@ -328,7 +323,7 @@ fun CacheManageScreen(
                         storageViewModel.requestClear(CacheType.valueOf(id), detailId)
                     },
                     onOpenPath = onOpenPath,
-                    onRetry = { storageViewModel.loadCacheInfo() },
+                    onRetry = { storageViewModel.loadCacheInfo(force = true, bookRevision = cacheViewModel.bookRevision) },
                     onClearAll = { storageViewModel.requestClearAll() }
                 )
             } else {
@@ -339,7 +334,7 @@ fun CacheManageScreen(
                     onUpload = cacheViewModel::uploadBookCache,
                     onUseCache = cacheViewModel::requestRestoreToBookshelf,
                     onDelete = cacheViewModel::requestDeleteBookCache,
-                    onRetry = { cacheViewModel.load() }
+                    onRetry = { cacheViewModel.refresh() }
                 )
             }
         }
@@ -451,6 +446,12 @@ private fun StorageStatsTab(
     onRetry: () -> Unit,
     onClearAll: () -> Unit
 ) {
+    if (state == StorageUiState.Loading && items.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
     when (state) {
         is StorageUiState.Clearing -> Box(
             modifier = Modifier.fillMaxSize(),

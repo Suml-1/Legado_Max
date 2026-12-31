@@ -20,6 +20,10 @@ interface StorageDataProvider {
 
     // ==================== 缓存大小与计数 ====================
 
+    /** 手动刷新或清理完成后不能再使用旧的统计值。 */
+    fun invalidateSizes()
+    fun sizesFresh(): Boolean
+
     suspend fun bookCacheSize(): Long
     suspend fun cachedBookCount(): Int
     suspend fun epubCacheSize(): Long
@@ -56,6 +60,8 @@ interface StorageDataProvider {
     fun cachePath(type: CacheType): String
 
     companion object Default : StorageDataProvider {
+        override fun invalidateSizes() = StorageCalculator.invalidateCache()
+        override fun sizesFresh() = StorageCalculator.sizesFresh()
 
         override suspend fun bookCacheSize(): Long = StorageCalculator.calculateBookCacheSize()
         override suspend fun cachedBookCount(): Int = StorageCalculator.countCachedBooks()
