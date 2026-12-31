@@ -31,8 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -55,9 +53,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.legado.app.R
 import io.legado.app.ui.book.source.edit.BookSourceEditActivity
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageAccentColor
 import io.legado.app.ui.theme.pageSecondaryTextColor
 import io.legado.app.ui.widget.components.AppPageTopBar
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import io.legado.app.utils.sendToClip
@@ -235,14 +235,17 @@ private fun ApiCatalogContent(
         }
 
         // 搜索框固定在 Tab 下方，不随列表滚动，点击搜索图标即可见
-        if (showSearchField) {
-            SourceUsedApiSearchField(
-                query = searchKey,
-                onQueryChange = onSearchKeyChange,
-                accentColor = accentColor
-            )
-            Spacer(Modifier.height(4.dp))
-        }
+        AppSearchBar(
+            modifier = Modifier.padding(
+                horizontal = AppDimens.searchBarHorizontalPadding,
+                vertical = AppDimens.searchBarVerticalPadding,
+            ),
+            query = searchKey,
+            onQueryChange = onSearchKeyChange,
+            hint = stringResource(R.string.action_search),
+            visible = showSearchField,
+            animateVisibility = true,
+        )
 
         val listState = rememberLazyListState()
         // Tab 切换后回到列表顶部，避免在残留在旧列表深处的滚动位置
@@ -496,35 +499,4 @@ private fun ApiItemRow(
             )
         }
     }
-}
-
-/**
- * API 名称搜索框，样式与书源检测页保持一致。
- */
-@Composable
-private fun SourceUsedApiSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    accentColor: Color
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium,
-        leadingIcon = {
-            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
-        },
-        placeholder = {
-            Text(stringResource(R.string.action_search))
-        },
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = accentColor,
-            focusedLeadingIconColor = accentColor,
-            cursorColor = accentColor
-        )
-    )
 }

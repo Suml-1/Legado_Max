@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -27,8 +26,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,8 +43,7 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.data.dao.BookTagInfo
 import io.legado.app.help.book.BookTagManagement
-import io.legado.app.ui.theme.pageTopBarBackground
-import io.legado.app.ui.theme.pageTopBarColors
+import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.dialog.AppAdaptiveDialog
 
 /**
@@ -105,59 +100,35 @@ internal fun BookshelfTagManageScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            // 顶栏走统一的 pageTopBarColors（见 theme-styles.md §7.7.1）：容器色与前景色都必须
-            // 来自 TopBarConfig，否则这个子界面的顶栏会跟着 MaterialTheme 默认色走，
-            // 与本仓库其它页面不一致，也会在深色壁纸/自定义顶栏配色的主题下与底色撞色
-            val topBarColors = pageTopBarColors()
-            TopAppBar(
-                modifier = Modifier.pageTopBarBackground(topBarColors),
-                title = {
-                    Text(
-                        text = stringResource(R.string.bookshelf_tag_manage),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = callbacks.onBack) {
+            // 统一顶栏组件（theme-styles.md §7.7.1/§7.7.6）：配色来自 TopBarConfig，
+            // 单行高度对齐 View 侧 TitleBar
+            AppPageTopBar(
+                title = stringResource(R.string.bookshelf_tag_manage),
+                onBackClick = callbacks.onBack,
+            ) {
+                var menuExpanded by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = null,
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = stringResource(R.string.more),
                         )
                     }
-                },
-                actions = {
-                    var menuExpanded by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.more),
-                            )
-                        }
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.smart_tag_manage)) },
-                                onClick = {
-                                    menuExpanded = false
-                                    callbacks.onShowSmartTagDialog()
-                                },
-                            )
-                        }
+                    DropdownMenu(
+                        modifier = Modifier.eInkGrayscale(),
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.smart_tag_manage)) },
+                            onClick = {
+                                menuExpanded = false
+                                callbacks.onShowSmartTagDialog()
+                            },
+                        )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                    navigationIconContentColor = topBarColors.contentColor,
-                    titleContentColor = topBarColors.contentColor,
-                    actionIconContentColor = topBarColors.contentColor,
-                ),
-            )
+                }
+            }
         },
     ) { innerPadding ->
         Column(

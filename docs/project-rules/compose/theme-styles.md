@@ -1,7 +1,7 @@
 # Compose UI 规范 — 主题与样式
 
 > 原 `UI-ARCHITECTURE.md`（2026-08-19）拆分产物：§7，章节编号沿用原编号，跨文件引用按「文件名 §编号」格式书写。生效范围、执行方式、老代码策略等通用约定见 [README.md](./README.md)。
-> **最后更新**：2026-12-20
+> **最后更新**：2026-12-23
 
 ---
 
@@ -136,6 +136,8 @@ Text(stringResource(R.string.theme_copied, theme.name))
 
 #### 7.7.1 Compose 页面顶栏（强制）
 
+> 高度口径见 §7.7.6（有/无副标题分档）；页面级顶栏统一用 `AppPageTopBar`（`ui/widget/components/AppPageTopBar.kt`），不要在各页面另起 `TopAppBar` 模板。
+
 - **必须**通过 `pageTopBarColors()`（`ui/theme/CommonPageColors.kt`）取色，返回 `PageTopBarColors`（containerColor/contentColor/cornerRadius/shadowElevation/wallpaperFile/wallpaperAlpha）。
 - **必须**用 `Modifier.pageTopBarBackground(colors)` 承载顶栏容器（fillMaxWidth + shadow + clip + background + 壁纸），将 `containerColor` 设为 `Color.Transparent` 并把图标/标题色设为 `topBarColors.contentColor`（避免容器色被 TopAppBar 自身重绘覆盖）：
 
@@ -190,6 +192,22 @@ TopAppBar(
 - **书籍阅读页**（`ui/book/read/ReadMenu.kt`）：`view_read_menu.xml` 中 TitleBar 声明 `skipTopBarConfig="true"`。immersive 菜单顶栏跟随**阅读页背景色**（`ReadBookConfig.durConfig.curBgStr()`），非 immersive 用 `primaryColor`——跟随阅读主题是有意为之。
 
 > 若确有需求要统一这两处（如"阅读页也想用全局顶栏壁纸"），需作为独立需求评审，禁止顺手改。
+
+#### 7.7.6 顶栏高度口径（强制）
+
+> 背景：§7.7 此前只统一了颜色/背景/圆角/阴影（由 `TopBarConfig` 驱动），未统一**高度**。同为单行顶栏的「关于」（Compose `AppPageTopBar`，Material3 `TopAppBar` 默认 64dp）比「精准管理」（View `TitleBar`，`?attr/actionBarSize` 56dp）厚一截，带副标题的「阅读记录」更厚。用户口径：**带双标题的保持现在这个宽度，不带双标题的与精准管理一致**。
+>
+> 这里的「宽度」指**顶栏条带的视觉高度/厚度**（状态栏以下的可见条带），不是左右宽度：Compose `pageTopBarBackground` 是 `fillMaxWidth`，View `TitleBar` 是 `match_parent`，两套横向都铺满、无左右 padding，不存在横向宽度差。状态栏 insets 各按所在体系处理（View `TitleBar.fitStatusBar` 的 `topPadding`、Compose `TopAppBarDefaults.windowInsets` 的 `statusBars()`），**不在本条口径内**；比较与对齐只看状态栏以下的可见条带高度。
+
+| 顶栏形态 | 可见条带高度 | 基准实现 |
+| --- | --- | --- |
+| **双标题**（`subtitle != null`，标题 + 副标题两行） | 保留 Material3 `TopAppBar` 默认容器高度（手机 Compact 窗口 64dp）+ 双标题内容自然撑高；**禁止**压到 56dp 或裁掉副标题行 | `ui/book/readRecord/ReadRecordScreen.kt`（阅读记录） |
+| **单行 / 无副标题**（`subtitle == null`） | 与 View 侧 `TitleBar` 一致：`?attr/actionBarSize`（当前 56dp），即 `AppDimens.topBarHeight` | 精准管理 `ui/config/ConfigActivity.kt` + `activity_config.xml` / `view_title_bar.xml`；Compose 手工顶栏基准：`ModernRssContent.kt:260`、`ModernExploreContent.kt:402`、`HomepageScreen.kt:211`；`AppPageTopBar` 单行基准：`ui/about/AboutActivity.kt` |
+
+- **必须**复用 `ui/theme/AppDimens.kt` 的 `AppDimens.topBarHeight`（**已建立**，56.dp，注释即「对齐旧版 TitleBar 的 toolbar 56dp」），把单行顶栏高度收口在 `AppPageTopBar` 内部按 `subtitle == null` 统一处理；**禁止**另定义常量、在各调用点各自 `height(...)` / `padding(...)` 调高度或另起一套 `TopAppBar` 模板（遵循 §7.2）。现状实现：`AppPageTopBar` 由外层 `Column` + `Spacer(windowInsetsTopHeight(statusBars))` 承载状态栏 inset，`TopAppBar` 自身 `windowInsets = WindowInsets(0)`，单行时 `Modifier.height(AppDimens.topBarHeight)`、双标题时回到默认高度；Material3 `TopAppBar` 的 64dp 来自其自身容器规格、代码中没有显式写 64dp 作顶栏高度，覆写要在 `AppPageTopBar` 内部一次做对，不能靠调用点外层 `Modifier.height` 硬裁。
+- **连体顶栏**（`showBackground = false`，外层 `Column(pageTopBarBackground)` 承载背景，如 `DownloadManageScreen` / `FileManageScreen`）**同样**遵守本口径。
+- **View 体系**新页面继续使用 `TitleBar`（默认单行 56dp），**禁止**逐页覆写 `android:layout_height` 或改 `?attr/actionBarSize` 制造第三种高度；View 侧已有双标题的 `TitleBar`（Toolbar 双标题自然增高）同样保留现状。
+- **Dialog / 浮层顶栏**（§7.7.2）按浮层尺寸自行适配，不与页面级顶栏强行等高。
 
 ### 7.8 主题切换与页面重建
 

@@ -292,7 +292,9 @@
     <string name="bookshelf_management">書架管理</string>
     <string name="clear_bookshelf_s">這將會刪除所有書籍，請謹慎操作。</string>
     <string name="search_book_source">搜尋書源</string>
+    <string name="search_book_source_name_or_url">搜尋書源名稱或URL</string>
     <string name="search_rss_source">搜尋訂閱源</string>
+    <string name="search_rss_source_name_or_url">搜尋訂閱源名稱或URL</string>
     <string name="search_book_source_num">搜尋(共%d個書源)</string>
     <string name="chapter_list_size">目錄(%d)</string>
     <string name="text_bold">加粗</string>
@@ -1284,6 +1286,7 @@
     <string name="agree">同意</string>
     <string name="refuse">拒絕</string>
     <string name="file_manage">文件管理</string>
+    <string name="search_file">搜尋檔案</string>
     <string name="file_manage_summary">管理私有文件夾的文件</string>
     <string name="create_folder">創建文件夾</string>
     <string name="allow_drop_down_refresh">允許下拉刷新</string>
@@ -1625,6 +1628,7 @@
     <string name="import_from_clipboard">從剪貼簿匯入</string>
     <string name="import_zip">匯入zip</string>
     <string name="cover_gallery">封面圖集</string>
+    <string name="search_cover_group">搜尋分組</string>
     <string name="cover_gallery_summary">管理分組封面圖集，可設為全域預設封面來源</string>
     <string name="cronet">Cronet</string>
 

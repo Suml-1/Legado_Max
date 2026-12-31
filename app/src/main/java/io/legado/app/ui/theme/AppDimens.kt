@@ -20,6 +20,26 @@ object AppDimens {
     /** 整页列表（精准管理、下载管理等）的四周内边距 */
     val screenPadding: Dp = 16.dp
 
+    // ── 搜索框 ──
+
+    /** 搜索框的可点击高度，满足无障碍最小命中区 */
+    val searchBarHeight: Dp = 48.dp
+
+    /** 搜索框与周围内容的水平外边距 */
+    val searchBarHorizontalPadding: Dp = 16.dp
+
+    /** 搜索框与周围内容的垂直外边距 */
+    val searchBarVerticalPadding: Dp = 8.dp
+
+    /** 搜索框内部的水平内边距 */
+    val searchBarContentHorizontalPadding: Dp = 12.dp
+
+    /** 搜索图标的视觉尺寸 */
+    val searchBarIconSize: Dp = 20.dp
+
+    /** 搜索图标、文本和清除按钮之间的间距 */
+    val searchBarContentSpacing: Dp = 8.dp
+
     /** 整页列表中卡片之间的纵向间距 */
     val cardSpacing: Dp = 12.dp
 

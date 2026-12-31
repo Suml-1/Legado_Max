@@ -4,7 +4,6 @@ import io.legado.app.lib.theme.eInkGrayscale
 
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -31,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.legado.app.R
 import io.legado.app.data.entities.readRecord.ReadRecord
@@ -41,9 +41,9 @@ import io.legado.app.help.glide.ImageLoader
 import io.legado.app.ui.book.readRecord.components.HeatmapCalendarBottomSheet
 import io.legado.app.ui.book.readRecord.components.HeatmapMode
 import io.legado.app.ui.book.readRecord.components.SummaryCard
-import io.legado.app.ui.theme.pageTopBarBackground
-import io.legado.app.ui.theme.pageTopBarColors
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.AppPageTopBar
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import io.legado.app.ui.widget.components.swipe.SwipeActionContainer
@@ -69,6 +69,7 @@ fun ReadRecordScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val state by viewModel.uiState.collectAsState()
+    val searchKey by viewModel.searchKey.collectAsStateWithLifecycle()
     val displayMode by viewModel.displayMode.collectAsState()
     val enableReadRecord by viewModel.enableReadRecord.collectAsState()
     var showSearch by remember { mutableStateOf(false) }
@@ -77,8 +78,6 @@ fun ReadRecordScreen(
     var heatmapMode by remember { mutableStateOf(HeatmapMode.TIME) }
     val listState = rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val topBarColors = pageTopBarColors()
-    val searchFieldColor = readRecordCardContainerColor()
 
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var pendingDeleteAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -207,40 +206,24 @@ fun ReadRecordScreen(
     AppScaffold(
         topBar = {
             if (state.isSelectionMode) {
-                TopAppBar(
-                    modifier = Modifier.pageTopBarBackground(topBarColors),
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
-                        navigationIconContentColor = topBarColors.contentColor,
-                        titleContentColor = topBarColors.contentColor,
-                        actionIconContentColor = topBarColors.contentColor,
-                    ),
-                    title = {
-                        Text(
-                            text = stringResource(R.string.rr_selected_items, state.selectedRecords.size),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { viewModel.exitSelectionMode() }) {
-                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.rr_cancel_selection))
+                AppPageTopBar(
+                    title = stringResource(R.string.rr_selected_items, state.selectedRecords.size),
+                    onBackClick = { viewModel.exitSelectionMode() },
+                    backIcon = Icons.Default.Close,
+                    backContentDescription = stringResource(R.string.rr_cancel_selection),
+                ) {
+                    IconButton(onClick = { viewModel.selectAllRecords(displayMode) }) {
+                        Icon(Icons.Default.SelectAll, contentDescription = stringResource(R.string.select_all))
+                    }
+                    IconButton(onClick = {
+                        if (state.selectedRecords.isNotEmpty()) {
+                            pendingDeleteAction = { viewModel.deleteSelectedRecords() }
+                            showDeleteConfirm = true
                         }
-                    },
-                    actions = {
-                        IconButton(onClick = { viewModel.selectAllRecords(displayMode) }) {
-                            Icon(Icons.Default.SelectAll, contentDescription = stringResource(R.string.select_all))
-                        }
-                        IconButton(onClick = {
-                            if (state.selectedRecords.isNotEmpty()) {
-                                pendingDeleteAction = { viewModel.deleteSelectedRecords() }
-                                showDeleteConfirm = true
-                            }
-                        }) {
-                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.rr_delete_selected))
-                        }
-                    },
-                )
+                    }) {
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.rr_delete_selected))
+                    }
+                }
             } else {
                 AppPageTopBar(
                     title = stringResource(R.string.read_record),
@@ -335,36 +318,17 @@ fun ReadRecordScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            AnimatedVisibility(visible = showSearch) {
-                OutlinedTextField(
-                    value = state.searchKey ?: "",
-                    onValueChange = { viewModel.setSearchKey(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text(stringResource(R.string.rr_search_books)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (state.searchKey?.isNotEmpty() == true) {
-                            IconButton(onClick = { viewModel.setSearchKey("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.clear))
-                            }
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = searchFieldColor,
-                        unfocusedContainerColor = searchFieldColor,
-                        disabledContainerColor = searchFieldColor,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    singleLine = true,
-                )
-            }
+            AppSearchBar(
+                modifier = Modifier.padding(
+                    horizontal = AppDimens.searchBarHorizontalPadding,
+                    vertical = AppDimens.searchBarVerticalPadding,
+                ),
+                query = searchKey,
+                onQueryChange = viewModel::setSearchKey,
+                hint = stringResource(R.string.rr_search_books),
+                visible = showSearch,
+                animateVisibility = true,
+            )
 
             if (state.isLoading) {
                 Box(

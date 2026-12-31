@@ -1,7 +1,7 @@
 # Compose UI 规范 — 状态管理、事件与错误处理
 
 > 原 `UI-ARCHITECTURE.md`（2026-08-19）拆分产物：§4、§5、§6，章节编号沿用原编号，跨文件引用按「文件名 §编号」格式书写。生效范围、执行方式、老代码策略等通用约定见 [README.md](./README.md)。
-> **最后更新**：2026-08-19
+> **最后更新**：2026-12-27
 
 ---
 
@@ -43,6 +43,37 @@ val uiState: StateFlow<ThemeManageUiState> = themeRepository.observeThemes()
 - **禁止** Screen 里调 `viewModel.xxx()` 后马上改本地 mutableStateOf（状态提升不够，逻辑乱飞）。
 - **禁止** 在 `@Composable` 函数体里写超过 3 个 `var xxx by remember { mutableStateOf() }`。这种场景必须抽 State Holder。
 - 需要**跨进程重建存活**的用户状态（搜索框输入、分页位置、选中项）必须 `rememberSaveable` / 自定义 `Saver`；`remember` 只管会话内，Android 杀进程重建后归零。不需要存活的瞬态（动画进度、拖拽坐标）用 `remember`。
+
+### 4.2.1 输入框状态必须即时回显（强制）
+
+> 典型症状：搜索框连续输入几个字符后，光标自动跳到倒数第二位，或输入内容出现回退、乱序。
+
+- **禁止**把 `TextField` / `BasicTextField` / `AppSearchBar` 的 `value` 绑定到由异步查询派生的 `UiState` 字段。比如 `uiState.searchKey` 要经过 `combine` + `flatMapLatest` + Room 查询 + `flowOn(Dispatchers.Default)` 才回流，输入事件已经先到，旧值却晚到并覆盖输入框，Compose 会重绘旧文本并重置光标位置。统一组件 `AppSearchBar` 只负责展示，不会替你兜底外部状态延迟。
+- **必须**让输入框文本直接跟随输入事件：在 Screen 用 `rememberSaveable` 保存字符串，或在 ViewModel 暴露独立的 `MutableStateFlow<String>`，由 `onValueChange` 同步赋值。过滤结果、列表、统计等派生数据可以继续放在 `UiState` 里，但输入框不要读 `UiState` 中的查询词副本。
+- 正确写法（阅读记录搜索框落地示例）：
+
+```kotlin
+// ViewModel：输入态独立、即时；查询/过滤仍可基于它派生
+private val _searchKey = MutableStateFlow("")
+val searchKey: StateFlow<String> = _searchKey.asStateFlow()
+
+private val filterState = combine(_searchKey, _selectedDate) { query, date ->
+    FilterState(query, date?.toString())
+}
+```
+
+```kotlin
+// Screen：输入框直接消费即时状态，不读 uiState 里滞后的 query 副本
+val searchKey by viewModel.searchKey.collectAsStateWithLifecycle()
+AppSearchBar(
+    query = searchKey,
+    onQueryChange = viewModel::setSearchKey,
+    // ...
+)
+```
+
+- 排查方法：沿输入框 `value` 的更新链路检查是否经过 Room / IO / `flowOn` / `debounce` 等异步环节；有延迟就先拆出即时输入态验证。**不要**只把 `BasicTextField` 换成 `TextFieldValue` 却继续绑定滞后值——光标位置仍然会被旧文本覆盖。
+- 跨进程重建仍按 §4.2 使用 `rememberSaveable` / `SavedStateHandle`；即时回显与进程重建存活是两条独立要求，可以同时满足。
 
 ### 4.3 线程模型
 

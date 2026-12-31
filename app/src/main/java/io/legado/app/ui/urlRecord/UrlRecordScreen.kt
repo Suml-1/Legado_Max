@@ -51,8 +51,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.legado.app.R
 import io.legado.app.data.entities.UrlRecord
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.widget.components.AppPageTopBar
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
@@ -235,31 +237,17 @@ fun UrlRecordScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            AnimatedVisibility(visible = showSearch) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text("搜索URL/域名/来源") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "清除")
-                            }
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = containerColor,
-                        unfocusedContainerColor = containerColor,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                    ),
-                    singleLine = true,
-                )
-            }
+            AppSearchBar(
+                modifier = Modifier.padding(
+                    horizontal = AppDimens.searchBarHorizontalPadding,
+                    vertical = AppDimens.searchBarVerticalPadding,
+                ),
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                hint = stringResource(R.string.search_url_record_hint),
+                visible = showSearch,
+                animateVisibility = true,
+            )
 
             AnimatedVisibility(visible = showFilterPanel) {
                 FilterPanel(

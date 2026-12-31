@@ -39,7 +39,7 @@ MVVM pattern with AndroidViewModel + ViewBinding + Coroutines.
 
 - **Coroutine helper**: `BaseViewModel.execute()` wraps `Coroutine.async()`. Use this instead of raw `viewModelScope.launch`.
 - **Event bus**: `LiveEventBus` for cross-component events. Subscribe via `observeEvent<T>(key) { ... }` in `observeLiveBus()`.
-- **Database**: Room (`AppDatabase` v101), singleton at `appDb`. DAOs in `data/`, entities in `data/entities/`. Uses KSP (not kapt).
+- **Database**: Room, singleton at `appDb`. Read the current schema version from [`AppDatabase`](app/src/main/java/io/legado/app/data/AppDatabase.kt). DAOs in `data/`, entities in `data/entities/`. Uses KSP (not kapt).
 - **Book source rules**: HtmlUnit core-js (Rhino fork, `:modules:rhino` module) evaluates user-defined rules. Declarative rules are parsed by `model/analyzeRule/`; 单文件 JS 书源（`book_sources.mainJs`）run through `model/jsSource/`.
 - **Singletons in model/**: `ReadBook`, `CacheBook`, `AudioPlay` manage global reading state.
 - **Config packages**: `TopBarConfig` and `BubblePackageManager` store configs as file system directories (JSON + assets like wallpapers/icons), not SharedPreferences. `NavigationBarConfig` uses SharedPreferences. `ApplicationThemeManager` combines all sub-configs into exportable/importable theme packages (zip).
@@ -98,7 +98,7 @@ Compose 规范拆分为 8 个文件，位于 `docs/project-rules/compose/`（目
 
 1. **设计先于编码** — 收到功能需求时，先检查可用的 Skill 并加载匹配项做需求分析（详见「Skill 的使用」）
 2. **测试先于实现** — 写代码前先写测试（TDD）；按开发环境灵活执行，环境不允许就地跑测试时不强求（见 Testing Strategy）
-3. **验证先于完成** — 声称完成前必须运行验证命令
+3. **验证先于完成** — 按改动范围运行相关检查；必要验证受环境限制时，按「Skill 的使用」明确列为未验证，不算通过。
 4. **发现无关 bug/优化 → follow-up 报告**：任务过程中发现的 bug 或优化点，如果与当前 change 无关，不在本次修，而是作为 follow-up 报告单独提出。
 5. **任务有歧义时选最直接的理解**：不要把其他可能的理解也一起做了，只实现最直接的那个理解。
 6. **测试文件只在需要时提交**：任务没有明确要求、仓库惯例也不需要时，不提交测试文件。需要提交时，规模参照旁边已有的测试文件。
@@ -180,11 +180,10 @@ Conventional Commits 中文适配，husky + commitlint 自动校验不合规提�
 
 ## Skill 的使用
 
-当任务匹配某个 skill 时，使用 `Skill` 工具加载对应 skill 并严格遵循其流程。绝不要用 Read 工具读取 SKILL.md 文件。
-
-当任务明确匹配某个 skill 的应用场景时，应调用该 skill 检查。
-
-仓库内置技能镜像位于 `.claude/skills/`（含 `legado-*` 项目专属技能，清单与更新策略见该目录 README）；运行时以当前环境可加载的技能注册表为准。
+- **能加载时**：先用当前工具的技能加载机制加载匹配项，遵循其流程；不要以直接读文件代替正常加载。
+- **不能加载时**：先查[仓库技能清单](.claude/skills/README.md)。若宿主允许，可把匹配的仓库 `SKILL.md` 当项目参考文档阅读；这不算技能已加载，也不要求安装技能或执行其中超出用户授权的操作。
+- **技能与镜像都不可用时**：梳理需求和验收条件；排障先建最小复现；按[项目规范索引](docs/project-rules/README.md)查规则。改完独立检查 **Standards**（规范与变更边界）、**Spec**（需求与回归）两项，并分别给出结论。
+- **验证环境受限时**：文档改动检查链接和 diff；构建或真机不可用时仍做当前可运行的相关检查，列出未运行的命令、阻塞原因及待跑环境。静态检查不能代替单测、lint 或强制 E2E；不要把「未验证」写成通过。
 
 ## 代码搜索（优先用 rg）
 
