@@ -110,8 +110,7 @@ class BookInfoHtmlRenderer(
 
             // API 23 不会回调 WebResourceRequest 重载，需要旧签名兜底（minSdk 23 红线）
             @Deprecated("Deprecated in Java")
-            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
-                handleExternalUrl(url)
+            override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = handleExternalUrl(url)
 
             override fun onReceivedError(
                 view: WebView,
@@ -160,8 +159,10 @@ class BookInfoHtmlRenderer(
     private fun handleExternalUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
         val lower = url.lowercase()
-        if (lower.startsWith("#") || lower.startsWith("about:") ||
-            lower.startsWith("file:") || lower.startsWith("data:") ||
+        if (lower.startsWith("#") ||
+            lower.startsWith("about:") ||
+            lower.startsWith("file:") ||
+            lower.startsWith("data:") ||
             lower.startsWith("javascript:")
         ) {
             return false
@@ -349,17 +350,16 @@ class BookInfoHtmlRenderer(
      * `{{key}}` 纯文本替换：单次正则扫描（避免替换结果被二次替换），
      * 字符串 HTML 转义、数组以 ", " 连接、对象原样 JSON；未提供的 key 保留字面量。
      */
-    private fun replacePlaceholders(html: String, bookData: JSONObject): String =
-        PLACEHOLDER_REGEX.replace(html) { match ->
-            val key = match.groupValues[1]
-            when (val value = bookData.opt(key)) {
-                null, JSONObject.NULL -> match.value
-                is JSONArray -> (0 until value.length())
-                    .joinToString(", ") { escapeHtml(value.optString(it)) }
-                is JSONObject -> value.toString()
-                else -> escapeHtml(value.toString())
-            }
+    private fun replacePlaceholders(html: String, bookData: JSONObject): String = PLACEHOLDER_REGEX.replace(html) { match ->
+        val key = match.groupValues[1]
+        when (val value = bookData.opt(key)) {
+            null, JSONObject.NULL -> match.value
+            is JSONArray -> (0 until value.length())
+                .joinToString(", ") { escapeHtml(value.optString(it)) }
+            is JSONObject -> value.toString()
+            else -> escapeHtml(value.toString())
         }
+    }
 
     /** 主题 CSS 变量：与 ThemeStore/LegadoTheme 同源取色，模板可用可不用 */
     private fun buildThemeCss(): String {
@@ -376,8 +376,7 @@ class BookInfoHtmlRenderer(
     }
 
     /** window.bookData 初始注入（模板在 load 后即可同步读取） */
-    private fun buildDataScript(bookData: JSONObject): String =
-        "<script id=\"app-book-data\">window.bookData=${encodeForScript(bookData)};</script>"
+    private fun buildDataScript(bookData: JSONObject): String = "<script id=\"app-book-data\">window.bookData=${encodeForScript(bookData)};</script>"
 
     /**
      * 把 JSON 编码为可安全嵌入 JS/HTML 的文本：`<` 转 `\u003c` 防止远程书目
@@ -413,8 +412,7 @@ class BookInfoHtmlRenderer(
     }
 
     /** file:// base：与注入的本地封面同源，配合 allowFileAccess 保证 img 可加载 */
-    private fun baseUrl(): String =
-        "file://" + appCtx.filesDir.absolutePath + "/"
+    private fun baseUrl(): String = "file://" + appCtx.filesDir.absolutePath + "/"
 
     private fun escapeHtml(text: String): String = text
         .replace("&", "&amp;")

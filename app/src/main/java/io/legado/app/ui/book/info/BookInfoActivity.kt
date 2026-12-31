@@ -406,7 +406,8 @@ class BookInfoActivity :
                 authorWorks = authorWorks,
                 authorWorksState = worksStateName,
                 showAuthorWorks = AppConfig.bookInfoShowAuthorOtherWorks &&
-                    !book.isLocal && book.getRealAuthor().isNotBlank(),
+                    !book.isLocal &&
+                    book.getRealAuthor().isNotBlank(),
             )
         }
     }
@@ -971,7 +972,8 @@ class BookInfoActivity :
 
     private fun upAuthorOtherWorksVisibility(book: Book) {
         uiState.authorOtherWorksVisible = AppConfig.bookInfoShowAuthorOtherWorks &&
-            !book.isLocal && book.getRealAuthor().isNotBlank()
+            !book.isLocal &&
+            book.getRealAuthor().isNotBlank()
         bumpHtmlData()
     }
 
