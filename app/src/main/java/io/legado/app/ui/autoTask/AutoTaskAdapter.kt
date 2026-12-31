@@ -157,13 +157,18 @@ class AutoTaskAdapter(context: Context, private val callBack: CallBack) :
         callBack.upCountView()
     }
 
-    // ItemTouchCallback.Callback
+    private var orderChanged = false
+
     override fun swap(srcPosition: Int, targetPosition: Int): Boolean {
+        if (getItem(srcPosition) == null || getItem(targetPosition) == null) return false
         swapItem(srcPosition, targetPosition)
+        orderChanged = true
         return true
     }
 
     override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+        if (!orderChanged) return
+        orderChanged = false
         callBack.upOrder(getItems())
     }
 
