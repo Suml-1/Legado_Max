@@ -93,7 +93,7 @@
 | 页面内事件外溢成全局事件吗？           | 不外溢。单页面产生+消费 → `Channel<Event>`；跨组件（Service/JS/Receiver 发）→ LiveEventBus。Compose ViewModel 禁止 `postEvent`，Compose Screen 禁止订阅 LiveEventBus         | live-event-bus-rules.md §3                            |
 | 高版本 API 怎么调？                    | `Build.VERSION.SDK_INT` 分支（低版本必须有兜底/降级/报错三选一）；禁止 `@SuppressLint("NewApi")` 绕 lint、禁止新增 `tools:overrideLibrary`                                   | api-compat-rules.md §2/§4                             |
 | 顶栏比精准管理厚一截怎么对齐？         | 双标题保留 `TopAppBar` 默认高度（64dp + 副标题）；单行统一收口到 `AppPageTopBar` 对齐 View `TitleBar` 的 56dp，不逐页改高度                                              | compose/theme-styles.md §7.7.6                        |
-| WebView 在 sheet 内滑页时 sheet 跟手？ | 优先 `sheetGesturesEnabled = false`（同时断开 nestedScroll 与 anchoredDraggable）；无 nestedScroll 来源时才用 View 侧 disallow intercept                                     | view-compose-interop.md §2.1/2.3                      |
+| WebView 在 sheet 内滑页时 sheet 跟手？ | 优先用 View 侧 disallow intercept 保留手势（手柄可拖），前提是内容无 Compose 可滚动组件；仅当不需要拖拽手柄且需断开 nestedScroll 时才关手势                                  | view-compose-interop.md §2.1/2.3                      |
 
 ## 四、维护约定
 

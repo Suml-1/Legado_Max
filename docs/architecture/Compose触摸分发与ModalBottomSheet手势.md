@@ -213,6 +213,12 @@ override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScr
 | NestedScrollInteropConnection + 官方 API 参考             | https://github.com/androidx/androidx/blob/androidx-main/compose/ui/ui/src/androidMain/kotlin/androidx/compose/ui/platform/NestedScrollInteropConnection.android.kt · https://developer.android.com/reference/kotlin/androidx/compose/ui/platform/rememberNestedScrollInteropConnection.composable                                               |
 | AOSP WebView                                              | https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/webkit/WebView.java                                                                                                                                                                                                                               |
 
-## 6. 升级复核点
+## 6. 已落地方案：订阅源调试四个预览（2026-12-01）
+
+`RssPreviewSheet.kt` 的 `RssPreviewWebView` 采用规则 2.1 的方案：`AndroidView` 的 `factory` 内给池化 WebView 挂 `OnTouchListener`，`ACTION_DOWN` 调用 `v.parent?.requestDisallowInterceptTouchEvent(true)`，`ACTION_UP` / `ACTION_CANCEL` 复位 `false`，监听返回 `false` 保留网页自身滚动；归还池时由 `WebViewPool.release()` 统一 `setOnTouchListener(null)`（`WebViewPool.kt:235`），面板侧无需重复清理。
+
+效果：sheet 手势保持默认开启，拖拽手柄可正常上下拖动（展开 / 收起 / 关闭），而网页区域滑动只滚网页、不带动 sheet。适用边界：`enableContentScroll = false`，sheet 内容只有 WebView 与加载态 Text / ProgressIndicator，无 Compose nestedScroll 来源；若内容加入 `verticalScroll` / `LazyColumn`，需回到规范 §2.3 重新评估。此前"关闭整块 sheet 手势 + 拖动条改点击关闭"的方案已废弃——它牺牲了手柄拖动能力。
+
+## 7. 升级复核点
 
 BOM 升级后重查三处：① `AndroidViewHolder.requestDisallowInterceptTouchEvent` 是否仍转发；② `BottomSheet.kt` 的 `Surface` modifier 链是否仍是 `nestedScroll + anchoredDraggable`；③ `SheetDefaults.kt` 的 connection 是否仍直接 `dispatchRawDelta`。任一变化需同步更新本文与规范文件。

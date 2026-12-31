@@ -24,9 +24,11 @@
 
 sheet 的 `ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection` 直接 `anchoredDraggableState.dispatchRawDelta(delta)` 移动 sheet，**不读** `PointerInputChange.isConsumed`。若 sheet 内容含 Compose `verticalScroll` / `LazyColumn` 等可滚动组件，或 View 子级会派发 nested scroll，规则 2.1 不足以保证 sheet 不跟随。
 
-### 2.3 WebView 预览类 sheet：关闭 sheet 手势
+### 2.3 WebView 预览类 sheet：优先保留手势，用 View 侧拦截隔离网页区域
 
-当 `ModalBottomSheet` 承载完整网页或不可预期的可滚动 View 时，传 `sheetGesturesEnabled = false`（`AppModalBottomSheet` 需透传该参数）。这会同时移除 `nestedScroll` 连接并禁用 `anchoredDraggable`；drag handle 点击、scrim 点击与返回键关闭不受影响。
+sheet 内容仅为 WebView（或加载态 Text / ProgressIndicator）、**无 Compose `verticalScroll` / `LazyColumn` 等 nestedScroll 来源**时，按规则 2.1 在 WebView 上做 disallow intercept，保持 `sheetGesturesEnabled` 默认 `true`——这样拖拽手柄可正常上下拖动，网页滚动也不会带动 sheet。订阅源调试四个预览即采用此方案，见 `RssPreviewWebView` 的 `AndroidView`。
+
+仅当 sheet 内容含不可控的 Compose 可滚动组件（nestedScroll 旁路无法靠 pointer 消费挡住）且不需要拖拽手柄时，才退而关闭手势（`sheetGesturesEnabled = false`，`AppModalBottomSheet` 已透传该参数）；此时须把拖动条改为可点击关闭，避免用户无法收起面板。
 
 ### 2.4 `NestedScrollInteropConnection` 只用于 View 父 + Compose 子
 
@@ -38,7 +40,7 @@ sheet 的 `ConsumeSwipeWithinBottomSheetBoundsNestedScrollConnection` 直接 `an
 
 ## 3. Review 检查点
 
-- [ ] WebView / 自定义 View 放进 `ModalBottomSheet` 时，已明确选择「关闭 sheet 手势」或「View 侧 disallow intercept + 确认无 nestedScroll 来源」。
+- [ ] WebView / 自定义 View 放进 `ModalBottomSheet` 时，优先用 View 侧 disallow intercept 保留手势；仅当内容含 Compose 可滚动组件且不需要拖拽手柄时才关闭手势。
 - [ ] disallow 请求作用在 `view.parent`（AndroidViewHolder），不是 `AndroidComposeView`。
-- [ ] UP/CANCEL 有复位；池化 View 归还前恢复被修改的 `isNestedScrollingEnabled` 等状态。
+- [ ] UP/CANCEL 有复位；池化 View 归还前清除注入的 `OnTouchListener` 并恢复被修改的状态。
 - [ ] 没有用 `NestedScrollInteropConnection` 试图阻止 sheet 跟随。

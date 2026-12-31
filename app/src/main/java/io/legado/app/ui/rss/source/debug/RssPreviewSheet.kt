@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.SslErrorHandler
@@ -14,14 +15,10 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +32,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.constant.AppConst
 import io.legado.app.constant.AppLog
@@ -97,7 +93,6 @@ private sealed interface RssPreviewLoadResult {
  * html 非空直接渲染源码，html 为空时按 AnalyzeUrl 解析后的 URL 加载。
  * 只保留预览所需的最小 JS 桥（java/source/cache/basic），不做全屏、文件选择与配置切换。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RssPreviewSheet(
     state: RssPreviewState,
@@ -132,20 +127,6 @@ fun RssPreviewSheet(
         onDismissRequest = onDismiss,
         title = state.title,
         enableContentScroll = false,
-        // sheet 的整块拖拽与 AndroidView 里 WebView 的网页滚动无法按区域隔离，
-        // 关闭拖拽手势，拖动条改为点击关闭
-        sheetGesturesEnabled = false,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clickable { onDismiss() },
-                contentAlignment = Alignment.Center,
-            ) {
-                BottomSheetDefaults.DragHandle()
-            }
-        },
     ) {
         when (val loadResult = result) {
             null -> Column(
@@ -189,6 +170,16 @@ private fun RssPreviewWebView(
             factory = { containerContext: Context ->
                 val pooled = WebViewPool.acquire(containerContext, Scope.GLOBAL)
                 val webView = pooled.realWebView
+                // 网页区域起手时独占手势，阻止祖先 sheet 的 anchoredDraggable 跟着滑动；
+                // 触摸事件仍交回 WebView（返回 false），网页自身滚动不受影响。
+                webView.setOnTouchListener { v, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> v.parent?.requestDisallowInterceptTouchEvent(true)
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                            v.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                    false
+                }
                 // 统一壳是 surface 底色，WebView 白底会突兀；HTML 自带背景时仍以 HTML 为准
                 webView.setBackgroundColor(Color.TRANSPARENT)
                 val originalUserAgent = webView.settings.userAgentString
