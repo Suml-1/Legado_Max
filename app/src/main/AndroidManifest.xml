@@ -329,6 +329,13 @@
             android:name=".ui.config.bubble.BubbleManageActivity"
             android:launchMode="standard" />
         <activity
+            android:name=".ui.config.detailpage.DetailPageManageActivity"
+            android:launchMode="standard" />
+        <activity
+            android:name=".ui.config.detailpage.DetailHtmlEditActivity"
+            android:launchMode="standard"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".ui.config.ShareNoteTemplateManageActivity"
             android:launchMode="standard" />
         <activity

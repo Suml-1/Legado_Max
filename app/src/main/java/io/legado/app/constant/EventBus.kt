@@ -82,4 +82,7 @@ object EventBus {
 
     // ── 封面模板 ──
     const val COVER_HTML_TEMPLATE_CHANGED = "coverHtmlTemplateChanged"  // HTML封面模板变更
+
+    // ── 详情页 ──
+    const val DETAIL_PAGE_TEMPLATE_CHANGED = "detailPageTemplateChanged"  // 详情页模板变更（数据为激活模板 id）
 }

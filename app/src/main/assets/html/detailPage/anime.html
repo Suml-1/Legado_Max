@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>动漫风详情页</title>
+<style>
+  :root {
+    --pink: #ff7eb3;
+    --pink-soft: #ffd6e7;
+    --purple: #8a7dff;
+    --blue: #6fd6ff;
+    --ink: #3a2a4d;
+    --ink-soft: #8a7aa0;
+    --card: rgba(255, 255, 255, 0.86);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    padding: 0 0 108px;
+    color: var(--ink);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(255, 214, 231, 0.95) 0, rgba(255, 214, 231, 0) 42%),
+      radial-gradient(circle at 92% 4%, rgba(111, 214, 255, 0.75) 0, rgba(111, 214, 255, 0) 38%),
+      radial-gradient(circle at 85% 30%, rgba(138, 125, 255, 0.35) 0, rgba(138, 125, 255, 0) 40%),
+      linear-gradient(160deg, #fff7fb 0%, #f3efff 55%, #eaf9ff 100%);
+    overflow-x: hidden;
+  }
+  /* 飘浮的星星与爱心装饰 */
+  .deco { position: fixed; pointer-events: none; opacity: .8; z-index: 0; animation: float 6s ease-in-out infinite; }
+  .deco.s1 { left: 6%; top: 14%; font-size: 20px; color: var(--pink); }
+  .deco.s2 { right: 8%; top: 24%; font-size: 16px; color: var(--purple); animation-delay: 1.6s; }
+  .deco.s3 { left: 12%; top: 46%; font-size: 14px; color: var(--blue); animation-delay: 3s; }
+  .deco.s4 { right: 10%; top: 58%; font-size: 18px; color: var(--pink); animation-delay: 4.2s; }
+  @keyframes float { 0%,100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-12px) rotate(8deg); } }
+  .wrap { position: relative; z-index: 1; padding: 20px 16px 0; max-width: 720px; margin: 0 auto; }
+
+  /* 头部卡片 */
+  .hero {
+    position: relative;
+    background: var(--card);
+    border-radius: 28px;
+    padding: 22px 18px 18px;
+    box-shadow: 0 14px 36px rgba(138, 125, 255, 0.22);
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(6px);
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 30px;
+    background: linear-gradient(135deg, var(--pink), var(--purple), var(--blue));
+    opacity: .18;
+    z-index: -1;
+  }
+  .top { display: flex; gap: 16px; align-items: flex-start; }
+  .cover-box { position: relative; flex: 0 0 112px; }
+  .cover {
+    width: 112px; height: 156px; object-fit: cover;
+    border-radius: 16px;
+    border: 3px solid #fff;
+    box-shadow: 0 10px 24px rgba(255, 126, 179, 0.35);
+    background: linear-gradient(135deg, var(--pink-soft), #e3f4ff);
+    display: block;
+  }
+  .cover-fallback {
+    position: absolute; inset: 0; border-radius: 16px;
+    display: none; align-items: center; justify-content: center;
+    padding: 10px; text-align: center; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, var(--pink), var(--purple));
+    font-size: 15px; line-height: 1.35;
+  }
+  .cover-box.no-cover .cover { visibility: hidden; }
+  .cover-box.no-cover .cover-fallback { display: flex; }
+  .tape {
+    position: absolute; top: -10px; left: 50%; transform: translateX(-50%) rotate(-4deg);
+    width: 54px; height: 18px; border-radius: 4px;
+    background: repeating-linear-gradient(45deg, rgba(255, 126, 179, .75) 0 6px, rgba(255, 214, 231, .85) 6px 12px);
+    box-shadow: 0 2px 6px rgba(0,0,0,.08);
+  }
+  .title-area { flex: 1; min-width: 0; padding-top: 4px; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .5px;
+    color: #fff; padding: 3px 10px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--pink), var(--purple));
+    box-shadow: 0 3px 10px rgba(255, 126, 179, .4);
+  }
+  .name {
+    margin: 10px 0 6px; font-size: 22px; font-weight: 800; line-height: 1.28;
+    background: linear-gradient(90deg, #ff5f9e, #8a7dff 60%, #37b6e9);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    word-break: break-word;
+  }
+  .author { font-size: 14px; color: var(--ink-soft); font-weight: 600; }
+  .author b { color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+  .chip {
+    font-size: 12px; font-weight: 600; color: #7a4b9c;
+    background: linear-gradient(135deg, #ffe3ef, #e7e3ff);
+    padding: 4px 11px; border-radius: 999px;
+    border: 1px solid rgba(138, 125, 255, .18);
+  }
+
+  /* 信息卡片 */
+  .panel {
+    margin-top: 14px; background: var(--card);
+    border-radius: 22px; padding: 6px 16px;
+    box-shadow: 0 8px 22px rgba(138, 125, 255, 0.14);
+    border: 2px solid rgba(255, 255, 255, 0.85);
+  }
+  .row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px dashed rgba(138,125,255,.22); }
+  .row:last-child { border-bottom: 0; }
+  .row .ico { flex: 0 0 26px; height: 26px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .row:nth-child(1) .ico { background: #ffe1ee; }
+  .row:nth-child(2) .ico { background: #e3f4ff; }
+  .row:nth-child(3) .ico { background: #e9e4ff; }
+  .row:nth-child(4) .ico { background: #fff1d9; }
+  .row:nth-child(5) .ico { background: #e0fbf1; }
+  .row .label { flex: 0 0 auto; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
+  .row .val { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .val.wrap-free { white-space: normal; }
+  .mini-btn {
+    flex: 0 0 auto; border: 0; font-size: 12px; font-weight: 700; color: #fff;
+    padding: 5px 12px; border-radius: 999px;
+    background: linear-gradient(90deg, var(--pink), var(--purple));
+    box-shadow: 0 3px 8px rgba(255,126,179,.35);
+  }
+  .mini-btn.ghost { color: var(--purple); background: #efeaff; box-shadow: none; }
+
+  /* 简介：漫画对话框风格 */
+  .intro-card {
+    position: relative; margin-top: 16px;
+    background: #fff; border-radius: 24px; padding: 18px 18px 16px;
+    box-shadow: 0 8px 24px rgba(138, 125, 255, .16);
+    border: 2px solid #fff;
+  }
+  .intro-card::before {
+    content: ""; position: absolute; top: -11px; left: 42px;
+    width: 22px; height: 22px; background: #fff; transform: rotate(45deg);
+    border-left: 2px solid #fff; border-top: 2px solid #fff;
+  }
+  .intro-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .intro-head .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pink); box-shadow: 18px 0 0 var(--purple), 36px 0 0 var(--blue); margin-right: 36px; }
+  .intro-head .t { font-size: 15px; font-weight: 800; letter-spacing: 1px; color: #7a4b9c; }
+  .intro {
+    font-size: 14px; line-height: 1.9; color: #4a3a5e; white-space: pre-wrap;
+    word-break: break-word; overflow-wrap: anywhere;
+  }
+  .intro.empty { color: var(--ink-soft); }
+
+  /* 底部悬浮操作栏 */
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    display: flex; gap: 12px; align-items: center;
+    background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.92) 34%);
+  }
+  .btn-shelf {
+    flex: 0 0 auto; min-width: 104px; height: 50px; border-radius: 25px; border: 2px solid var(--purple);
+    background: #fff; color: var(--purple); font-size: 15px; font-weight: 800;
+    box-shadow: 0 8px 18px rgba(138,125,255,.18);
+  }
+  .btn-read {
+    flex: 1; height: 50px; border-radius: 25px; border: 0;
+    background: linear-gradient(90deg, #ff5f9e, #8a7dff);
+    color: #fff; font-size: 16px; font-weight: 800; letter-spacing: 1px;
+    box-shadow: 0 10px 24px rgba(255, 95, 158, .42);
+  }
+  .btn-shelf:active, .btn-read:active, .mini-btn:active, .chip:active { transform: scale(.97); }
+  .btn-shelf.shelved { background: #efeaff; border-color: #d9d0ff; }
+  .toast {
+    position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+    background: rgba(58, 42, 77, .9); color: #fff; font-size: 13px;
+    padding: 8px 16px; border-radius: 999px; z-index: 30; opacity: 0; pointer-events: none;
+    transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+
+  /* 阅读记录 / 作者其他作品 / 富文本简介 */
+  .works-empty { font-size: 13px; color: var(--ink-soft); padding: 4px 0; }
+  .work-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px dashed rgba(138,125,255,.22); }
+  .work-item:last-child { border-bottom: 0; }
+  .work-cover { flex: 0 0 44px; height: 60px; border-radius: 10px; overflow: hidden; background: linear-gradient(135deg, var(--pink-soft), #e3f4ff); }
+  .work-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .work-info { flex: 1; min-width: 0; }
+  .work-name { font-size: 14px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .work-author { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .work-latest { font-size: 12px; color: var(--ink-soft); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .intro.intro-rich, .intro.intro-webframe { white-space: normal; }
+  .intro.intro-rich img { max-width: 100%; height: auto; border-radius: 8px; }
+  .intro.intro-rich p { margin: 0 0 8px; }
+  .intro.intro-webframe { padding: 0; }
+</style>
+</head>
+<body>
+  <div class="deco s1">&#10022;</div>
+  <div class="deco s2">&#9829;</div>
+  <div class="deco s3">&#10023;</div>
+  <div class="deco s4">&#9829;</div>
+
+  <div class="wrap">
+    <section class="hero">
+      <div class="top">
+        <div class="cover-box" id="coverBox">
+          <div class="tape"></div>
+          <img id="cover" class="cover" alt="封面">
+          <div class="cover-fallback" id="coverFallback"></div>
+        </div>
+        <div class="title-area">
+          <span class="badge" id="badge">&#9834; ANIME BOOK</span>
+          <div class="name" id="name"></div>
+          <div class="author" id="author"></div>
+        </div>
+      </div>
+      <div class="chips" id="chips"></div>
+    </section>
+
+    <section class="panel">
+      <div class="row" id="rowSource">
+        <span class="ico">&#128218;</span><span class="label">来源</span>
+        <span class="val" id="sourceName"></span>
+        <button class="mini-btn ghost" id="btnSource">换源</button>
+      </div>
+      <div class="row" id="rowLatest">
+        <span class="ico">&#10024;</span><span class="label">最新</span>
+        <span class="val" id="latestChapter"></span>
+      </div>
+      <div class="row" id="rowGroup">
+        <span class="ico">&#128193;</span><span class="label">分组</span>
+        <span class="val" id="groupName"></span>
+        <button class="mini-btn ghost" id="btnGroup">设置</button>
+      </div>
+      <div class="row" id="rowTags">
+        <span class="ico">&#127991;</span><span class="label">标签</span>
+        <span class="val wrap-free" id="tags"></span>
+        <button class="mini-btn ghost" id="btnTag">设置</button>
+      </div>
+      <div class="row" id="rowToc">
+        <span class="ico">&#128220;</span><span class="label">目录</span>
+        <span class="val" id="tocInfo"></span>
+        <button class="mini-btn ghost" id="btnToc">查看</button>
+      </div>
+      <div class="row" id="rowReadRecord">
+        <span class="ico">&#9200;</span><span class="label">阅读记录</span>
+        <span class="val" id="readRecord"></span>
+        <button class="mini-btn ghost" id="btnReadRecord">查看</button>
+      </div>
+    </section>
+
+    <section class="intro-card">
+      <div class="intro-head"><span class="dot"></span><span class="t">&#9733; 故事简介</span></div>
+      <div class="intro" id="intro"></div>
+    </section>
+
+    <section class="intro-card" id="worksCard" style="display:none">
+      <div class="intro-head"><span class="dot"></span><span class="t">&#9734; 作者其他作品</span></div>
+      <button class="mini-btn ghost" id="btnWorksRefresh" style="margin-bottom:8px;">刷新</button>
+      <div id="worksList"></div>
+    </section>
+  </div>
+
+  <div class="bar">
+    <button class="btn-shelf" id="btnShelf"></button>
+    <button class="btn-read" id="btnRead">&#9654; 开始阅读</button>
+  </div>
+  <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  var toastTimer = null;
+  function showToast(text) {
+    var t = $('toast');
+    t.textContent = text || '';
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1600);
+  }
+  function text(v) { return v === null || v === undefined ? '' : String(v); }
+
+  function render(b) {
+    if (!b) return;
+    $('name').textContent = text(b.name).trim() || '未命名书籍';
+    $('author').innerHTML = '作者：<b>' + escapeHtml(text(b.author).trim() || '未知') + '</b>';
+    var coverBox = $('coverBox');
+    var cover = $('cover');
+    var path = text(b.coverPath), url = text(b.coverUrl);
+    coverBox.classList.remove('no-cover');
+    var usingRemote = false;
+    cover.onerror = function () {
+      // 先用本地缓存，失败才切远程一次；仍失败则显示文字兜底（避免反复重试同一地址）
+      if (!usingRemote && url && path) { usingRemote = true; cover.src = url; return; }
+      coverBox.classList.add('no-cover');
+      $('coverFallback').textContent = text(b.name);
+    };
+    if (path) { usingRemote = false; cover.src = 'file://' + path; }
+    else if (url) { usingRemote = true; cover.src = url; }
+    else { coverBox.classList.add('no-cover'); $('coverFallback').textContent = text(b.name); }
+
+    var chips = $('chips');
+    chips.innerHTML = '';
+    var kinds = Array.isArray(b.kinds) ? b.kinds : [];
+    kinds.slice(0, 8).forEach(function (k) {
+      var s = document.createElement('span');
+      s.className = 'chip';
+      s.textContent = text(k);
+      chips.appendChild(s);
+    });
+
+    $('sourceName').textContent = text(b.sourceName) || (b.isLocal ? '本地书籍' : '未知来源');
+    $('latestChapter').textContent = text(b.latestChapter) || '暂无';
+    $('groupName').textContent = text(b.groupName) || '未分组';
+    var tags = Array.isArray(b.tags) ? b.tags : [];
+    $('tags').textContent = tags.length ? tags.join('、') : '暂无标签';
+    $('tocInfo').textContent = (b.durChapterTitle ? ('读至 ' + b.durChapterTitle) : '还没有阅读记录') +
+      (b.totalChapters ? (' · 共 ' + b.totalChapters + ' 章') : '');
+
+    renderIntro(b);
+    $('readRecord').textContent = text(b.readRecordText) || '暂无记录';
+    renderWorks(b);
+
+    var shelf = $('btnShelf');
+    shelf.textContent = b.inBookshelf ? '已加入书架' : '+ 加入书架';
+    shelf.classList.toggle('shelved', !!b.inBookshelf);
+    $('btnRead').textContent = (b.durChapterTitle ? '▶ 继续阅读' : '▶ 开始阅读');
+    $('badge').textContent = b.isAudio ? '♪ AUDIO BOOK' : (b.isImage ? '✿ COMIC' : (b.isVideo ? '♪ VIDEO' : '♪ ANIME BOOK'));
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function bind(id, fn) {
+    var el = $(id);
+    if (el) el.addEventListener('click', fn);
+  }
+  function bridge(name) {
+    return function () { try { window.AppBookInfo[name](); } catch (e) {} };
+  }
+
+  var longPressed = false;
+  $('cover').addEventListener('click', function () {
+    if (longPressed) { longPressed = false; return; }
+    try { window.AppBookInfo.changeCover(); } catch (e) {}
+  });
+  bind('btnSource', bridge('changeSource'));
+  bind('btnGroup', bridge('changeGroup'));
+  bind('btnTag', bridge('setTag'));
+  bind('btnToc', bridge('openToc'));
+  bind('btnReadRecord', bridge('openReadRecord'));
+  bind('btnWorksRefresh', bridge('searchAuthorWorks'));
+  bind('btnShelf', bridge('toggleShelf'));
+  bind('btnRead', bridge('startRead'));
+  $('name').addEventListener('click', bridge('searchName'));
+  $('author').addEventListener('click', bridge('searchAuthor'));
+
+  var pressTimer = null;
+  $('cover').addEventListener('touchstart', function () {
+    longPressed = false;
+    pressTimer = setTimeout(function () {
+      longPressed = true;
+      try { window.AppBookInfo.showCover(); } catch (e) {}
+    }, 600);
+  });
+  function cancelPress() { clearTimeout(pressTimer); }
+  $('cover').addEventListener('touchend', cancelPress);
+  $('cover').addEventListener('touchmove', cancelPress);
+  $('cover').addEventListener('touchcancel', cancelPress);
+
+
+  // useweb 页面多声明 html,body{background:transparent;color:#222}（依赖宿主背景），
+  // 在文档头部末尾补一条浅色底，保证暗色模板（如霓虹风）里文字也清晰可读
+  function buildWebSrcdoc(html) {
+    var base = '<style>html,body{background-color:#fbf9f4;}</style>';
+    if (!html) return '';
+    var headEnd = html.search(/<\/head>/i);
+    if (headEnd >= 0) return html.slice(0, headEnd) + base + html.slice(headEnd);
+    var body = html.search(/<body[^>]*>/i);
+    if (body >= 0) {
+      var bEnd = html.indexOf('>', body) + 1;
+      return html.slice(0, bEnd) + base + html.slice(bEnd);
+    }
+    return base + html;
+  }
+
+  function renderIntro(b) {
+    var box = $('intro');
+    if (!box) return;
+    box.innerHTML = '';
+    box.classList.remove('empty', 'intro-rich', 'intro-webframe');
+    if (b.introType === 'useweb' && b.introWebHtml) {
+      var frame = document.createElement('iframe');
+      frame.style.cssText = 'width:100%;border:0;min-height:120px;display:block;background:transparent;';
+      frame.setAttribute('scrolling', 'no');
+      frame.onload = function () {
+        try {
+          var doc = frame.contentDocument || frame.contentWindow.document;
+          var h = Math.max(doc.documentElement.scrollHeight, doc.body ? doc.body.scrollHeight : 0);
+          if (h > 0) frame.style.height = (h + 16) + 'px';
+        } catch (e) {}
+      };
+      frame.srcdoc = buildWebSrcdoc(b.introWebHtml);
+      box.appendChild(frame);
+      box.classList.add('intro-webframe');
+      return;
+    }
+    if (b.introType === 'usehtml' && b.introHtml) {
+      box.innerHTML = b.introHtml;
+      box.classList.add('intro-rich');
+      return;
+    }
+    var introText = text(b.intro).trim();
+    box.textContent = introText || '暂无简介';
+    if (!introText) box.classList.add('empty');
+  }
+
+  function workStateText(state) {
+    if (state === 'loading') return '正在搜索作者其他作品…';
+    if (state === 'empty') return '暂未找到作者其他作品';
+    if (state === 'error') return '加载失败，点击刷新重试';
+    return '点击刷新获取作者其他作品';
+  }
+
+  function renderWorks(b) {
+    var card = $('worksCard');
+    if (!card) return;
+    if (!b.showAuthorWorks) { card.style.display = 'none'; return; }
+    card.style.display = '';
+    var list = $('worksList');
+    if (!list) return;
+    list.innerHTML = '';
+    var works = Array.isArray(b.authorWorks) ? b.authorWorks : [];
+    if (!works.length) {
+      var tip = document.createElement('div');
+      tip.className = 'works-empty';
+      tip.textContent = workStateText(b.authorWorksState);
+      list.appendChild(tip);
+      return;
+    }
+    works.forEach(function (w, i) {
+      var item = document.createElement('div');
+      item.className = 'work-item';
+      item.addEventListener('click', function () {
+        try { window.AppBookInfo.openAuthorWork(i); } catch (e) {}
+      });
+      var cover = (w.coverUrl && /^https?:/i.test(w.coverUrl)) ? w.coverUrl : '';
+      var safeCover = String(w.coverUrl || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      item.innerHTML = '<div class="work-cover">' + (cover ? '<img src="' + safeCover + '" alt="">' : '') + '</div>' +
+        '<div class="work-info"><div class="work-name">' + escapeHtml(w.name) + '</div>' +
+        '<div class="work-author">' + escapeHtml(w.author || '') + '</div>' +
+        '<div class="work-latest">' + escapeHtml(w.latestChapterTitle || w.intro || '') + '</div></div>';
+      list.appendChild(item);
+    });
+  }
+
+  window.onBookDataChanged = render;
+  render(window.bookData);
+})();
+</script>
+</body>
+</html>
