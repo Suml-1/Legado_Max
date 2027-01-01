@@ -1,0 +1,117 @@
+package io.legado.app.help.config
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * [OverflowMenuConfig] 纯函数单元测试：排序、标题归一化、「管理菜单」显隐规则、JSON 往返与坏数据兜底。
+ */
+class OverflowMenuConfigTest {
+
+    @Test
+    fun `按存储顺序排列已知项，未知项按原顺序追加`() {
+        val items = listOf("a", "b", "c", "d")
+        val ordered = OverflowMenuConfig.applyOrder(items, listOf("c", "a")) { it }
+        assertEquals(listOf("c", "a", "b", "d"), ordered)
+    }
+
+    @Test
+    fun `存储里已不存在的名字被丢弃，每个项恰好出现一次`() {
+        val items = listOf("a", "b")
+        val ordered = OverflowMenuConfig.applyOrder(items, listOf("gone", "b", "a", "b")) { it }
+        assertEquals(listOf("b", "a"), ordered)
+    }
+
+    @Test
+    fun `顺序为空时保持原列表`() {
+        val items = listOf("a", "b")
+        assertEquals(items, OverflowMenuConfig.applyOrder(items, emptyList()) { it })
+    }
+
+    @Test
+    fun `标题去首尾空白，纯空白视为未改名`() {
+        assertEquals("书签", OverflowMenuConfig.normalizeTitle("  书签 "))
+        assertNull(OverflowMenuConfig.normalizeTitle("   "))
+        assertNull(OverflowMenuConfig.normalizeTitle(null))
+    }
+
+    @Test
+    fun `可见溢出项达到阈值时显示管理菜单`() {
+        val config = OverflowPageConfig()
+        assertTrue(
+            OverflowMenuConfig.shouldShowManageEntry(
+                OverflowMenuConfig.MIN_OVERFLOW_ITEMS_FOR_MANAGE_ENTRY, config
+            )
+        )
+    }
+
+    @Test
+    fun `可见数不足但用户改过配置时仍显示，避免藏到阈值以下后进不去`() {
+        val config = OverflowPageConfig(hidden = setOf("a"))
+        assertTrue(OverflowMenuConfig.shouldShowManageEntry(2, config))
+    }
+
+    @Test
+    fun `可见数不足且配置为默认时不显示`() {
+        assertFalse(OverflowMenuConfig.shouldShowManageEntry(5, OverflowPageConfig()))
+        assertFalse(OverflowMenuConfig.shouldShowManageEntry(0, OverflowPageConfig()))
+    }
+
+    @Test
+    fun `JSON 往返保留隐藏集合、顺序与自定义标题`() {
+        val configs = mapOf(
+            "ReadBookActivity" to OverflowPageConfig(
+                hidden = setOf("menu_x"),
+                order = listOf("menu_y", "menu_x", "menu_z"),
+                titles = mapOf("menu_y" to "我的书签"),
+            ),
+            "TocActivity" to OverflowPageConfig(),
+        )
+        val parsed = OverflowMenuConfig.parse(OverflowMenuConfig.serialize(configs))
+        assertEquals(setOf("menu_x"), parsed["ReadBookActivity"]?.hidden)
+        assertEquals(listOf("menu_y", "menu_x", "menu_z"), parsed["ReadBookActivity"]?.order)
+        assertEquals("我的书签", parsed["ReadBookActivity"]?.titles?.get("menu_y"))
+        assertTrue(parsed["TocActivity"]?.isDefault ?: false)
+    }
+
+    @Test
+    fun `坏数据回退为空配置而不是崩溃`() {
+        assertTrue(OverflowMenuConfig.parse(null).isEmpty())
+        assertTrue(OverflowMenuConfig.parse("").isEmpty())
+        assertTrue(OverflowMenuConfig.parse("not json").isEmpty())
+        assertTrue(OverflowMenuConfig.parse("""{"ReadBookActivity": "oops"}""").isEmpty())
+    }
+
+    @Test
+    fun `缺字段的页面配置按默认值补齐`() {
+        val parsed = OverflowMenuConfig.parse("""{"A": {}, "B": null}""")
+        assertTrue(parsed["A"]?.isDefault ?: false)
+        assertTrue(parsed["B"]?.isDefault ?: false)
+    }
+
+    @Test
+    fun `显示标题优先取自定义名，未改名或改名为空白时取默认`() {
+        val config = OverflowPageConfig(
+            titles = mapOf("menu_a" to "我的书签", "menu_b" to "   ")
+        )
+        assertEquals("我的书签", OverflowMenuConfig.displayTitle("menu_a", config, "书签"))
+        assertEquals("刷新", OverflowMenuConfig.displayTitle("menu_b", config, "刷新"))
+        assertEquals("日志", OverflowMenuConfig.displayTitle("menu_c", config, "日志"))
+    }
+
+    @Test
+    fun `恢复默认只移除该页，其它页配置保留`() {
+        val configs = mapOf(
+            "A" to OverflowPageConfig(hidden = setOf("x")),
+            "B" to OverflowPageConfig(order = listOf("y")),
+        )
+        val reset = OverflowMenuConfig.resetPage(configs, "A")
+        assertEquals(setOf("B"), reset.keys)
+        assertEquals(listOf("y"), reset["B"]?.order)
+        // 对不存在的键调用无副作用
+        assertEquals(configs, OverflowMenuConfig.resetPage(configs, "C"))
+    }
+}

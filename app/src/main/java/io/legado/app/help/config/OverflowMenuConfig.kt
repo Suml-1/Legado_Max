@@ -1,0 +1,118 @@
+package io.legado.app.help.config
+
+import android.content.Context
+import io.legado.app.constant.PreferKey
+import io.legado.app.utils.GSON
+import io.legado.app.utils.fromJsonObject
+import io.legado.app.utils.getPrefString
+import io.legado.app.utils.putPrefString
+
+/**
+ * 顶栏溢出菜单的按页配置：哪些项隐藏、显示顺序、自定义名称。
+ *
+ * 持久化约定（与划词菜单的 TextMenuConfig 一致）：
+ * 页面键用 Activity 类名，菜单项键用资源的 entry name（如 "menu_add_bookmark"），
+ * 绝不能存 R.id 数值——AAPT2 每次构建都会重新分配 ID，覆盖安装后旧配置会整体失效。
+ * 所有页面存在同一个 JSON 里（Map<页面键, OverflowPageConfig>），读写都走本对象的函数。
+ */
+data class OverflowPageConfig(
+    val hidden: Set<String> = emptySet(),
+    val order: List<String> = emptyList(),
+    val titles: Map<String, String> = emptyMap(),
+) {
+    val isDefault: Boolean get() = hidden.isEmpty() && order.isEmpty() && titles.isEmpty()
+}
+
+object OverflowMenuConfig {
+
+    /** 可见受管溢出项达到这个数才显示「管理菜单」；用户改过配置的页面不受此限制 */
+    const val MIN_OVERFLOW_ITEMS_FOR_MANAGE_ENTRY = 6
+
+    // ==================== 纯函数 ====================
+
+    /**
+     * 按用户保存的顺序重排。存储里已不存在的名字丢弃，没出现在存储里的新项按原顺序追加到末尾，
+     * 这样后续版本新增菜单项时不会被旧配置挤丢。
+     */
+    fun <T> applyOrder(items: List<T>, order: List<String>, nameOf: (T) -> String): List<T> {
+        if (order.isEmpty()) return items
+        val byName = items.associateBy(nameOf)
+        // distinct：手改的存储里同一名字出现两次时，不能让同一个项在菜单里出现两遍
+        val ordered = order.distinct().mapNotNull { byName[it] }
+        val remaining = items.filter { nameOf(it) !in order }
+        return ordered + remaining
+    }
+
+    /** 去首尾空白；纯空白视为"未改名" */
+    fun normalizeTitle(raw: String?): String? = raw?.trim()?.takeIf { it.isNotEmpty() }
+
+    /** 弹窗与菜单统一用这个取显示标题：自定义名优先，否则默认名 */
+    fun displayTitle(name: String, config: OverflowPageConfig, defaultTitle: String): String =
+        normalizeTitle(config.titles[name]) ?: defaultTitle
+
+    /**
+     * 是否显示「管理菜单」入口。
+     * 可见项达到阈值才显示；但只要用户改过该页配置就一直显示，否则把项藏到阈值以下后就再也进不来。
+     */
+    fun shouldShowManageEntry(visibleOverflowCount: Int, config: OverflowPageConfig): Boolean =
+        visibleOverflowCount >= MIN_OVERFLOW_ITEMS_FOR_MANAGE_ENTRY || !config.isDefault
+
+    fun serialize(configs: Map<String, OverflowPageConfig>): String = GSON.toJson(configs)
+
+    /**
+     * 解析持久化的 JSON。任何坏数据都回退为空配置，不能让一个损坏的偏好把菜单打开流程带崩。
+     * GSON 反序列化 Kotlin 类不走构造函数，缺的字段是 null 而不是默认值，所以要经过 [RawPageConfig] 兜一遍。
+     */
+    fun parse(json: String?): Map<String, OverflowPageConfig> {
+        if (json.isNullOrBlank()) return emptyMap()
+        val raw = GSON.fromJsonObject<Map<String, RawPageConfig?>>(json).getOrNull()
+            ?: return emptyMap()
+        return raw.mapValues { (_, page) ->
+            val p = page ?: return@mapValues OverflowPageConfig()
+            OverflowPageConfig(
+                hidden = p.hidden ?: emptySet(),
+                order = p.order ?: emptyList(),
+                titles = p.titles ?: emptyMap(),
+            )
+        }
+    }
+
+    fun resetPage(
+        configs: Map<String, OverflowPageConfig>,
+        pageKey: String,
+    ): Map<String, OverflowPageConfig> = configs.toMutableMap().apply { remove(pageKey) }
+
+    private data class RawPageConfig(
+        val hidden: Set<String>? = null,
+        val order: List<String>? = null,
+        val titles: Map<String, String>? = null,
+    )
+
+    // ==================== 偏好读写 ====================
+
+    fun getPageConfig(context: Context, pageKey: String): OverflowPageConfig =
+        readAll(context)[pageKey] ?: OverflowPageConfig()
+
+    /** 就地更新某一页；更新后等于默认值时直接删键，避免存一堆空配置 */
+    fun updatePageConfig(
+        context: Context,
+        pageKey: String,
+        transform: (OverflowPageConfig) -> OverflowPageConfig,
+    ) {
+        val configs = readAll(context).toMutableMap()
+        val updated = transform(configs[pageKey] ?: OverflowPageConfig())
+        if (updated.isDefault) configs.remove(pageKey) else configs[pageKey] = updated
+        context.putPrefString(PreferKey.overflowMenuConfig, serialize(configs))
+    }
+
+    fun resetPageConfig(context: Context, pageKey: String) {
+        val configs = resetPage(readAll(context), pageKey)
+        context.putPrefString(
+            PreferKey.overflowMenuConfig,
+            if (configs.isEmpty()) "" else serialize(configs),
+        )
+    }
+
+    private fun readAll(context: Context): Map<String, OverflowPageConfig> =
+        parse(context.getPrefString(PreferKey.overflowMenuConfig))
+}
