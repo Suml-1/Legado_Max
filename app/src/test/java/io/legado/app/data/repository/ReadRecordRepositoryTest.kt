@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -405,6 +406,76 @@ class ReadRecordRepositoryTest {
         assertEquals(dayTwoEnd, remainingRecord?.lastRead)
         assertEquals(listOf("2026-05-03"), dao.getDetailsByBook(CURRENT_DEVICE_ID, "Delete Book", "Author").map { it.date })
         assertEquals(1, dao.getSessionsByBook(CURRENT_DEVICE_ID, "Delete Book", "Author").size)
+    }
+
+    @Test
+    fun `按日批删只移除所选书当天的明细和会话并重算总计`() = runTest {
+        val dao = FakeReadRecordDao()
+        val repository = ReadRecordRepository(dao) { CURRENT_DEVICE_ID }
+        val first = ReadRecord(CURRENT_DEVICE_ID, "A", "Author")
+        val second = first.copy(bookName = "B")
+        val other = first.copy(deviceId = "other")
+        val start = LocalDateTime.of(2026, 5, 2, 10, 0)
+        val yesterday = start.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val today = start.plusDays(1).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        for (book in listOf(first, second, other)) {
+            for (time in listOf(yesterday, today)) {
+                repository.saveReadSession(
+                    ReadRecordSession(
+                        deviceId = book.deviceId, bookName = book.bookName, bookAuthor = book.bookAuthor,
+                        startTime = time, endTime = time + 60_000L,
+                    ),
+                )
+            }
+        }
+
+        repository.deleteReadRecords(listOf(first, second), date = "2026-05-03")
+
+        for (name in listOf("A", "B")) {
+            val remaining = dao.getReadRecord(CURRENT_DEVICE_ID, name, "Author")
+            assertEquals(60_000L, remaining?.readTime)
+            assertEquals(yesterday + 60_000L, remaining?.lastRead)
+            assertEquals(listOf("2026-05-02"), dao.getDetailsByBook(CURRENT_DEVICE_ID, name, "Author").map { it.date })
+            assertEquals(listOf(yesterday), dao.getSessionsByBook(CURRENT_DEVICE_ID, name, "Author").map { it.startTime })
+        }
+        assertEquals(2, dao.getSessionsByBook("other", "A", "Author").size)
+        assertEquals(2, dao.getDetailsByBook("other", "A", "Author").size)
+
+        repository.deleteReadRecords(listOf(first, second), date = null)
+        assertEquals(listOf("other"), dao.getAllReadRecordsList().map { it.deviceId })
+        assertEquals(2, dao.getDetailsCount())
+        assertEquals(2, dao.getSessionsCount())
+    }
+
+    @Test
+    fun `日期没有匹配项时不清除只有总计的旧记录`() = runTest {
+        val dao = FakeReadRecordDao()
+        val record = ReadRecord(CURRENT_DEVICE_ID, "Legacy", "Author", 300_000L)
+        dao.insert(record)
+        ReadRecordRepository(dao).deleteReadRecords(listOf(record), date = "2026-05-03")
+        assertEquals(record, dao.getReadRecord(CURRENT_DEVICE_ID, "Legacy", "Author"))
+    }
+
+    @Test
+    fun `先恢复旧总计再阅读一天删当天仍保留之前时长`() = runTest {
+        val dao = FakeReadRecordDao()
+        val repository = ReadRecordRepository(dao) { CURRENT_DEVICE_ID }
+        val record = ReadRecord(CURRENT_DEVICE_ID, "Legacy", "Author", 300_000L, 1L)
+        dao.insert(record)
+        val start = LocalDateTime.of(2026, 5, 3, 10, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        repository.saveReadSession(
+            ReadRecordSession(
+                deviceId = record.deviceId, bookName = record.bookName, bookAuthor = record.bookAuthor,
+                startTime = start, endTime = start + 60_000L,
+            ),
+        )
+        assertEquals(360_000L, dao.getReadRecord(CURRENT_DEVICE_ID, "Legacy", "Author")?.readTime)
+
+        repository.deleteReadRecords(listOf(record), date = "2026-05-03")
+
+        assertEquals(300_000L, dao.getReadRecord(CURRENT_DEVICE_ID, "Legacy", "Author")?.readTime)
+        assertEquals(0, dao.getDetailsCount())
+        assertEquals(0, dao.getSessionsCount())
     }
 
     @Test

@@ -67,6 +67,9 @@ class TocActivity : VMBaseActivity<ActivityChapterListBinding, TocViewModel>(),
         }
     }
 
+    // 目录页溢出菜单很长，纳入「管理菜单」试点
+    override val overflowMenuManaged = true
+
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.book_toc, menu)
         this.menu = menu

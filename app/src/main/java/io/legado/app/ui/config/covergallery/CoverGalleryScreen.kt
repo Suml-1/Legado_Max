@@ -4,7 +4,6 @@ import io.legado.app.lib.theme.eInkGrayscale
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +76,7 @@ import io.legado.app.data.entities.CoverGalleryGroupWithImages
 import io.legado.app.data.entities.CoverGalleryImage
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageAccentColor
 import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.theme.pageCardElevatedContainerColor
@@ -84,6 +84,7 @@ import io.legado.app.ui.theme.pageMutedIconTint
 import io.legado.app.ui.theme.pageSecondaryTextColor
 import io.legado.app.ui.theme.pageSurfaceVariantColor
 import io.legado.app.ui.widget.components.AppPageTopBar
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import io.legado.app.ui.widget.dialog.TextDialog
@@ -303,43 +304,20 @@ fun CoverGalleryScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            AnimatedVisibility(visible = showSearch) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = {
-                        searchQuery = it
-                        viewModel.setSearchQuery(it)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text("搜索分组") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = {
-                                    searchQuery = ""
-                                    viewModel.setSearchQuery("")
-                                },
-                            ) {
-                                Icon(Icons.Default.Clear, contentDescription = "清除")
-                            }
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = elevatedContainerColor,
-                        unfocusedContainerColor = elevatedContainerColor,
-                        focusedBorderColor = pageAccentColor(),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedLeadingIconColor = pageAccentColor(),
-                        unfocusedLeadingIconColor = pageMutedIconTint(),
-                        focusedTrailingIconColor = pageAccentColor(),
-                        unfocusedTrailingIconColor = pageMutedIconTint(),
-                    ),
-                    singleLine = true,
-                )
-            }
+            AppSearchBar(
+                modifier = Modifier.padding(
+                    horizontal = AppDimens.searchBarHorizontalPadding,
+                    vertical = AppDimens.searchBarVerticalPadding,
+                ),
+                query = searchQuery,
+                onQueryChange = {
+                    searchQuery = it
+                    viewModel.setSearchQuery(it)
+                },
+                hint = stringResource(R.string.search_cover_group),
+                visible = showSearch,
+                animateVisibility = true,
+            )
 
             if (groups.isEmpty()) {
                 EmptyGallery(

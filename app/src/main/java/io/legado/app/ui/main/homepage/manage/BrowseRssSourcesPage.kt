@@ -17,13 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +39,8 @@ import io.legado.app.R
 import io.legado.app.constant.AppPattern
 import io.legado.app.data.appDb
 import io.legado.app.ui.theme.pageSecondaryTextColor
+
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.VerticalScrollbar
 import io.legado.app.ui.widget.components.card.GlassCard
 import io.legado.app.utils.cnCompare
@@ -96,14 +96,11 @@ fun BrowseRssSourcesPage(
                 .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text(stringResource(R.string.search_rss_source)) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
+            AppSearchBar(
                 modifier = Modifier.weight(1f),
-                textStyle = MaterialTheme.typography.bodyMedium,
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                hint = stringResource(R.string.search_rss_source),
             )
             Spacer(modifier = Modifier.size(8.dp))
             Box {

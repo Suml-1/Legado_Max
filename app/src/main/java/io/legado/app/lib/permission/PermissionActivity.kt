@@ -43,7 +43,7 @@ class PermissionActivity : AppCompatActivity() {
 //        val requestCode = intent.getIntExtra(KEY_INPUT_PERMISSIONS_CODE, 1000)
         val permissions = intent.getStringArrayExtra(KEY_INPUT_PERMISSIONS)!!
         when (intent.getIntExtra(KEY_INPUT_REQUEST_TYPE, Request.TYPE_REQUEST_PERMISSION)) {
-            //权限请求
+            // 权限请求
             Request.TYPE_REQUEST_PERMISSION -> showSettingDialog(permissions, rationale) {
                 lifecycleScope.launch {
                     try {
@@ -60,18 +60,18 @@ class PermissionActivity : AppCompatActivity() {
                     }
                 }
             }
-            //跳转到设置界面
+            // 跳转到设置界面
             Request.TYPE_REQUEST_SETTING -> showSettingDialog(permissions, rationale) {
                 openSettingsActivity()
             }
-            //所有文件的管理权限
+            // 所有文件的管理权限
             Request.TYPE_MANAGE_ALL_FILES_ACCESS -> showSettingDialog(permissions, rationale) {
                 try {
                     if (Permissions.isManageExternalStorage()) {
                         val settingIntent =
                             Intent(
                                 Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                Uri.parse("package:$packageName")
+                                Uri.parse("package:$packageName"),
                             )
                         settingActivityResult.launch(settingIntent)
                     } else {
@@ -87,12 +87,12 @@ class PermissionActivity : AppCompatActivity() {
             Request.TYPE_REQUEST_NOTIFICATIONS -> showSettingDialog(permissions, rationale) {
                 lifecycleScope.launch {
                     try {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                            && requestPermissionResult.launch(Permissions.POST_NOTIFICATIONS)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            requestPermissionResult.launch(Permissions.POST_NOTIFICATIONS)
                         ) {
                             onRequestPermissionFinish()
                         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            //这种方案适用于 API 26, 即8.0（含8.0）以上可以用
+                            // 这种方案适用于 API 26, 即8.0（含8.0）以上可以用
                             val intent = Intent()
                             intent.action = Settings.ACTION_APP_NOTIFICATION_SETTINGS
                             intent.putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
@@ -110,7 +110,8 @@ class PermissionActivity : AppCompatActivity() {
             }
 
             Request.TYPE_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS -> showSettingDialog(
-                permissions, rationale
+                permissions,
+                rationale,
             ) {
                 lifecycleScope.launch {
                     try {
@@ -120,7 +121,7 @@ class PermissionActivity : AppCompatActivity() {
                             "com.android.settings.fuelgauge.RequestIgnoreBatteryOptimizations"
                         val activities = packageManager.queryIntentActivities(
                             intent,
-                            PackageManager.MATCH_DEFAULT_ONLY
+                            PackageManager.MATCH_DEFAULT_ONLY,
                         )
                         if (activities.any { it.activityInfo.name == className }) {
                             val component = intent.resolveActivity(packageManager)
@@ -155,7 +156,6 @@ class PermissionActivity : AppCompatActivity() {
             }
         }
         onBackPressedDispatcher.addCallback(this) {
-
         }
     }
 
@@ -179,16 +179,15 @@ class PermissionActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<String>,
-        grantResults: IntArray
+        grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         RequestPlugins.sRequestCallback?.onRequestPermissionsResult(
             permissions,
-            grantResults
+            grantResults,
         )
         finish()
     }
-
 
     override fun startActivity(intent: Intent) {
         super.startActivity(intent)
@@ -205,15 +204,18 @@ class PermissionActivity : AppCompatActivity() {
     private fun showSettingDialog(
         permissions: Array<String>,
         rationale: CharSequence?,
-        onOk: () -> Unit
+        onOk: () -> Unit,
     ) {
         rationaleDialog?.dismiss()
         if (rationale.isNullOrEmpty()) {
+            // 静默结束也要回调，否则请求方的回调与 RequestPlugins 的静态引用不会被释放
+            RequestPlugins.sRequestCallback?.onRequestPermissionsResult(permissions, IntArray(0))
             finish()
             return
         }
         permissions.forEach {
             if (getDenyCount(it) > 5) {
+                RequestPlugins.sRequestCallback?.onRequestPermissionsResult(permissions, IntArray(0))
                 finish()
                 return
             }
@@ -227,14 +229,14 @@ class PermissionActivity : AppCompatActivity() {
             .setNegativeButton(R.string.dialog_cancel) { _, _ ->
                 RequestPlugins.sRequestCallback?.onRequestPermissionsResult(
                     permissions,
-                    IntArray(0)
+                    IntArray(0),
                 )
                 permissions.forEach { incrementDenyCount(it) }
                 finish()
             }.setOnCancelListener {
                 RequestPlugins.sRequestCallback?.onRequestPermissionsResult(
                     permissions,
-                    IntArray(0)
+                    IntArray(0),
                 )
                 finish()
             }

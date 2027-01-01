@@ -16,14 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,12 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.BasicAlertDialog
 import io.legado.app.R
 import io.legado.app.ui.theme.AppDimens
-import io.legado.app.ui.theme.composeActionRadius
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.VerticalScrollbar
 
 /**
@@ -99,30 +92,11 @@ fun AppSearchableChoiceDialog(
                         bottom = AppDimens.panelTitleBottomPadding,
                     ),
                 )
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppDimens.panelRowHorizontalPadding),
-                    singleLine = true,
-                    placeholder = {
-                        Text(text = stringResource(R.string.search))
-                    },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = stringResource(R.string.clear),
-                                )
-                            }
-                        }
-                    },
-                    shape = RoundedCornerShape(composeActionRadius()),
-                    textStyle = TextStyle.Default.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
+                AppSearchBar(
+                    modifier = Modifier.padding(horizontal = AppDimens.panelRowHorizontalPadding),
+                    query = query,
+                    onQueryChange = { query = it },
+                    hint = stringResource(R.string.search),
                 )
                 Box(
                     Modifier

@@ -32,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -47,12 +46,10 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import io.legado.app.ui.widget.components.explore.ExploreKindSelectSheet
-import io.legado.app.data.entities.rule.ExploreKind
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +64,7 @@ import androidx.compose.ui.zIndex
 import io.legado.app.R
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.domain.model.ModuleDef
+import io.legado.app.ui.main.homepage.DiscoveryCategories
 import io.legado.app.ui.main.homepage.HomepageManageActions
 import io.legado.app.ui.main.homepage.HomepageModuleManageUi
 import io.legado.app.ui.main.homepage.HomepageViewModel
@@ -245,22 +243,14 @@ private fun RssDiscoverTab(
     sourceName: String,
     actions: HomepageManageActions,
 ) {
-    // 异步获取订阅源的分类列表
-    // RSS 分类列表（Pair 格式），需转换为 ExploreKind 以传入选择弹窗
-    val rssKinds by produceState<List<Pair<String, String>>>(emptyList(), sourceUrl) {
-        value = actions.onGetRssKinds(sourceUrl)
-    }
-    val isLoadingKinds = rssKinds.isEmpty()
-    // 转换为 ExploreKind（RSS 无样式，使用默认值）
-    val rssExploreKinds = remember(rssKinds) {
-        rssKinds.map { (title, url) -> ExploreKind(title = title, url = url) }
-    }
+    val request = rememberDiscoveryCategories(sourceUrl, actions.onGetRssKinds)
+    val rssExploreKinds = (request.result as? DiscoveryCategories.Ready)?.kinds.orEmpty()
 
     var selectedModuleType by remember { mutableStateOf(HomepageModuleType.Grid.key) }
     var typeMenuExpanded by remember { mutableStateOf(false) }
     // 已选中的分类 URL 集合（以 URL 区分同名分类）
     var selectedKindUrls by remember(sourceUrl, selectedModuleType) { mutableStateOf(setOf<String>()) }
-    var showKindSheet by remember { mutableStateOf(false) }
+    var showKindSheet by remember(sourceUrl) { mutableStateOf(false) }
     var showManualAddDialog by remember { mutableStateOf(false) }
     var manualAddPrefill by remember { mutableStateOf<ModuleDef?>(null) }
 
@@ -312,23 +302,8 @@ private fun RssDiscoverTab(
         Spacer(modifier = Modifier.height(8.dp))
 
         // ---- 分类选择触发区 ----
-        if (isLoadingKinds) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                    Text(
-                        text = stringResource(R.string.homepage_loading_categories),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = pageSecondaryTextColor(),
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-            }
+        if (request.result !is DiscoveryCategories.Ready) {
+            DiscoveryCategoryStatus(request)
         } else {
             val selectedDisplayTitles = remember(selectedKindUrls, rssExploreKinds) {
                 selectedKindUrls.mapNotNull { url -> rssExploreKinds.find { k -> (k.url ?: k.title) == url }?.title }

@@ -1,7 +1,7 @@
 # Compose UI 规范 — 主题与样式
 
 > 原 `UI-ARCHITECTURE.md`（2026-08-19）拆分产物：§7，章节编号沿用原编号，跨文件引用按「文件名 §编号」格式书写。生效范围、执行方式、老代码策略等通用约定见 [README.md](./README.md)。
-> **最后更新**：2026-12-20
+> **最后更新**：2026-12-31
 
 ---
 
@@ -136,6 +136,8 @@ Text(stringResource(R.string.theme_copied, theme.name))
 
 #### 7.7.1 Compose 页面顶栏（强制）
 
+> 高度口径见 §7.7.6（有/无副标题分档）；页面级顶栏统一用 `AppPageTopBar`（`ui/widget/components/AppPageTopBar.kt`），不要在各页面另起 `TopAppBar` 模板。
+
 - **必须**通过 `pageTopBarColors()`（`ui/theme/CommonPageColors.kt`）取色，返回 `PageTopBarColors`（containerColor/contentColor/cornerRadius/shadowElevation/wallpaperFile/wallpaperAlpha）。
 - **必须**用 `Modifier.pageTopBarBackground(colors)` 承载顶栏容器（fillMaxWidth + shadow + clip + background + 壁纸），将 `containerColor` 设为 `Color.Transparent` 并把图标/标题色设为 `topBarColors.contentColor`（避免容器色被 TopAppBar 自身重绘覆盖）：
 
@@ -176,7 +178,8 @@ TopAppBar(
 - 亮度/颜色采样统一走 `ThemeConfig`（24×24 缩略图，失败也缓存，避免重组热路径反复解码；缓存键＝路径 + 修改时间 + 文件大小 + **裁切比例**，换个裁切口径不会误用旧结果）：`getImageLuminance(path)` 取整图平均亮度（窗口背景用），`getImageAverageColor(path, cropAspectRatio)` 取平均色、并可按宽高比只统计**居中裁切**后实际会显示的区域。顶栏壁纸的平均色**必须**走后者（`TopBarConfig.wallpaperAverageColor`，按顶栏约 5:1 估计可见条带）：顶栏又宽又扁，壁纸纵向只露出中间一条，宽图上下常见的留白/黑边从不出现在顶栏上，按整图平均会把它们一起算进去。
 - View 侧的取色依据直接来自顶栏那块背景 Drawable：`TitleBar.topBarContentColor()` 用 `Drawable.resolveSolidColor()` 把「圆角底色 + 顶栏壁纸」的 `LayerDrawable` **逐层合成**回一个代表色（`TopBarWallpaperDrawable.solidColor` 提供壁纸层的平均色 + 当前 alpha）。这样"顶栏背景被谁改过"（透明导航栏 / 墨水屏纸白 / 页面自己置透明）都能自动跟着走；**禁止**再在取色处按分支重算一遍底色。
 - **禁止**新增第二处取色：图标着色（`TitleBar.attachToActivity`）、标签栏/搜索框（`applyTopBarChildConfig`）、顶栏内的自定义子视图（如书架的分组名与箭头，见 `BookshelfFragment1.updateTitleColor`）都**必须**复用 `topBarContentColor()`，不得再出现 `getMenuColor(context, topBarTheme)` 或 `context.primaryTextColor` 直连。
-- **必须**：页面顶栏的菜单（含 `SearchView` 形式的 actionView）用 `Menu.applyTopBarTint(context)`（`utils/MenuExtensions.kt`）着色，**不要**用 `applyTint(context)`——后者按"主题主色 / 背景色"取色，与标题不同源。"我的"里的子界面正是这种"标题在 Activity 的 TitleBar 上、菜单在 Fragment 的 MenuProvider 里"的结构，`applyTint(context)` 还会在 Activity 之后执行并盖掉正确取色，表现为"标题深色、图标与搜索框浅色"；只有对话框这类没有页面顶栏的场景才继续用 `applyTint`。
+- **必须**：页面顶栏的菜单（含 `SearchView` 形式的 actionView）用 `Menu.applyTopBarTint(context)`（`utils/MenuExtensions.kt`）着色，**不要**用 `applyTint(context)`——后者按"主题主色 / 背景色"取色，与标题不同源。"我的"里的子界面正是这种"标题在 Activity 的 TitleBar 上、菜单在 Fragment 的 MenuProvider 里"的结构，`applyTint(context)` 还会在 Activity 之后执行并盖掉正确取色，表现为"标题深色、图标与搜索框浅色"；对话框这类没有页面顶栏的场景可以用 `applyTint`，但必须显式传入与顶栏底色一致的内容色（见下条）。
+- **View 弹窗的裸 `Toolbar`**：不能只靠布局里的 `android:theme="?attr/actionBarStyle"` 和 `menu.applyTint(context)` 默认取色。弹窗的 `actionBarStyle` 可能按弹窗默认主题落到浅色样式，导致标题、action 文字和 overflow 按钮在白天主题下变成黑色，而 `applyTint` 默认只处理菜单项图标。顶栏底色由代码动态设置（如 `primaryColor`）时，**必须**用 `resolveTopBarContentColor(context, Theme.Auto, 顶栏实际底色)` 算出一份内容色，同时应用到 `setTitleTextColor` / `setSubtitleTextColor`、菜单 `applyTint(context, theme, contentColor)`，并在视图建好后给 Toolbar 内的 action 文字和 overflow 按钮补色（可参考 `TextDialog`、`HelpSearchDialog`）。顶栏背景色来源仍按 §7.7.3 执行。
 - **例外**：`skipTopBarConfig` 的页面（阅读页 / 漫画页菜单，见 §7.7.5）**不吃**这套统一取色。`BaseActivity.onCreateOptionsMenu` 遇到这类顶栏会回退到按主题取色，顶栏与菜单的前景色由页面自己负责（阅读页用 `ReadMenu.titleBarContentColor`，并在 `onPrepareOptionsMenu` 里给菜单图标上色）；这类页面的状态栏图标也要跟随**它们自己的顶栏底色**（阅读页：正文态按阅读背景明暗，菜单态按菜单顶栏底色），不能套用全局顶栏配置。
 - **注意**：actionView 形式的菜单项（`Menu.iconItemOnLongClick` 把图标塞进 `ImageButton`）不吃 `item.icon` 上的 tint——`setTintMutate` 会 mutate 出新 Drawable 而 ImageButton 还拿着旧实例，所以 `applyTint` 会给其中的 ImageButton 重设一次 Drawable。
 - 顶栏背景被调用方另行改掉的页面（书籍详情页/音频播放页把顶栏改透明露出封面），改完背景**必须**调 `TitleBar.refreshTopBarContentColor()` 重算前景色，否则标题会停在"不透明底"时的旧配色上、与随后重算的图标不同色。
@@ -190,6 +193,28 @@ TopAppBar(
 - **书籍阅读页**（`ui/book/read/ReadMenu.kt`）：`view_read_menu.xml` 中 TitleBar 声明 `skipTopBarConfig="true"`。immersive 菜单顶栏跟随**阅读页背景色**（`ReadBookConfig.durConfig.curBgStr()`），非 immersive 用 `primaryColor`——跟随阅读主题是有意为之。
 
 > 若确有需求要统一这两处（如"阅读页也想用全局顶栏壁纸"），需作为独立需求评审，禁止顺手改。
+
+#### 7.7.6 顶栏高度口径（强制）
+
+> 背景：§7.7 此前只统一了颜色/背景/圆角/阴影（由 `TopBarConfig` 驱动），未统一**高度**。同为单行顶栏的「关于」（Compose `AppPageTopBar`，Material3 `TopAppBar` 默认 64dp）比「精准管理」（View `TitleBar`，`?attr/actionBarSize` 56dp）厚一截，带副标题的「阅读记录」更厚。用户口径：**带双标题的保持现在这个宽度，不带双标题的与精准管理一致**。
+>
+> 这里的「宽度」指**顶栏条带的视觉高度/厚度**（状态栏以下的可见条带），不是左右宽度：Compose `pageTopBarBackground` 是 `fillMaxWidth`，View `TitleBar` 是 `match_parent`，两套横向都铺满、无左右 padding，不存在横向宽度差。状态栏 insets 各按所在体系处理（View `TitleBar.fitStatusBar` 的 `topPadding`、Compose `TopAppBarDefaults.windowInsets` 的 `statusBars()`），**不在本条口径内**；比较与对齐只看状态栏以下的可见条带高度。
+
+| 顶栏形态 | 可见条带高度 | 基准实现 |
+| --- | --- | --- |
+| **双标题**（`subtitle != null`，标题 + 副标题两行） | 保留 Material3 `TopAppBar` 默认容器高度（手机 Compact 窗口 64dp）+ 双标题内容自然撑高；**禁止**压到 56dp 或裁掉副标题行 | `ui/book/readRecord/ReadRecordScreen.kt`（阅读记录） |
+| **单行 / 无副标题**（`subtitle == null`） | 与 View 侧 `TitleBar` 一致：`?attr/actionBarSize`（当前 56dp），即 `AppDimens.topBarHeight` | 精准管理 `ui/config/ConfigActivity.kt` + `activity_config.xml` / `view_title_bar.xml`；Compose 手工顶栏基准：`ModernRssContent.kt:260`、`ModernExploreContent.kt:402`、`HomepageScreen.kt:211`；`AppPageTopBar` 单行基准：`ui/about/AboutActivity.kt` |
+
+- **必须**复用 `ui/theme/AppDimens.kt` 的 `AppDimens.topBarHeight`（**已建立**，56.dp，注释即「对齐旧版 TitleBar 的 toolbar 56dp」），把单行顶栏高度收口在 `AppPageTopBar` 内部按 `subtitle == null` 统一处理；**禁止**另定义常量、在各调用点各自 `height(...)` / `padding(...)` 调高度或另起一套 `TopAppBar` 模板（遵循 §7.2）。现状实现：`AppPageTopBar` 由外层 `Column` + `Spacer(windowInsetsTopHeight(statusBars))` 承载状态栏 inset，`TopAppBar` 自身 `windowInsets = WindowInsets(0)`，单行时 `Modifier.height(AppDimens.topBarHeight)`、双标题时回到默认高度；Material3 `TopAppBar` 的 64dp 来自其自身容器规格、代码中没有显式写 64dp 作顶栏高度，覆写要在 `AppPageTopBar` 内部一次做对，不能靠调用点外层 `Modifier.height` 硬裁。
+- **连体顶栏**（`showBackground = false`，外层 `Column(pageTopBarBackground)` 承载背景，如 `DownloadManageScreen` / `FileManageScreen`）**同样**遵守本口径。
+- **View 体系**新页面继续使用 `TitleBar`（默认单行 56dp），**禁止**逐页覆写 `android:layout_height` 或改 `?attr/actionBarSize` 制造第三种高度；View 侧已有双标题的 `TitleBar`（Toolbar 双标题自然增高）同样保留现状。
+- **Dialog / 浮层顶栏**（§7.7.2）按浮层尺寸自行适配，不与页面级顶栏强行等高。
+
+#### 7.7.7 Compose 顶栏溢出菜单
+
+- 页面顶栏的「更多」按钮和下拉弹层统一使用 [`AppTopBarActionMenu`](../../../app/src/main/java/io/legado/app/ui/widget/components/AppTopBarActionMenu.kt)。按钮默认用三点图标，在 `AppPageTopBar` 内继承顶栏内容色；自定义顶栏传入 `pageTopBarColors().contentColor`。
+- 弹层统一使用页面主题的 `surfaceContainer`、`composePanelShape()` 和 `AppDimens.topBarMenuShadowElevation`，墨水屏模式下关闭阴影，独立窗口的灰阶处理由组件负责。页面只提供菜单项、点击动作及勾选或危险操作等语义，不单独覆盖弹层外观。
+- 同一按钮打开的子菜单用 `AppTopBarMenuPopup` 复用弹层样式，和按钮放在同一个 `Box` 内。列表行、卡片菜单、弹窗内菜单和 View 菜单不强制套用顶栏组件。
 
 ### 7.8 主题切换与页面重建
 
@@ -247,6 +272,10 @@ TopAppBar(
   - **禁止**改用 `MetricAffectingSpan` + `paint.colorFilter` 来绕开上面这条：它确实不影响渲染（不会把标题画没），但**只把汉字变灰、彩色表情照旧彩色**（同日实测：菜单里 😈📻🔶 仍是彩色），等于白做。
 - **必须**：**Compose 自建窗口的弹层**要在自己的 `modifier` 上再贴一次 `Modifier.eInkGrayscale()`——`AlertDialog` / `BasicAlertDialog` / `DropdownMenu` 都会另开窗口，内容在**子组合**里：`MaterialTheme` 这类 CompositionLocal 会被继承，但根层那个 Modifier 挂在布局树上、**不会**被继承，于是这类弹层里全是彩色（书源名的 🍅🎵、条目元信息的 👍▶ 等）。项目自带的弹窗组件（`AppConfirmDialog` / `AppRadioChoiceDialog` / `AppSearchableChoiceDialog` / `AppTagGridDialog` / `AppModalBottomSheet` / `BookBottomSheet` / `ExploreKindSelectSheet`）已内置，新写的弹层优先用它们。
 - **必须**：`ModalBottomSheet` 的灰阶要贴在**内容根**（`content` 里最外层那个 `Column` 的 modifier），**禁止**贴在 `ModalBottomSheet(modifier = ...)` 上——sheet 的宿主自带 `offset { sheetState.requireOffset() }` 平移，而 `eInkGrayscale` 的 `saveLayer` 图层按节点尺寸从原点截取，贴在 modifier 上会让平移后的内容只剩上半截（表现为弹窗下半部分被裁掉、透出下层页面）。
+- **必须**：Compose 底部弹窗统一用 `AppModalBottomSheet`，**不要**再手写 `ModalBottomSheet`。头部样式以阅读日历为基准：**标题顶对齐，标题与拖动条的间距与阅读日历一致**；标题行不要用 `Alignment.CenterVertically` 把标题和两侧的图标按钮一起居中——那会让标题被按钮高度往下挤，离拖动条过远。**禁止**在统一壳内容根叠加 `statusBars` 高度的 top padding 做"满屏补偿"，否则所有弹窗标题都会被推离拖动条（2026-12-01 阅读日历踩过）；无固定高度且内容超长的弹窗确需顶部保护时，在调用方自己的 `contentModifier` 里补。基准实现见 `AppModalBottomSheet` 的 `title` 头部。
+- **必须**：底部弹窗容器色统一用 `AppModalBottomSheet` 的默认值（`MaterialTheme.colorScheme.surface`），**禁止**在调用点传 `containerColor = pageCardContainerColor()` 覆盖成 `surfaceVariant`——同一批底部面板必须同一底色，否则视觉上明显不一致（2026-12-01 屏蔽规则面板踩过）。
+- **必须**：头部图标按钮的**视觉尺寸缩小**（`Icon` 用 `Modifier.size(20.dp)`），但**触控区仍保持 48dp**（`IconButton` 默认最小尺寸，见 `accessibility.md` §15.3），不要为了紧凑把 `IconButton` 本身缩到 48dp 以下。
+- **组件清单**：全项目底部弹窗（含 View 体系与 `Gravity.BOTTOM` 对话框）的定义与入口见 [`docs/architecture/底部弹窗面板清单.md`](../architecture/底部弹窗面板清单.md)。
 - **例外**：**窗口背景图**（`window.decorView.background`，如主界面壁纸）在内容根之外，根层盖不到，要按 `Drawable` 挂 paint 级滤镜（`ThemeConfig.getBgImage` 的 `withEInkFilter`）。这类滤镜不改解码结果、不额外开图层，代价可忽略；`CoverImageView` 等少量控件同样保留 paint 级滤镜作兜底。
 - **例外**：视频窗口（`VideoPlayerActivity`）走 Surface 输出层，不做整层合成（见 `EInkRender.rootLayerExcludedActivities`），画面保持彩色。
 - 滤镜作用在绘图层而不是解码结果上：同一个 Bitmap 关掉开关后仍是彩色的，不要为了墨水屏清 Glide 缓存，也不要在 Glide 请求上挂 `BitmapTransformation`（会多一份磁盘缓存副本）。

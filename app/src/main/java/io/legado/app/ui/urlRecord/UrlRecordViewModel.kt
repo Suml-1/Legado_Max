@@ -1,17 +1,19 @@
 package io.legado.app.ui.urlRecord
 
 import android.app.Application
+import android.util.Log
 import io.legado.app.base.BaseViewModel
+import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
-import io.legado.app.constant.PreferKey
 import io.legado.app.utils.putPrefBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
@@ -44,25 +46,11 @@ class UrlRecordViewModel(application: Application) : BaseViewModel(application) 
     private val _isRecordEnabled = MutableStateFlow(AppConfig.recordUrl)
     val isRecordEnabled: StateFlow<Boolean> = _isRecordEnabled.asStateFlow()
 
-    private var observeCoroutine: Coroutine<Unit>? = null
     private var domainCoroutine: Coroutine<Unit>? = null
     private var sourceNameCoroutine: Coroutine<Unit>? = null
     private var methodCoroutine: Coroutine<Unit>? = null
     
-    var currentDomain: String? = null
-        private set
-
-    var currentSourceName: String? = null
-        private set
-
-    var currentMethod: String? = null
-        private set
-
-    var currentSuccess: Boolean? = null
-        private set
-
-    var searchViewQuery: String? = null
-        private set
+    internal val filters = UrlRecordFilterState()
 
     init {
         observeRecords()
@@ -119,95 +107,31 @@ class UrlRecordViewModel(application: Application) : BaseViewModel(application) 
     /**
      * 观察URL记录数据（支持多条件筛选）
      */
-    fun observeRecords() {
-        observeCoroutine?.cancel()
-        observeCoroutine = execute {
-            appDb.urlRecordDao.flowFilter(
-                domain = currentDomain,
-                sourceName = currentSourceName,
-                method = currentMethod,
-                success = currentSuccess,
-                keyword = searchViewQuery
-            )
-                .onStart {
-                    _uiState.value = UrlRecordUIState.Loading
-                }
-                .catch { e ->
-                    _uiState.value = UrlRecordUIState.Error(e.message ?: "加载失败")
-                }
-                .collect { records ->
-                    recordCount.value = records.size
-                    _uiState.value = if (records.isEmpty()) {
-                        UrlRecordUIState.Empty
-                    } else {
-                        UrlRecordUIState.Success(records)
+    private fun observeRecords() {
+        execute {
+            filters.state.collectLatest { filter ->
+                appDb.urlRecordDao.flowFilter(
+                    domain = filter.domain,
+                    sourceName = filter.sourceName,
+                    method = filter.method,
+                    success = filter.success,
+                    keyword = filter.keyword,
+                )
+                    .onStart { _uiState.value = UrlRecordUIState.Loading }
+                    .catch { e ->
+                        Log.e("AppTag.UrlRecordViewModel", "Load filtered URL records failed", e)
+                        _uiState.value = UrlRecordUIState.Error(e.message.orEmpty())
                     }
-                }
+                    .collect { records ->
+                        recordCount.value = records.size
+                        _uiState.value = if (records.isEmpty()) {
+                            UrlRecordUIState.Empty
+                        } else {
+                            UrlRecordUIState.Success(records)
+                        }
+                    }
+            }
         }
-    }
-
-    /**
-     * 设置域名筛选
-     */
-    fun filterByDomain(domain: String?) {
-        currentDomain = domain
-        observeRecords()
-    }
-
-    /**
-     * 设置来源名称筛选
-     */
-    fun filterBySourceName(sourceName: String?) {
-        currentSourceName = sourceName
-        observeRecords()
-    }
-
-    /**
-     * 设置HTTP方法筛选
-     */
-    fun filterByMethod(method: String?) {
-        currentMethod = method
-        observeRecords()
-    }
-
-    /**
-     * 设置状态筛选
-     * @param success true=成功(2xx), false=失败, null=全部
-     */
-    fun filterByStatus(success: Boolean?) {
-        currentSuccess = success
-        observeRecords()
-    }
-
-    /**
-     * 设置搜索关键词
-     */
-    fun setSearchQuery(query: String?) {
-        searchViewQuery = query
-        observeRecords()
-    }
-
-    /**
-     * 清除所有筛选条件
-     */
-    fun clearAllFilters() {
-        currentDomain = null
-        currentSourceName = null
-        currentMethod = null
-        currentSuccess = null
-        searchViewQuery = null
-        observeRecords()
-    }
-
-    /**
-     * 是否有激活的筛选条件
-     */
-    fun hasActiveFilters(): Boolean {
-        return currentDomain != null || 
-               currentSourceName != null || 
-               currentMethod != null || 
-               currentSuccess != null ||
-               !searchViewQuery.isNullOrEmpty()
     }
 
     /**

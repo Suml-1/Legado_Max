@@ -1,16 +1,11 @@
 package io.legado.app.ui.book.explore.compose
 
-import io.legado.app.lib.theme.eInkGrayscale
-
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,6 +26,7 @@ import io.legado.app.R
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.domain.model.BookShelfState
 import io.legado.app.ui.theme.AppDimens
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.BlockProgressChip
 import io.legado.app.ui.widget.components.CategoryTabs
@@ -125,7 +121,6 @@ private fun ExploreShowTopBar(
     actions: ExploreShowActions,
     modifier: Modifier = Modifier,
 ) {
-    var showOverflowMenu by remember { mutableStateOf(false) }
     val layoutModeName = stringResource(
         when (controller.layoutMode) {
             EXPLORE_LAYOUT_GRID -> R.string.switch_layout_grid
@@ -164,74 +159,62 @@ private fun ExploreShowTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Box {
-                IconButton(onClick = { showOverflowMenu = true }) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.more),
-                    )
-                }
-                DropdownMenu(
-                    modifier = Modifier.eInkGrayscale(),
-                    expanded = showOverflowMenu,
-                    onDismissRequest = { showOverflowMenu = false },
-                ) {
+            AppTopBarActionMenu { closeMenu ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.add_all_to_shelf)) },
+                    onClick = {
+                        closeMenu()
+                        actions.onAddAllToShelfClick()
+                    },
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                R.string.switch_layout_current,
+                                layoutModeName,
+                            ),
+                        )
+                    },
+                    onClick = {
+                        closeMenu()
+                        controller.switchLayout()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.explore_block_rule)) },
+                    onClick = {
+                        closeMenu()
+                        actions.onShowBlockRuleClick()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.show_category_tab)) },
+                    trailingIcon = {
+                        Checkbox(
+                            checked = controller.showCategoryTab,
+                            onCheckedChange = null,
+                        )
+                    },
+                    onClick = {
+                        closeMenu()
+                        controller.toggleShowCategoryTab()
+                    },
+                )
+                if (controller.showCategoryTab) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.add_all_to_shelf)) },
-                        onClick = {
-                            showOverflowMenu = false
-                            actions.onAddAllToShelfClick()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    R.string.switch_layout_current,
-                                    layoutModeName,
-                                ),
-                            )
-                        },
-                        onClick = {
-                            showOverflowMenu = false
-                            controller.switchLayout()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.explore_block_rule)) },
-                        onClick = {
-                            showOverflowMenu = false
-                            actions.onShowBlockRuleClick()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.show_category_tab)) },
+                        text = { Text(stringResource(R.string.explore_preload)) },
                         trailingIcon = {
                             Checkbox(
-                                checked = controller.showCategoryTab,
+                                checked = controller.preloadMode == 1,
                                 onCheckedChange = null,
                             )
                         },
                         onClick = {
-                            showOverflowMenu = false
-                            controller.toggleShowCategoryTab()
+                            closeMenu()
+                            controller.togglePreload()
                         },
                     )
-                    if (controller.showCategoryTab) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.explore_preload)) },
-                            trailingIcon = {
-                                Checkbox(
-                                    checked = controller.preloadMode == 1,
-                                    onCheckedChange = null,
-                                )
-                            },
-                            onClick = {
-                                showOverflowMenu = false
-                                controller.togglePreload()
-                            },
-                        )
-                    }
                 }
             }
         },

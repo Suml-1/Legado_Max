@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.readRecord
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.constant.AppConst
@@ -14,21 +15,26 @@ import io.legado.app.data.repository.ReadRecordRepository
 import io.legado.app.help.config.AppConfig
 import io.legado.app.utils.getPrefInt
 import io.legado.app.utils.putPrefInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,7 +63,6 @@ data class ReadRecordUiState(
     val latestRecords: List<ReadRecord> = emptyList(),
     val readTimeRecords: List<ReadRecord> = emptyList(),
     val selectedDate: LocalDate? = null,
-    val searchKey: String? = null,
     val dailyReadCounts: Map<LocalDate, Int> = emptyMap(),
     val dailyReadTimes: Map<LocalDate, Long> = emptyMap(),
     val isSelectionMode: Boolean = false,
@@ -115,6 +120,9 @@ class ReadRecordViewModel : ViewModel() {
     private val _enableReadRecord = MutableStateFlow(AppConfig.enableReadRecord)
     val enableReadRecord = _enableReadRecord.asStateFlow()
     private val _searchKey = MutableStateFlow("")
+
+    /** 搜索框输入态：直连输入事件，不经由带库查询的 uiState，避免输入回显滞后导致光标跳动 */
+    val searchKey: StateFlow<String> = _searchKey.asStateFlow()
     private val _selectedDate = MutableStateFlow<LocalDate?>(null)
     private val _isSelectionMode = MutableStateFlow(false)
     private val _selectedRecords = MutableStateFlow<Set<RecordIdentity>>(emptySet())
@@ -205,19 +213,18 @@ class ReadRecordViewModel : ViewModel() {
     /** 是否正在加载更多 */
     private val _timelineLoadingMore = MutableStateFlow(false)
 
-    /** 用于取消上一次首屏加载的 Job */
-    private var timelineReloadJob: Job? = null
+    private var timelineAppendJob: Job? = null
+    private val timelineRefresh = MutableStateFlow(0)
 
     init {
-        // 当 displayMode / 搜索 / 日期筛选 变化时，重置 timeline 分页并重新加载首屏
-        viewModelScope.launch(Dispatchers.IO) {
-            combine(_displayMode, filterState) { mode, filter -> mode to filter }
-                .collect { (mode, filter) ->
+        viewModelScope.launch {
+            combine(_displayMode, filterState, timelineRefresh) { mode, filter, _ -> mode to filter }
+                .collectLatest { (mode, filter) ->
+                    // 翻页拿到的是旧列表快照，必须在重载前结束，否则可能把已删除的记录拼回去。
+                    _timelineHasMore.value = false
+                    timelineAppendJob?.cancelAndJoin()
                     if (mode == DisplayMode.TIMELINE) {
-                        timelineReloadJob?.cancel()
-                        timelineReloadJob = launch(Dispatchers.IO) {
-                            loadTimelineFirstPage(filter.query, filter.dateStr)
-                        }
+                        withContext(Dispatchers.IO) { loadTimelineFirstPage(filter.query, filter.dateStr) }
                     }
                 }
         }
@@ -244,8 +251,8 @@ class ReadRecordViewModel : ViewModel() {
         val lastSession = currentRaw.last()
         val query = _searchKey.value
         val dateStr = _selectedDate.value?.format(DateTimeFormatter.ISO_LOCAL_DATE)
-        viewModelScope.launch(Dispatchers.IO) {
-            _timelineLoadingMore.value = true
+        _timelineLoadingMore.value = true
+        timelineAppendJob = viewModelScope.launch(Dispatchers.IO) {
             val moreSessions = repository.loadSessionsPage(
                 query,
                 dateStr,
@@ -365,7 +372,6 @@ class ReadRecordViewModel : ViewModel() {
             latestRecords = records,
             readTimeRecords = records.sortedByDescending { it.readTime },
             selectedDate = selectedDate,
-            searchKey = filter.query,
             dailyReadCounts = dailyReadCounts,
             dailyReadTimes = dailyReadTimes,
             isSelectionMode = extra.isSelectionMode,
@@ -406,21 +412,43 @@ class ReadRecordViewModel : ViewModel() {
         _selectedDate.value = date
     }
 
+    internal val deletion = ReadRecordDeleteState()
+    // 连续失败只需提示最近一次，避免恢复前台后依次弹出相同提示。
+    private val deleteFailure = Channel<Unit>(Channel.CONFLATED)
+    val deleteFailures = deleteFailure.receiveAsFlow()
+
     fun deleteDetail(detail: ReadRecordDetail) {
-        viewModelScope.launch { repository.deleteDetail(detail) }
+        requestDelete { repository.deleteDetail(detail) }
     }
 
     fun deleteSession(session: ReadRecordSession) {
-        viewModelScope.launch { repository.deleteSession(session) }
+        requestDelete { repository.deleteSession(session) }
     }
 
     fun deleteReadRecord(record: ReadRecord) {
-        viewModelScope.launch {
-            val selectedDate = _selectedDate.value?.format(DateTimeFormatter.ISO_LOCAL_DATE)
-            if (selectedDate == null) {
-                repository.deleteReadRecord(record)
-            } else {
-                repository.deleteReadRecordByDate(record, selectedDate)
+        deleteBooks(listOf(record), batch = false)
+    }
+
+    private fun deleteBooks(records: List<ReadRecord>, batch: Boolean) {
+        // 在弹窗出现前固定范围，不能在逐本删除时重新读取筛选条件。
+        val date = _selectedDate.value?.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        requestDelete(batch, date) { repository.deleteReadRecords(records, date) }
+    }
+
+    private fun requestDelete(batch: Boolean = false, date: String? = null, action: suspend () -> Unit) {
+        deletion.request(batch, date) {
+            viewModelScope.launch {
+                try {
+                    action()
+                    if (batch) exitSelectionMode()
+                    // 时间线是分页快照，不会像其他视图一样随 Room 自动刷新。
+                    if (_displayMode.value == DisplayMode.TIMELINE) timelineRefresh.value++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("AppTag.ReadRecordViewModel", "Delete reading history failed (batch=$batch)", e)
+                    deleteFailure.trySend(Unit)
+                }
             }
         }
     }
@@ -574,19 +602,10 @@ class ReadRecordViewModel : ViewModel() {
     }
 
     fun deleteSelectedRecords() {
-        viewModelScope.launch {
-            val selectedList = _selectedRecords.value.map { identity ->
-                ReadRecord(
-                    deviceId = identity.first,
-                    bookName = identity.second,
-                    bookAuthor = identity.third,
-                )
-            }
-            selectedList.forEach { record ->
-                repository.deleteReadRecord(record)
-            }
-            exitSelectionMode()
+        val records = _selectedRecords.value.map { (deviceId, bookName, author) ->
+            ReadRecord(deviceId, bookName, author)
         }
+        if (records.isNotEmpty()) deleteBooks(records, batch = true)
     }
 
     fun addTestReadRecord(bookName: String, bookAuthor: String): ReadRecord {

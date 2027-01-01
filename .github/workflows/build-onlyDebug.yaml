@@ -1,13 +1,41 @@
 name: Build Debug APK
 
 on:
-  # 只有当代码推送到 test 分支，或者提交 PR 到 test 分支时才会触发
+  # 只有 app 构建输入变更时才触发打包；docs/、README 等非构建文件不触发
+  # 新增参与构建的模块/目录时，需同步补充下面的 paths 白名单
   push:
     branches:
       - test
+    paths:
+      - 'app/**'
+      - 'modules/book/**'
+      - 'modules/rhino/**'
+      - 'third_party/maven/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.github/workflows/build-onlyDebug.yaml'
   pull_request:
     branches:
       - test
+    paths:
+      - 'app/**'
+      - 'modules/book/**'
+      - 'modules/rhino/**'
+      - 'third_party/maven/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.github/workflows/build-onlyDebug.yaml'
+
+permissions:
+  contents: write
 
 # 同一个分支连续 push 时，取消旧任务，节省资源
 concurrency:
@@ -48,10 +76,19 @@ jobs:
           # 在 Linux 环境下执行，精准打包 AppMaxDebug 变体，并跳过 Google Services 检查
           ./gradlew assembleAppMaxDebug -x processAppSDebugGoogleServices --parallel --daemon
 
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: debug-apk
-          # 指定打包后的 APK 路径，如果你的输出路径不同请自行修改
-          path: app/build/outputs/apk/appMax/debug/*.apk
-          retention-days: 7 # 保留 7 天，过期自动清理
+      # 发到固定的滚动预发布 test-debug：Release 直链下载比 Artifacts 快，
+      # 每次删旧建新，只保留最新一个包。仅 push 到 test 时发布，PR 只验证编译。
+      - name: Publish Debug APK to Prerelease
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=$(ls app/build/outputs/apk/appMax/debug/*.apk | head -n 1)
+          echo "APK: $apk"
+          printf 'test 分支自动打包的 debug 包，每次打包覆盖更新。\n\n- 提交：%s\n- 构建时间（UTC）：%s\n' "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M:%S')" > release-notes.md
+          gh release delete test-debug --yes --cleanup-tag || true
+          gh release create test-debug "$apk" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Test Debug（滚动更新）" \
+            --notes-file release-notes.md

@@ -3,34 +3,28 @@ package io.legado.app.ui.source.recycle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,8 +46,11 @@ import io.legado.app.R
 import io.legado.app.ui.source.recycle.components.SourceRecycleBinItem
 import io.legado.app.ui.source.recycle.components.SourceRecycleDropdownMenu
 import io.legado.app.ui.source.recycle.components.SourceRecycleDropdownMenuItem
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageSecondaryTextColor
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppPageTopBar
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
@@ -76,7 +73,6 @@ fun SourceRecycleBinScreen(
     // 瞬态状态（§4.2 上限 3 个）：菜单展开态保留本地；
     // searchQuery 为可空（null = 关闭，"" = 展开且为空），用 rememberSaveable 支持进程重建恢复（§4.2）
     var filterMenuExpanded by remember { mutableStateOf(false) }
-    var actionMenuExpanded by remember { mutableStateOf(false) }
     var itemMenuExpanded by remember { mutableStateOf<Long?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf<String?>(null) }
     val showSearch = searchQuery != null
@@ -179,38 +175,27 @@ fun SourceRecycleBinScreen(
                                 contentDescription = stringResource(R.string.delete_forever)
                             )
                         }
-                        Box {
-                            IconButton(onClick = { actionMenuExpanded = true }) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = stringResource(R.string.more)
-                                )
-                            }
-                            SourceRecycleDropdownMenu(
-                                expanded = actionMenuExpanded,
-                                onDismissRequest = { actionMenuExpanded = false }
-                            ) {
-                                SourceRecycleDropdownMenuItem(
-                                    text = stringResource(
-                                        if (selectedIds.size == displayedItems.size) {
-                                            R.string.un_select_all
-                                        } else {
-                                            R.string.select_all
-                                        }
-                                    ),
-                                    selected = selectedIds.size == displayedItems.size,
-                                    onClick = {
-                                        if (selectedIds.size == displayedItems.size) {
-                                            viewModel.clearSelection()
-                                        } else {
-                                            viewModel.setSelected(
-                                                displayedItems.mapTo(linkedSetOf()) { it.id }
-                                            )
-                                        }
-                                        actionMenuExpanded = false
+                        AppTopBarActionMenu { closeMenu ->
+                            SourceRecycleDropdownMenuItem(
+                                text = stringResource(
+                                    if (selectedIds.size == displayedItems.size) {
+                                        R.string.un_select_all
+                                    } else {
+                                        R.string.select_all
                                     }
-                                )
-                            }
+                                ),
+                                selected = selectedIds.size == displayedItems.size,
+                                onClick = {
+                                    if (selectedIds.size == displayedItems.size) {
+                                        viewModel.clearSelection()
+                                    } else {
+                                        viewModel.setSelected(
+                                            displayedItems.mapTo(linkedSetOf()) { it.id }
+                                        )
+                                    }
+                                    closeMenu()
+                                }
+                            )
                         }
                     } else {
                         if (activity != null) {
@@ -256,57 +241,46 @@ fun SourceRecycleBinScreen(
                                 }
                             }
                         }
-                        Box {
-                            IconButton(onClick = { actionMenuExpanded = true }) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = stringResource(R.string.more)
-                                )
-                            }
-                            SourceRecycleDropdownMenu(
-                                expanded = actionMenuExpanded,
-                                onDismissRequest = { actionMenuExpanded = false }
-                            ) {
-                                SourceRecycleDropdownMenuItem(
-                                    text = stringResource(
-                                        if (enabled) {
-                                            R.string.disable_source_recycle_bin
-                                        } else {
-                                            R.string.enable_source_recycle_bin
-                                        }
-                                    ),
-                                    selected = enabled,
-                                    onClick = {
-                                        viewModel.setEnabled(!enabled)
-                                        actionMenuExpanded = false
+                        AppTopBarActionMenu { closeMenu ->
+                            SourceRecycleDropdownMenuItem(
+                                text = stringResource(
+                                    if (enabled) {
+                                        R.string.disable_source_recycle_bin
+                                    } else {
+                                        R.string.enable_source_recycle_bin
                                     }
-                                )
-                                SourceRecycleDropdownMenuItem(
-                                    text = stringResource(R.string.select_all),
-                                    enabled = displayedItems.isNotEmpty(),
-                                    onClick = {
-                                        viewModel.setSelected(
-                                            displayedItems.mapTo(linkedSetOf()) { it.id }
-                                        )
-                                        actionMenuExpanded = false
-                                    }
-                                )
-                                SourceRecycleDropdownMenuItem(
-                                    text = stringResource(R.string.clear),
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.DeleteSweep,
-                                            contentDescription = null
-                                        )
-                                    },
-                                    destructive = true,
-                                    enabled = items.isNotEmpty(),
-                                    onClick = {
-                                        actionMenuExpanded = false
-                                        viewModel.showDialog(RecycleBinDialogState.ClearAll)
-                                    }
-                                )
-                            }
+                                ),
+                                selected = enabled,
+                                onClick = {
+                                    viewModel.setEnabled(!enabled)
+                                    closeMenu()
+                                }
+                            )
+                            SourceRecycleDropdownMenuItem(
+                                text = stringResource(R.string.select_all),
+                                enabled = displayedItems.isNotEmpty(),
+                                onClick = {
+                                    viewModel.setSelected(
+                                        displayedItems.mapTo(linkedSetOf()) { it.id }
+                                    )
+                                    closeMenu()
+                                }
+                            )
+                            SourceRecycleDropdownMenuItem(
+                                text = stringResource(R.string.clear),
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.DeleteSweep,
+                                        contentDescription = null
+                                    )
+                                },
+                                destructive = true,
+                                enabled = items.isNotEmpty(),
+                                onClick = {
+                                    closeMenu()
+                                    viewModel.showDialog(RecycleBinDialogState.ClearAll)
+                                }
+                            )
                         }
                     }
             }
@@ -317,39 +291,17 @@ fun SourceRecycleBinScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            AnimatedVisibility(visible = showSearch && !isSelectionMode) {
-                OutlinedTextField(
-                    value = searchQuery.orEmpty(),
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    placeholder = { Text(stringResource(R.string.search)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (!searchQuery.isNullOrEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(
-                                    Icons.Default.Clear,
-                                    contentDescription = stringResource(R.string.clear)
-                                )
-                            }
-                        }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        disabledContainerColor = MaterialTheme.colorScheme.surface,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                        focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    singleLine = true
-                )
-            }
+            AppSearchBar(
+                modifier = Modifier.padding(
+                    horizontal = AppDimens.searchBarHorizontalPadding,
+                    vertical = AppDimens.searchBarVerticalPadding,
+                ),
+                query = searchQuery.orEmpty(),
+                onQueryChange = { searchQuery = it },
+                hint = stringResource(R.string.search),
+                visible = showSearch && !isSelectionMode,
+                animateVisibility = true,
+            )
 
             if (displayedItems.isEmpty()) {
                 Box(

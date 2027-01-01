@@ -12,9 +12,13 @@ internal object RequestPlugins {
         sRequestCallback = callback
     }
 
+    fun clearRequestCallback(callback: OnRequestPermissionsResultCallback) {
+        if (sRequestCallback === callback) {
+            sRequestCallback = null
+        }
+    }
+
     fun setOnPermissionsResultCallback(callback: OnPermissionsResultCallback) {
         sResultCallback = callback
     }
-
-
 }

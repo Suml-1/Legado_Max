@@ -33,12 +33,15 @@ object CacheManifestHelper {
 
     fun read(book: Book): CacheBookManifest? = read(manifestFile(book))
 
-    fun read(file: File): CacheBookManifest? {
+    fun read(file: File): CacheBookManifest? = read(file, force = false)
+
+    /** 手动校准时忽略时间戳，覆盖外部恢复文件时保留原修改时间的情况。 */
+    fun read(file: File, force: Boolean): CacheBookManifest? {
         if (!file.isFile) return null
         val path = file.absolutePath
         val modified = file.lastModified()
         manifestMemo[path]?.let { (memoModified, manifest) ->
-            if (memoModified == modified) return manifest
+            if (!force && memoModified == modified) return manifest
         }
         val manifest = runCatching {
             GSON.fromJsonObject<CacheBookManifest>(file.readText()).getOrNull()

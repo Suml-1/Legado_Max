@@ -1,27 +1,67 @@
 package io.legado.app.ui.book.storage
 
+import io.legado.app.MainDispatcherRule
 import io.legado.app.constant.BookType
-import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
+import io.legado.app.domain.gateway.CacheCatalogGateway
+import io.legado.app.domain.model.CacheBookInfo
+import io.legado.app.domain.model.CacheBookItem
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * 缓存管理页的列表筛选与章节筛选逻辑（testing.md §16）
- *
- * 归类/清点数据来自数据库与文件系统，这里只覆盖能在内存里判定的纯逻辑；
- * 界面状态机与缓存任务的启动交给 Activity 侧的 Fake [CacheTaskStarter] 走真机验证。
- */
+/** 缓存管理的首屏、分类切换、列表搜索与章节筛选。 */
 class CacheManageViewModelTest {
+    @get:Rule
+    val main = MainDispatcherRule(StandardTestDispatcher())
 
-    private fun book(
-        name: String = "",
-        author: String = "",
-        originName: String = "",
-        bookUrl: String = "https://test.local/book"
-    ) = Book(bookUrl = bookUrl, name = name, author = author, originName = originName)
+    @Test
+    fun `重进先给未过滤快照_切别的分类不展示上个分类`() = runTest(main.dispatcher) {
+        val catalog = FakeCatalog()
+        val first = CacheManageViewModel(catalog = catalog)
+        advanceUntilIdle()
+        first.setSearchKey("甲")
+        assertEquals(1, first.uiState.value.items.size)
+        val second = CacheManageViewModel(catalog = catalog)
+        assertEquals(2, second.uiState.value.items.size)
+        assertFalse(second.uiState.value.loading)
+        second.switchMode(CacheManageMode.AUDIO)
+        assertTrue(second.uiState.value.items.isEmpty())
+        advanceUntilIdle()
+        second.switchMode(CacheManageMode.BOOK)
+        assertEquals(2, second.uiState.value.items.size)
+        second.refresh()
+        advanceUntilIdle()
+        assertTrue(catalog.forced)
+    }
+
+    @Test
+    fun `统计清理后回到同一分类不再显示已删项`() = runTest(main.dispatcher) {
+        val catalog = FakeCatalog()
+        val vm = CacheManageViewModel(catalog = catalog)
+        advanceUntilIdle()
+        vm.onBooksCleared("a")
+        vm.switchMode(CacheManageMode.BOOK)
+        advanceUntilIdle()
+        assertEquals(listOf("乙"), vm.uiState.value.items.map { it.book.name })
+    }
+
+    private inner class FakeCatalog : CacheCatalogGateway {
+        var forced = false
+        private var books = listOf(item("甲", bookUrl = "a"), item("乙", bookUrl = "b"))
+        override fun snapshot(type: Int) = books.takeIf { type == BookType.text }
+        override fun load(type: Int, force: Boolean) = flowOf(snapshot(type).orEmpty()).also { forced = force }
+        override fun invalidateBooks(keys: Set<String>?) {
+            books = books.filter { keys != null && it.book.bookUrl !in keys }
+        }
+        override suspend fun refreshBook(type: Int, bookUrl: String) = null
+    }
 
     private fun item(
         name: String = "",
@@ -29,8 +69,7 @@ class CacheManageViewModelTest {
         originName: String = "",
         bookUrl: String = "https://test.local/book"
     ) = CacheBookItem(
-        book = book(name, author, originName, bookUrl),
-        mode = CacheManageMode.BOOK,
+        book = CacheBookInfo(bookUrl, name, BookType.text, author, originName = originName),
         cachedCount = 0,
         totalChapterCount = 0
     )

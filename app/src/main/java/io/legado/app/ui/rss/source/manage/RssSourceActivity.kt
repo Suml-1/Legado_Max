@@ -243,8 +243,6 @@ class RssSourceActivity :
                 item.isChecked = !item.isChecked
                 groupSourcesByDomain = item.isChecked
                 appCtx.putPrefBoolean(PreferKey.rssSourceGroupByDomain, item.isChecked)
-                adapter.showSourceHost = item.isChecked
-                itemTouchCallback.isCanDrag = !item.isChecked && sort == RssSourceSort.Default
                 upSourceFlow(searchView.query?.toString())
             }
 
@@ -424,6 +422,8 @@ class RssSourceActivity :
     }
 
     private fun upSourceFlow(searchKey: String? = null) {
+        itemTouchCallback.isCanDrag = false
+        adapter.showSourceHost = groupSourcesByDomain
         sourceFlowJob?.cancel()
         sourceFlowJob = lifecycleScope.launch {
             when {
@@ -633,7 +633,10 @@ class RssSourceActivity :
         }
     }
 
-    override fun upOrder() {
-        viewModel.upOrder()
+    override fun saveOrder(orderedSourceUrls: List<String>) {
+        val ascendingUrls = if (sortAscending) orderedSourceUrls else orderedSourceUrls.reversed()
+        viewModel.saveOrder(ascendingUrls) {
+            upSourceFlow(searchView.query?.toString())
+        }
     }
 }
