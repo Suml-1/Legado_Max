@@ -5,11 +5,13 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import io.legado.app.constant.AppPattern
 import io.legado.app.data.entities.RssSource
 import io.legado.app.data.entities.RssSourceLite
 import io.legado.app.utils.cnCompare
+import io.legado.app.utils.mergeFilteredOrder
 import io.legado.app.utils.splitNotBlank
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.Flow
@@ -36,7 +38,7 @@ interface RssSourceDao {
     @get:Query("select count(sourceUrl) from rssSources")
     val size: Int
 
-    @Query("SELECT * FROM rssSources order by customOrder")
+    @Query("SELECT * FROM rssSources ORDER BY customOrder, rowid")
     fun flowAll(): Flow<List<RssSource>>
 
     @Query("SELECT sourceUrl, sourceName, sourceGroup, rulePubDate FROM rssSources ORDER BY customOrder")
@@ -48,7 +50,7 @@ interface RssSourceDao {
         or sourceUrl like '%' || :key || '%' 
         or sourceGroup like '%' || :key || '%'
         or sourceComment like '%' || :key || '%'
-        order by customOrder"""
+        order by customOrder, rowid"""
     )
     fun flowSearch(key: String): Flow<List<RssSource>>
 
@@ -58,20 +60,20 @@ interface RssSourceDao {
         or sourceGroup like :key || ',%' 
         or sourceGroup like  '%,' || :key
         or sourceGroup like  '%,' || :key || ',%')
-        order by customOrder"""
+        order by customOrder, rowid"""
     )
     fun flowGroupSearch(key: String): Flow<List<RssSource>>
 
-    @Query("SELECT * FROM rssSources where enabled = 1 order by customOrder")
+    @Query("SELECT * FROM rssSources WHERE enabled = 1 ORDER BY customOrder, rowid")
     fun flowEnabled(): Flow<List<RssSource>>
 
-    @Query("SELECT * FROM rssSources where enabled = 0 order by customOrder")
+    @Query("SELECT * FROM rssSources WHERE enabled = 0 ORDER BY customOrder, rowid")
     fun flowDisabled(): Flow<List<RssSource>>
 
-    @Query("select * from rssSources where loginUrl is not null and loginUrl != ''")
+    @Query("SELECT * FROM rssSources WHERE loginUrl IS NOT NULL AND loginUrl != '' ORDER BY customOrder, rowid")
     fun flowLogin(): Flow<List<RssSource>>
 
-    @Query("select * from rssSources where sourceGroup is null or sourceGroup = '' or sourceGroup like '%未分组%'")
+    @Query("SELECT * FROM rssSources WHERE sourceGroup IS NULL OR sourceGroup = '' OR sourceGroup LIKE '%未分组%' ORDER BY customOrder, rowid")
     fun flowNoGroup(): Flow<List<RssSource>>
 
     @Query(
@@ -139,6 +141,26 @@ interface RssSourceDao {
 
     @Query("update rssSources set enabled = :enable where sourceUrl = :sourceUrl")
     fun enable(sourceUrl: String, enable: Boolean)
+
+    @Query("SELECT sourceUrl FROM rssSources ORDER BY customOrder, rowid")
+    suspend fun sourceUrlsInManualOrder(): List<String>
+
+    @Query(
+        """UPDATE rssSources SET customOrder = :customOrder
+           WHERE sourceUrl = :sourceUrl AND customOrder != :customOrder"""
+    )
+    suspend fun updateManualOrder(sourceUrl: String, customOrder: Int)
+
+    /** 合并可见源的拖拽顺序，只更新排序列，避免覆盖保存前发生的其他编辑。 */
+    @Transaction
+    suspend fun saveManualOrder(orderedSourceUrls: List<String>) {
+        val currentUrls = sourceUrlsInManualOrder()
+        val reordered = mergeFilteredOrder(currentUrls, orderedSourceUrls) { it }
+        if (reordered == currentUrls) return
+        reordered.forEachIndexed { index, sourceUrl ->
+            updateManualOrder(sourceUrl, index + 1)
+        }
+    }
 
     private fun dealGroups(list: List<String>): List<String> {
         val groups = linkedSetOf<String>()

@@ -1,7 +1,5 @@
 package io.legado.app.ui.main.homepage
 
-import io.legado.app.lib.theme.eInkGrayscale
-
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
@@ -40,11 +38,9 @@ import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -96,12 +92,15 @@ import io.legado.app.ui.main.homepage.modules.HomepageModuleSkeleton
 import io.legado.app.ui.rss.read.ReadRssActivity
 import io.legado.app.ui.main.homepage.modules.RankingModule
 import io.legado.app.ui.main.homepage.modules.WaterfallItem
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageAccentColor
 import io.legado.app.ui.theme.pageCardElevatedContainerColor
 import io.legado.app.ui.theme.pageSecondaryTextColor
 import io.legado.app.ui.theme.pageTopBarColors
 import io.legado.app.ui.theme.pageTopBarBackground
 import io.legado.app.ui.about.AppLogDialog
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
+import io.legado.app.ui.widget.components.AppTopBarMenuPopup
 import io.legado.app.ui.widget.components.BookBottomSheet
 import io.legado.app.ui.widget.components.card.GlassCard
 import io.legado.app.utils.showDialogFragment
@@ -136,7 +135,6 @@ fun HomepageScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showManageSheet by remember { mutableStateOf(false) }
-    var showOverflowMenu by remember { mutableStateOf(false) }
     var showLayoutMenu by remember { mutableStateOf(false) }
     val layoutMode by viewModel.layoutMode.collectAsStateWithLifecycle()
     val preloadMode by viewModel.preloadMode.collectAsStateWithLifecycle()
@@ -208,7 +206,7 @@ fun HomepageScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .height(AppDimens.topBarHeight),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -229,22 +227,14 @@ fun HomepageScreen(
                     }
                     // 三点菜单（切换布局、帮助等）
                     Box {
-                        IconButton(onClick = { showOverflowMenu = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.homepage_more),
-                                tint = topBarColors.contentColor,
-                            )
-                        }
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
-                            expanded = showOverflowMenu,
-                            onDismissRequest = { showOverflowMenu = false },
-                        ) {
+                        AppTopBarActionMenu(
+                            iconTint = topBarColors.contentColor,
+                            contentDescription = stringResource(R.string.homepage_more),
+                        ) { closeMenu ->
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.homepage_switch_layout)) },
                                 onClick = {
-                                    showOverflowMenu = false
+                                    closeMenu()
                                     showLayoutMenu = true
                                 },
                             )
@@ -259,7 +249,7 @@ fun HomepageScreen(
                                     },
                                     onClick = {
                                         viewModel.setPreloadMode(if (preloadMode == 0) 1 else 0)
-                                        showOverflowMenu = false
+                                        closeMenu()
                                     },
                                     trailingIcon = {
                                         Icon(
@@ -273,21 +263,20 @@ fun HomepageScreen(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.log)) },
                                 onClick = {
-                                    showOverflowMenu = false
+                                    closeMenu()
                                     (context as? AppCompatActivity)?.showDialogFragment<AppLogDialog>()
                                 },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.homepage_help)) },
                                 onClick = {
-                                    showOverflowMenu = false
+                                    closeMenu()
                                     (context as? AppCompatActivity)?.showHelp("homepageHelp")
                                 },
                             )
                         }
                         // 布局选择子菜单
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
+                        AppTopBarMenuPopup(
                             expanded = showLayoutMenu,
                             onDismissRequest = { showLayoutMenu = false },
                         ) {

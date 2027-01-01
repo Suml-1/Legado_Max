@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -58,6 +59,7 @@ import io.legado.app.data.entities.RssSource
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageTopBarBackground
 import io.legado.app.ui.theme.pageTopBarColors
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppImage
 import io.legado.app.ui.widget.components.dialog.AppSearchableChoiceDialog
 import io.legado.app.ui.widget.components.dialog.AppTagGridDialog
@@ -247,7 +249,6 @@ private fun ModernRssSourceRow(
         ?.sourceName
         ?: sources.firstOrNull()?.sourceName
         ?: stringResource(R.string.rss)
-    var showMoreMenu by remember { mutableStateOf(false) }
     // 头部行顶替旧版 TitleBar，配色必须继续走 TopBarConfig 统一体系
     val topBarColors = pageTopBarColors()
 
@@ -285,27 +286,17 @@ private fun ModernRssSourceRow(
                     .size(28.dp)
             )
         }
-        Box {
-            androidx.compose.material3.IconButton(onClick = { showMoreMenu = true }) {
-                androidx.compose.material3.Icon(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_more_vert),
-                    contentDescription = stringResource(R.string.more),
-                    tint = topBarColors.contentColor
+        AppTopBarActionMenu(
+            iconTint = topBarColors.contentColor,
+        ) { closeMenu ->
+            moreMenuItems().filter { it.visible }.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(text = item.title) },
+                    onClick = {
+                        closeMenu()
+                        onMenuItem(item.id)
+                    }
                 )
-            }
-            androidx.compose.material3.DropdownMenu(
-                expanded = showMoreMenu,
-                onDismissRequest = { showMoreMenu = false }
-            ) {
-                moreMenuItems().filter { it.visible }.forEach { item ->
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = { androidx.compose.material3.Text(text = item.title) },
-                        onClick = {
-                            showMoreMenu = false
-                            onMenuItem(item.id)
-                        }
-                    )
-                }
             }
         }
     }

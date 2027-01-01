@@ -311,7 +311,9 @@
     <string name="bookshelf_management">书架管理</string>
     <string name="clear_bookshelf_s">这将会删除所有书籍，请谨慎操作。</string>
     <string name="search_book_source">搜索书源</string>
+    <string name="search_book_source_name_or_url">搜索书源名称或URL</string>
     <string name="search_rss_source">搜索订阅源</string>
+    <string name="search_rss_source_name_or_url">搜索订阅源名称或URL</string>
     <string name="search_book_source_num">搜索（共 %d 个书源）</string>
     <string name="chapter_list_size">目录（%d）</string>
     <string name="text_bold">加粗</string>
@@ -937,9 +939,15 @@
     <string name="text_menu_edit_name">菜单名称</string>
     <string name="text_menu_edit_name_desc">留空可恢复默认名称</string>
     <string name="text_menu_drag_sort">拖动排序</string>
+    <string name="menu_item_id">ID: %1$s</string>
+    <string name="manage_menu">管理菜单</string>
+    <string name="manage_menu_desc">勾选要显示的菜单项，长按拖动排序，点编辑图标可修改名称</string>
+    <string name="manage_menu_reset_done">已恢复默认菜单</string>
     <string name="process_text_menu_config">其他应用菜单配置</string>
     <string name="process_text_menu_config_desc">选择您想要显示的其他应用菜单项，Android 6.0以上系统支持此功能</string>
     <string name="no_process_text_apps">没有找到支持文本处理的应用</string>
+    <string name="more_options">更多选项</string>
+    <string name="text_menu_reset_done">已重置为默认配置</string>
     <string name="reset_to_default">恢复默认</string>
     <string name="reduce">减</string>
     <string name="plus">加</string>
@@ -1527,6 +1535,7 @@
     <string name="agree">同意</string>
     <string name="refuse">拒绝</string>
     <string name="file_manage">文件管理</string>
+    <string name="search_file">搜索文件</string>
     <string name="file_manage_summary">管理私有文件夹的文件</string>
     <string name="copy_current_path">复制当前路径</string>
     <string name="create_folder">创建文件夹</string>
@@ -1927,6 +1936,9 @@
 
     <!-- Read Record Screen -->
     <string name="rr_confirm_delete">确认删除</string>
+    <string name="rr_delete_selected_day">仅删除所选书籍在 %1$s 的阅读记录吗？</string>
+    <string name="rr_delete_selected_all">删除所选书籍所有日期的阅读记录吗？</string>
+    <string name="rr_delete_failed">删除阅读记录失败，请重试。</string>
     <string name="rr_confirm_delete_msg">确定要删除这条阅读记录吗？</string>
     <string name="rr_dont_show_again">不再提示</string>
     <string name="rr_merge_same_name">合并同名书籍</string>
@@ -2058,6 +2070,7 @@
     <string name="export_to_file">导出到文件</string>
     <string name="import_zip">导入zip</string>
     <string name="cover_gallery">封面图集</string>
+    <string name="search_cover_group">搜索分组</string>
     <string name="cover_gallery_summary">管理分组封面图集，可设置为全局默认封面源</string>
 
     <!-- Multi Select Dialog -->
@@ -2271,6 +2284,7 @@
     <string name="homepage_preload">预加载</string>
     <string name="homepage_infinite_module">无限流模块</string>
     <string name="homepage_loading_categories">正在加载发现分类...</string>
+    <string name="homepage_no_categories">暂无发现分类</string>
     <string name="homepage_select_category">选择分类</string>
     <string name="homepage_search_or_select_category">搜索或选择分类</string>
     <string name="homepage_multi_select_hint">点击可多选分类，每个分类生成一个按钮</string>

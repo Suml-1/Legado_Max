@@ -47,6 +47,7 @@ import io.legado.app.R
 import io.legado.app.data.entities.DirectLinkUploadRule
 import io.legado.app.data.entities.UploadHistoryWithRule
 import io.legado.app.ui.upload.DirectLinkUploadViewModel.*
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
@@ -109,50 +110,38 @@ fun DirectLinkUploadScreen(
                         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add))
                     }
                     // 更多操作菜单
-                    var showMenu by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more))
-                        }
-                        // 下拉菜单
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                            containerColor = MaterialTheme.colorScheme.surface,
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.paste_rule)) },
-                                onClick = {
-                                    showMenu = false
-                                    val clip = clipboardManager.primaryClip
-                                    if (clip != null && clip.itemCount > 0) {
-                                        val json = clip.getItemAt(0).text?.toString() ?: ""
-                                        if (json.isNotBlank()) {
-                                            viewModel.pasteRule(json)
-                                        }
+                    AppTopBarActionMenu { closeMenu ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.paste_rule)) },
+                            onClick = {
+                                closeMenu()
+                                val clip = clipboardManager.primaryClip
+                                if (clip != null && clip.itemCount > 0) {
+                                    val json = clip.getItemAt(0).text?.toString() ?: ""
+                                    if (json.isNotBlank()) {
+                                        viewModel.pasteRule(json)
                                     }
-                                },
-                                leadingIcon = { Icon(Icons.Default.ContentPaste, null) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.import_default_rule)) },
-                                onClick = {
-                                    showImportDialog = true
-                                    showMenu = false
-                                },
-                                leadingIcon = { Icon(Icons.Default.CloudDownload, null) },
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("清除历史", color = MaterialTheme.colorScheme.error) },
-                                onClick = {
-                                    showClearDialog = true
-                                    showMenu = false
-                                },
-                                leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = MaterialTheme.colorScheme.error) },
-                            )
-                        }
+                                }
+                            },
+                            leadingIcon = { Icon(Icons.Default.ContentPaste, null) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.import_default_rule)) },
+                            onClick = {
+                                showImportDialog = true
+                                closeMenu()
+                            },
+                            leadingIcon = { Icon(Icons.Default.CloudDownload, null) },
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("清除历史", color = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                showClearDialog = true
+                                closeMenu()
+                            },
+                            leadingIcon = { Icon(Icons.Default.DeleteSweep, null, tint = MaterialTheme.colorScheme.error) },
+                        )
                     }
                 },
             )

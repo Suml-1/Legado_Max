@@ -16,13 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +32,7 @@ import io.legado.app.ui.book.storage.CacheChapterDialogState
 import io.legado.app.ui.book.storage.CacheChapterFilter
 import io.legado.app.ui.book.storage.CacheChapterItem
 import io.legado.app.ui.config.widget.SegmentedTabRow
+import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.composePanelShape
 import io.legado.app.ui.widget.components.VerticalScrollbar
@@ -78,24 +75,15 @@ fun CacheChapterDialog(
                         end = AppDimens.screenPadding
                     )
                 )
-                OutlinedTextField(
-                    value = state.key,
-                    onValueChange = onSearch,
-                    singleLine = true,
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null
-                        )
-                    },
-                    placeholder = { Text(stringResource(R.string.cache_manage_search_chapter)) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = AppDimens.screenPadding,
-                            top = AppDimens.manageRowSpacing,
-                            end = AppDimens.screenPadding
-                        )
+                AppSearchBar(
+                    modifier = Modifier.padding(
+                        start = AppDimens.screenPadding,
+                        top = AppDimens.manageRowSpacing,
+                        end = AppDimens.screenPadding,
+                    ),
+                    query = state.key,
+                    onQueryChange = onSearch,
+                    hint = stringResource(R.string.cache_manage_search_chapter),
                 )
                 val filters = listOf(
                     CacheChapterFilter.ALL,

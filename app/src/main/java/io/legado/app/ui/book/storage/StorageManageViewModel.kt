@@ -16,6 +16,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.legado.app.help.storage.CacheDetail
 import io.legado.app.utils.ConvertUtils
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,19 +118,27 @@ class StorageManageViewModel(
         _dialog.value = null
     }
 
-    init {
-        loadCacheInfo()
-    }
+    private var loadJob: Job? = null
+    private var loadedRevision = 0L
+    private var requestedRevision = 0L
 
-    /**
-     * 加载所有缓存信息
-     * 使用async并行计算各类缓存大小，显著提升加载速度
-     * 原来串行执行需要等待每个计算完成，现在所有计算同时进行
-     */
-    fun loadCacheInfo() {
-        viewModelScope.launch {
+    /** 首次点开统计才计算；同一批结果仍有效时保留展开状态，不再扫描。 */
+    fun loadCacheInfo(force: Boolean = false, bookRevision: Long = requestedRevision) {
+        if (_uiState.value is StorageUiState.Clearing) return
+        val previous = loadJob
+        if (!force && previous?.isActive == true && bookRevision == requestedRevision) return
+        val changed = bookRevision != loadedRevision
+        if (!force && !changed && _cacheItems.value.isNotEmpty() &&
+            _uiState.value == StorageUiState.Idle && dataProvider.sizesFresh()
+        ) return
+        requestedRevision = bookRevision
+        previous?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.value = StorageUiState.Loading
             try {
+                // 旧任务可能仍在遍历目录，等它停止写统计缓存后才能强刷。
+                previous?.join()
+                if (force) dataProvider.invalidateSizes()
                 // 并行启动所有缓存计算任务（数据源自带调度切换）
                 val items = coroutineScope {
                     val bookSize = async { dataProvider.bookCacheSize() }
@@ -176,7 +186,10 @@ class StorageManageViewModel(
 
                 _cacheItems.value = items
                 _totalSize.value = items.sumOf { it.size }
+                loadedRevision = bookRevision
                 _uiState.value = StorageUiState.Idle
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.value = StorageUiState.Error(e.message ?: dataProvider.loadFailedMessage())
             }
@@ -185,7 +198,8 @@ class StorageManageViewModel(
 
     fun toggleExpand(cacheType: CacheType) {
         viewModelScope.launch {
-            val currentItems = _cacheItems.value.toMutableList()
+            val original = _cacheItems.value
+            val currentItems = original.toMutableList()
             val index = currentItems.indexOfFirst { it.id == cacheType.name }
             if (index == -1) return@launch
 
@@ -199,29 +213,38 @@ class StorageManageViewModel(
                     details = details
                 )
             }
-            _cacheItems.value = currentItems
-        }
-    }
-
-    fun clearCache(cacheType: CacheType, detailId: String? = null) {
-        viewModelScope.launch {
-            val target = detailId ?: dataProvider.cacheName(cacheType)
-            _uiState.value = StorageUiState.Clearing(target)
-            try {
-                dataProvider.clear(cacheType, detailId)
-                loadCacheInfo()
-            } catch (e: Exception) {
-                _uiState.value = StorageUiState.Error(e.message ?: dataProvider.clearFailedMessage())
+            if (_cacheItems.value === original && _uiState.value == StorageUiState.Idle) {
+                _cacheItems.value = currentItems
             }
         }
     }
 
-    fun clearAllCache() {
+    /** 只有清理书籍时才通知书单，清理引擎、日志等不影响书目。 */
+    fun clearCache(
+        cacheType: CacheType,
+        detailId: String? = null,
+        onBooksCleared: (String?) -> Unit = {},
+    ) = clear(detailId ?: dataProvider.cacheName(cacheType)) {
+        dataProvider.clear(cacheType, detailId)
+        if (cacheType == CacheType.BOOK_CACHE) onBooksCleared(detailId)
+    }
+
+    fun clearAllCache(onBooksCleared: (String?) -> Unit = {}) = clear(dataProvider.allCacheLabel()) {
+        dataProvider.clearAll()
+        onBooksCleared(null)
+    }
+
+    private fun clear(target: String, action: suspend () -> Unit) {
+        if (_uiState.value is StorageUiState.Clearing) return
+        loadJob?.cancel()
+        _uiState.value = StorageUiState.Clearing(target)
         viewModelScope.launch {
-            _uiState.value = StorageUiState.Clearing(dataProvider.allCacheLabel())
             try {
-                dataProvider.clearAll()
-                loadCacheInfo()
+                action()
+                _uiState.value = StorageUiState.Loading
+                loadCacheInfo(force = true)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.value = StorageUiState.Error(e.message ?: dataProvider.clearFailedMessage())
             }

@@ -5,6 +5,8 @@ import android.text.TextUtils
 import io.legado.app.base.BaseViewModel
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.RssSource
+import io.legado.app.data.repository.RssSourceOrderRepository
+import io.legado.app.domain.gateway.RssSourceOrderGateway
 import io.legado.app.help.DefaultData
 import io.legado.app.help.source.SourceHelp
 import io.legado.app.utils.FileUtils
@@ -21,7 +23,12 @@ import java.util.Locale
  * 订阅源管理数据修改
  * 修改数据要copy,直接修改会导致界面不刷新
  */
-class RssSourceViewModel(application: Application) : BaseViewModel(application) {
+class RssSourceViewModel internal constructor(
+    application: Application,
+    private val orderGateway: RssSourceOrderGateway,
+) : BaseViewModel(application) {
+
+    constructor(application: Application) : this(application, RssSourceOrderRepository(appDb.rssSourceDao))
 
     fun topSource(vararg sources: RssSource) {
         execute {
@@ -55,14 +62,14 @@ class RssSourceViewModel(application: Application) : BaseViewModel(application) 
         execute { appDb.rssSourceDao.update(*rssSource) }
     }
 
-    fun upOrder() {
-        execute {
-            val sources = appDb.rssSourceDao.all
-            for ((index: Int, source: RssSource) in sources.withIndex()) {
-                source.customOrder = index + 1
-            }
-            appDb.rssSourceDao.update(*sources.toTypedArray())
-        }
+    /** 保存拖拽后的升序序列，失败时由页面重新加载实际顺序。 */
+    fun saveOrder(orderedSourceUrls: List<String>, onFailure: () -> Unit) {
+        executeLazy {
+            orderGateway.saveManualOrder(orderedSourceUrls)
+        }.onError {
+            context.toastOnUi(it.stackTraceStr)
+            onFailure()
+        }.start()
     }
 
     fun enableSelection(sources: List<RssSource>) {

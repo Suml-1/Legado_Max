@@ -86,6 +86,10 @@
 # 缓存管理页会因 ClassCastException 崩溃、已缓存计数恒为 0
 -keep class io.legado.app.help.book.CacheBookManifest{*;}
 -keep class io.legado.app.help.book.CacheChapterManifest{*;}
+# 顶栏溢出菜单配置：GSON 持久化到 SharedPreferences（overflowMenuConfig），
+# 字段名被混淆后 parse 静默回退空配置，正式包升级后用户隐藏/排序/改名全部丢失
+-keep class io.legado.app.help.config.OverflowPageConfig{*;}
+-keep class io.legado.app.help.config.OverflowMenuConfig$RawPageConfig{*;}
 
 # Room 数据库（防止 R8 在 release 构建中剥离生成的 _Impl 类）
 -keep class io.legado.app.data.AppDatabase {*;}

@@ -43,6 +43,7 @@ import io.legado.app.data.dao.BookTagInfo
 import io.legado.app.help.book.BookTagHelper
 import io.legado.app.help.book.BookTagManagement
 
+import io.legado.app.ui.widget.components.AppSearchBar
 private enum class BookSelectionFilter { All, Selected, Unselected }
 
 /**
@@ -113,12 +114,11 @@ internal fun BookTagAddDialog(
                 )
                 if (reusableTags.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
+                    AppSearchBar(
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text(stringResource(R.string.bookshelf_tag_search_existing)) },
+                        query = query,
+                        onQueryChange = { query = it },
+                        hint = stringResource(R.string.bookshelf_tag_search_existing),
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -276,12 +276,11 @@ internal fun BookTagAssignmentDialog(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
+                AppSearchBar(
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text(stringResource(R.string.bookshelf_tag_search_book)) },
+                    query = query,
+                    onQueryChange = { query = it },
+                    hint = stringResource(R.string.bookshelf_tag_search_book),
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(

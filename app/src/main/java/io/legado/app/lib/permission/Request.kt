@@ -71,8 +71,7 @@ internal class Request : OnRequestPermissionsResultCallback {
         } else {
             if (deniedPermissions.contains(Permissions.SYSTEM_ALERT_WINDOW)) {
                 toSystemAlertWindowSetting(deniedPermissions)
-            }
-            else if (deniedPermissions.contains(Permissions.MANAGE_EXTERNAL_STORAGE)) {
+            } else if (deniedPermissions.contains(Permissions.MANAGE_EXTERNAL_STORAGE)) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     toManageFileSetting(deniedPermissions)
                 }
@@ -94,6 +93,10 @@ internal class Request : OnRequestPermissionsResultCallback {
     fun clear() {
         grantedCallback = null
         deniedCallback = null
+        // errorCallback 同样会捕获调用方（通常是 Activity）；漏清会经静态的
+        // RequestPlugins.sRequestCallback 泄漏已销毁的页面（LeakCanary: HandleFileActivity）
+        errorCallback = null
+        RequestPlugins.clearRequestCallback(this)
     }
 
     fun getDeniedPermissions(permissions: Array<String>): Array<String>? {
@@ -195,7 +198,7 @@ internal class Request : OnRequestPermissionsResultCallback {
             putExtra(PermissionActivity.KEY_RATIONALE, rationale)
             putExtra(
                 PermissionActivity.KEY_INPUT_REQUEST_TYPE,
-                TYPE_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+                TYPE_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
             )
             putExtra(PermissionActivity.KEY_INPUT_PERMISSIONS_CODE, requestCode)
             putExtra(PermissionActivity.KEY_INPUT_PERMISSIONS, deniedPermissions)
@@ -211,10 +214,9 @@ internal class Request : OnRequestPermissionsResultCallback {
         }
     }
 
-
     override fun onRequestPermissionsResult(
         permissions: Array<String>,
-        grantResults: IntArray
+        grantResults: IntArray,
     ) {
         val deniedPermissions = getDeniedPermissions(permissions)
         if (deniedPermissions != null) {
@@ -234,7 +236,10 @@ internal class Request : OnRequestPermissionsResultCallback {
     }
 
     override fun onError(e: Exception) {
-        errorCallback?.onError(e)
+        try {
+            errorCallback?.onError(e)
+        } catch (ignore: Exception) {
+        }
         RequestPlugins.sResultCallback?.onError(e)
     }
 

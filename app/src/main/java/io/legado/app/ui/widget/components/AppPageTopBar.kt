@@ -2,6 +2,11 @@ package io.legado.app.ui.widget.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
@@ -22,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import io.legado.app.R
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.pageTopBarBackground
 import io.legado.app.ui.theme.pageTopBarColors
 
@@ -32,6 +38,7 @@ import io.legado.app.ui.theme.pageTopBarColors
  * - 背景/阴影/圆角/壁纸统一由 [pageTopBarBackground] 承载，配色源 [pageTopBarColors]（同 TopBarConfig 公式）
  * - 导航/标题/操作图标统一用 [io.legado.app.ui.theme.PageTopBarColors.contentColor]
  * - 标题用 typography.titleLarge + Medium 字重，副标题用 bodySmall
+ * - 可见条带高度按副标题分档：无副标题对齐 AppDimens.topBarHeight（56dp），有副标题保留 TopAppBar 默认高度（theme-styles.md §7.7.6）
  *
  * @param title 标题文案（必须已资源化）
  * @param onBackClick 返回键点击
@@ -64,45 +71,51 @@ fun AppPageTopBar(
     } else {
         modifier
     }
-    TopAppBar(
-        modifier = barModifier,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = containerColor,
-            scrolledContainerColor = containerColor,
-            navigationIconContentColor = colors.contentColor,
-            titleContentColor = colors.contentColor,
-            actionIconContentColor = colors.contentColor
-        ),
-        scrollBehavior = scrollBehavior,
-        title = {
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (subtitle != null) {
+    // 状态栏 inset 由外层统一承载，TopAppBar 自身窗口边距置零；可见条带高度按副标题分档，
+    // 与 View 侧 TitleBar 口径对齐（theme-styles.md §7.7.6）
+    Column(modifier = barModifier) {
+        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+        TopAppBar(
+            modifier = if (subtitle == null) Modifier.height(AppDimens.topBarHeight) else Modifier,
+            windowInsets = WindowInsets(0),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = containerColor,
+                scrolledContainerColor = containerColor,
+                navigationIconContentColor = colors.contentColor,
+                titleContentColor = colors.contentColor,
+                actionIconContentColor = colors.contentColor
+            ),
+            scrollBehavior = scrollBehavior,
+            title = {
+                Column {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (subtitle != null) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1
+                        )
+                    }
+                }
+            },
+            navigationIcon = {
+                IconButton(onClick = onBackClick) {
+                    Icon(
+                        backIcon,
+                        contentDescription = backContentDescription
+                            ?: stringResource(R.string.back)
                     )
                 }
-            }
-        },
-        navigationIcon = {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    backIcon,
-                    contentDescription = backContentDescription
-                        ?: stringResource(R.string.back)
-                )
-            }
-        },
-        actions = actions
-    )
+            },
+            actions = actions
+        )
+    }
 }
 
 // ── 预览（§10.1 强制）────────────────────────────────────────

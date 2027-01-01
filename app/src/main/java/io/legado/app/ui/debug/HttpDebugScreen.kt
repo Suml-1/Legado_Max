@@ -44,6 +44,7 @@ import io.legado.app.R
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.http.StrResponse
 import io.legado.app.help.http.newCallStrResponse
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.utils.sendToClip
@@ -117,7 +118,6 @@ fun HttpDebugScreen(
     var lastRequestSrc by remember { mutableStateOf<String?>(null) }
 
     // 对话框显示状态
-    var showMenu by remember { mutableStateOf(false) }
     var showUaDialog by remember { mutableStateOf(false) }
     var showRequestSrcDialog by remember { mutableStateOf(false) }
 
@@ -200,75 +200,66 @@ fun HttpDebugScreen(
                 onBackClick = onBackClick,
                 // 右侧菜单
                 actions = {
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "更多")
-                        }
-                        DropdownMenu(
-                            modifier = Modifier.eInkGrayscale(),
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                        ) {
-                            // 查看响应源码
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.debug_response_src)) },
-                                onClick = {
-                                    showMenu = false
-                                    // 直接跳转到代码编辑界面
-                                    lastResponse?.let { response ->
-                                        val sb = StringBuilder()
-                                        sb.append("=== 响应行 ===\n")
-                                        sb.append("HTTP/1.1 ${response.code()} ${response.message()}\n\n")
-                                        sb.append("=== 响应头 ===\n")
-                                        response.raw.headers.forEach { (name, value) ->
-                                            sb.append("$name: $value\n")
-                                        }
-                                        sb.append("\n=== 响应体 ===\n")
-                                        sb.append(response.body)
-
-                                        val intent = android.content.Intent(context, io.legado.app.ui.code.CodeEditActivity::class.java).apply {
-                                            io.legado.app.ui.code.CodeEditLauncher.putText(this, sb.toString())
-                                            putExtra("title", context.getString(R.string.debug_response_src))
-                                        }
-                                        context.startActivity(intent)
+                    AppTopBarActionMenu { closeMenu ->
+                        // 查看响应源码
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.debug_response_src)) },
+                            onClick = {
+                                closeMenu()
+                                // 直接跳转到代码编辑界面
+                                lastResponse?.let { response ->
+                                    val sb = StringBuilder()
+                                    sb.append("=== 响应行 ===\n")
+                                    sb.append("HTTP/1.1 ${response.code()} ${response.message()}\n\n")
+                                    sb.append("=== 响应头 ===\n")
+                                    response.raw.headers.forEach { (name, value) ->
+                                        sb.append("$name: $value\n")
                                     }
-                                },
-                                enabled = lastResponse != null,
-                                leadingIcon = {
-                                    Icon(Icons.Default.Http, contentDescription = null)
-                                },
-                            )
-                            // 查看请求源码
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.debug_request_src)) },
-                                onClick = {
-                                    showMenu = false
-                                    showRequestSrcDialog = true
-                                },
-                                enabled = lastRequestSrc != null,
-                                leadingIcon = {
-                                    Icon(Icons.Default.Upload, contentDescription = null)
-                                },
-                            )
-                            HorizontalDivider()
-                            // 清空
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.clear)) },
-                                onClick = {
-                                    showMenu = false
-                                    url = ""
-                                    headers = ""
-                                    body = ""
-                                    responseHeaders = ""
-                                    responseBody = ""
-                                    lastResponse = null
-                                    lastRequestSrc = null
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Clear, contentDescription = null)
-                                },
-                            )
-                        }
+                                    sb.append("\n=== 响应体 ===\n")
+                                    sb.append(response.body)
+
+                                    val intent = android.content.Intent(context, io.legado.app.ui.code.CodeEditActivity::class.java).apply {
+                                        io.legado.app.ui.code.CodeEditLauncher.putText(this, sb.toString())
+                                        putExtra("title", context.getString(R.string.debug_response_src))
+                                    }
+                                    context.startActivity(intent)
+                                }
+                            },
+                            enabled = lastResponse != null,
+                            leadingIcon = {
+                                Icon(Icons.Default.Http, contentDescription = null)
+                            },
+                        )
+                        // 查看请求源码
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.debug_request_src)) },
+                            onClick = {
+                                closeMenu()
+                                showRequestSrcDialog = true
+                            },
+                            enabled = lastRequestSrc != null,
+                            leadingIcon = {
+                                Icon(Icons.Default.Upload, contentDescription = null)
+                            },
+                        )
+                        HorizontalDivider()
+                        // 清空
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.clear)) },
+                            onClick = {
+                                closeMenu()
+                                url = ""
+                                headers = ""
+                                body = ""
+                                responseHeaders = ""
+                                responseBody = ""
+                                lastResponse = null
+                                lastRequestSrc = null
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Default.Clear, contentDescription = null)
+                            },
+                        )
                     }
                 },
             )

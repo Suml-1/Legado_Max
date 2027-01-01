@@ -7,6 +7,7 @@ import io.legado.app.model.AutoTask
 import io.legado.app.model.AutoTaskRule
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
+import io.legado.app.utils.mergeFilteredOrder
 import io.legado.app.utils.outputStream
 import io.legado.app.utils.stackTraceStr
 import io.legado.app.utils.toastOnUi
@@ -103,11 +104,18 @@ class AutoTaskViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
+    /** 先更新列表，避免保存期间清除搜索时又显示拖拽前的顺序。 */
     fun saveOrder(items: List<AutoTaskRule>) {
-        if (items.isEmpty()) return
-        execute {
+        val currentRules = _rulesFlow.value
+        val reordered = mergeFilteredOrder(currentRules, items) { it.id }
+        if (reordered == currentRules) return
+        _rulesFlow.value = reordered
+        executeLazy {
             AutoTask.reorder(items)
-        }
+        }.onError {
+            context.toastOnUi(it.stackTraceStr)
+            refresh()
+        }.start()
     }
 
     fun updateEnabled(ids: List<String>, enabled: Boolean) {

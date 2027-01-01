@@ -29,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -44,12 +43,10 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import io.legado.app.ui.widget.components.explore.ExploreKindSelectSheet
-import io.legado.app.data.entities.rule.ExploreKind
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +61,7 @@ import androidx.compose.ui.zIndex
 import io.legado.app.R
 import io.legado.app.domain.model.HomepageModuleType
 import io.legado.app.domain.model.ModuleDef
+import io.legado.app.ui.main.homepage.DiscoveryCategories
 import io.legado.app.ui.main.homepage.HomepageManageActions
 import io.legado.app.ui.main.homepage.HomepageModuleManageUi
 import io.legado.app.ui.main.homepage.HomepageViewModel
@@ -259,11 +257,8 @@ private fun DiscoverTab(
     targetSetId: String?,
     actions: HomepageManageActions,
 ) {
-    // 异步获取书源的发现分类列表（含样式信息，用于 flexBasisPercent 整行支持）
-    val exploreKinds by produceState<List<ExploreKind>>(emptyList(), sourceUrl) {
-        value = actions.onGetExploreKinds(sourceUrl)
-    }
-    val isLoadingKinds = exploreKinds.isEmpty()
+    val request = rememberDiscoveryCategories(sourceUrl, actions.onGetExploreKinds)
+    val exploreKinds = (request.result as? DiscoveryCategories.Ready)?.kinds.orEmpty()
 
     // 选中的模块类型
     var selectedModuleType by remember { mutableStateOf(HomepageModuleType.Grid.key) }
@@ -271,7 +266,7 @@ private fun DiscoverTab(
     // 已选中的分类 URL 集合（以 URL 区分同名分类）
     var selectedKindUrls by remember(sourceUrl, selectedModuleType) { mutableStateOf(setOf<String>()) }
     // 分类选择弹窗
-    var showKindSheet by remember { mutableStateOf(false) }
+    var showKindSheet by remember(sourceUrl) { mutableStateOf(false) }
     // 手动添加对话框
     var showManualAddDialog by remember { mutableStateOf(false) }
     var manualAddPrefill by remember { mutableStateOf<ModuleDef?>(null) }
@@ -324,23 +319,8 @@ private fun DiscoverTab(
         Spacer(modifier = Modifier.height(8.dp))
 
         // ---- 分类选择触发区（对标 MD3-main SelectionItemCard 风格） ----
-        if (isLoadingKinds) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                    Text(
-                        text = stringResource(R.string.homepage_loading_categories),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = pageSecondaryTextColor(),
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-            }
+        if (request.result !is DiscoveryCategories.Ready) {
+            DiscoveryCategoryStatus(request)
         } else {
             // 点击触发 ExploreKindSelectSheet
             // 从 URL 还原显示标题

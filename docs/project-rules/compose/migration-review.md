@@ -1,7 +1,7 @@
 # Compose UI 规范 — 迁移、Review Checklist 与典型违规示例
 
 > 原 `UI-ARCHITECTURE.md`（2026-08-19）拆分产物：§13、§14、§17，章节编号沿用原编号，跨文件引用按「文件名 §编号」格式书写。生效范围、执行方式、老代码策略等通用约定见 [README.md](./README.md)。
-> **最后更新**：2026-09-03
+> **最后更新**：2026-12-27
 
 ---
 
@@ -71,6 +71,7 @@ private fun ThemeAddBottomBar(...) { ... }
 - [ ] `LazyColumn` / `LazyRow` / `LazyVerticalGrid` 的 `items()` 是否传入了 `key`？
 - [ ] item 模型类是否加了 `@Immutable`，且标注的类无 `MutableList` / `MutableMap` 等可变集合字段？
 - [ ] 需要跨进程重建存活的用户输入状态是否用了 `rememberSaveable`？
+- [ ] 输入框 `value` 是否来自即时输入态（本地 `rememberSaveable` 或独立 `MutableStateFlow`），而不是含 Room / IO / `flowOn` 的派生 `UiState` 副本？（`state-events.md` §4.2.1）
 - [ ] 图片加载是否走统一的 Glide 封装组件（`AppImage` 等）+ 显式 `override` 尺寸？有无手写 decode 或第二套图片框架混入？
 - [ ] `LazyColumn` / `LazyRow` item 里有无 bitmap 像素级处理（缩放/圆角）？
 - [ ] 路由字符串是否集中定义？调用点有无散落的路由字面量 / `savedStateHandle` 裸读？

@@ -314,7 +314,9 @@
     <string name="bookshelf_management">Bookshelf management</string>
     <string name="clear_bookshelf_s">It will delete all books. Be careful,please.</string>
     <string name="search_book_source">Search book sources</string>
+    <string name="search_book_source_name_or_url">Search book source name or URL</string>
     <string name="search_rss_source">Search RSS sources</string>
+    <string name="search_rss_source_name_or_url">Search RSS source name or URL</string>
     <string name="search_book_source_num">Search( %d sources in total)</string>
     <string name="chapter_list_size">Chapters(%d)</string>
     <string name="text_bold">Bold</string>
@@ -940,9 +942,15 @@
     <string name="text_menu_edit_name">Menu name</string>
     <string name="text_menu_edit_name_desc">Leave blank to restore the default name</string>
     <string name="text_menu_drag_sort">Drag to sort</string>
+    <string name="menu_item_id">ID: %1$s</string>
+    <string name="manage_menu">Manage Menu</string>
+    <string name="manage_menu_desc">Choose which items to show. Long-press the handle to drag and reorder; tap the edit icon to rename</string>
+    <string name="manage_menu_reset_done">Menu reset to default</string>
     <string name="process_text_menu_config">Other Apps Menu Config</string>
     <string name="process_text_menu_config_desc">Select the other apps menu items you want to display</string>
     <string name="no_process_text_apps">No apps found that support text processing</string>
+    <string name="more_options">More options</string>
+    <string name="text_menu_reset_done">Reset to default configuration</string>
     <string name="reset_to_default">Reset to Default</string>
     <string name="reduce">Minus</string>
     <string name="plus">Plus</string>
@@ -1513,6 +1521,7 @@
     <string name="agree">Agree</string>
     <string name="refuse">Refuse</string>
     <string name="file_manage">File management</string>
+    <string name="search_file">Search files</string>
     <string name="file_manage_summary">Managing files in the application\'s private folder</string>
     <string name="copy_current_path">Copy current path</string>
     <string name="create_folder">Create Folder</string>
@@ -2014,10 +2023,14 @@
     <!-- Cover Gallery -->
     <string name="import_zip">Import zip</string>
     <string name="cover_gallery">Cover Gallery</string>
+    <string name="search_cover_group">Search groups</string>
     <string name="cover_gallery_summary">Manage group cover gallery, can be set as global default cover source</string>
 
     <!-- Read Record Screen -->
     <string name="rr_confirm_delete">Confirm Delete</string>
+    <string name="rr_delete_selected_day">Delete the selected books’ reading history for %1$s only?</string>
+    <string name="rr_delete_selected_all">Delete the selected books’ reading history for all dates?</string>
+    <string name="rr_delete_failed">Could not delete reading history. Please try again.</string>
     <string name="rr_confirm_delete_msg">Are you sure you want to delete this reading record?</string>
     <string name="rr_dont_show_again">Don\'t show again</string>
     <string name="rr_merge_same_name">Merge Same Name Books</string>
@@ -2287,6 +2300,7 @@
     <string name="homepage_preload">Preload</string>
     <string name="homepage_infinite_module">Infinite Stream Module</string>
     <string name="homepage_loading_categories">Loading discovery categories...</string>
+    <string name="homepage_no_categories">No discovery categories available</string>
     <string name="homepage_select_category">Select Category</string>
     <string name="homepage_search_or_select_category">Search or select a category</string>
     <string name="homepage_multi_select_hint">Tap to select multiple categories; each becomes a button</string>

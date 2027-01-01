@@ -343,6 +343,67 @@ interface ReadRecordDao {
 
     @Delete
     suspend fun deleteReadRecord(record: ReadRecord)
+
+    /** 单删和批删共用一次事务；仅未筛选日期时才允许清空整本历史。 */
+    @Transaction
+    suspend fun deleteReadRecords(records: List<ReadRecord>, date: String?) {
+        for (record in records) {
+            val (deviceId, bookName, bookAuthor) = record
+            if (date == null) {
+                deleteDetailsByBook(deviceId, bookName, bookAuthor)
+                deleteSessionsByBook(deviceId, bookName, bookAuthor)
+                deleteReadRecord(record)
+            } else {
+                val detail = getDetail(deviceId, bookName, bookAuthor, date)
+                val sessions = getSessionsByBookAndDate(deviceId, bookName, bookAuthor, date)
+                if (detail == null && sessions.isEmpty()) continue
+
+                // 旧备份可能只有总计。明细和会话是同一段时间的两种统计，不能重复扣减。
+                val existing = getReadRecord(deviceId, bookName, bookAuthor)
+                val removedTime = maxOf(detail?.readTime ?: 0L, sessions.sumOf { it.endTime - it.startTime })
+                val remainingTime = ((existing?.readTime ?: 0L) - removedTime).coerceAtLeast(0L)
+                val remainingLastRead = existing?.lastRead?.takeIf { lastRead ->
+                    remainingTime > 0L && lastRead != detail?.lastReadTime && sessions.none { it.endTime == lastRead }
+                } ?: 0L
+                if (detail != null) deleteDetail(detail)
+                deleteSessionsByBookAndDate(deviceId, bookName, bookAuthor, date)
+                updateReadRecordTotal(deviceId, bookName, bookAuthor, remainingTime, remainingLastRead)
+            }
+        }
+    }
+
+    /** 根据剩余历史重算总计；合并旧记录时保留没有明细的时长和最近阅读时间。 */
+    @Transaction
+    suspend fun updateReadRecordTotal(
+        deviceId: String,
+        bookName: String,
+        bookAuthor: String,
+        minimumReadTime: Long = 0L,
+        minimumLastRead: Long = 0L,
+    ) {
+        val sessions = getSessionsByBook(deviceId, bookName, bookAuthor)
+        val details = getDetailsByBook(deviceId, bookName, bookAuthor)
+        val existing = getReadRecord(deviceId, bookName, bookAuthor)
+        if (sessions.isEmpty() && details.isEmpty() && minimumReadTime == 0L && minimumLastRead == 0L) {
+            if (existing != null) deleteReadRecord(existing)
+            return
+        }
+        val totalTime = maxOf(
+            sessions.sumOf { it.endTime - it.startTime },
+            details.sumOf { it.readTime },
+            minimumReadTime,
+        )
+        val lastRead = maxOf(
+            sessions.maxOfOrNull { it.endTime } ?: 0L,
+            details.maxOfOrNull { it.lastReadTime } ?: 0L,
+            minimumLastRead,
+        )
+        if (existing != null) {
+            update(existing.copy(readTime = totalTime, lastRead = lastRead))
+        } else {
+            insert(ReadRecord(deviceId, bookName, bookAuthor, totalTime, lastRead))
+        }
+    }
 }
 
 data class BookReadTime(

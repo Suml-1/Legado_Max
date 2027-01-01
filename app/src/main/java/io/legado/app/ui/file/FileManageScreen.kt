@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -17,6 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,6 +34,7 @@ import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.AppScaffold
 import io.legado.app.ui.widget.components.navigationBarBottomInset
 import androidx.compose.foundation.layout.navigationBarsPadding
+import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
 
@@ -57,6 +62,7 @@ fun FileManageScreen(
 
     // UI 状态（承载删除确认 Dialog 显隐，state-events.md §4.5）
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showSearch by rememberSaveable { mutableStateOf(false) }
 
     val topBarColors = pageTopBarColors()
 
@@ -94,6 +100,12 @@ fun FileManageScreen(
                     onBackClick = onBackClick,
                     showBackground = false
                 ) {
+                    IconButton(onClick = { showSearch = !showSearch }) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = stringResource(R.string.search)
+                        )
+                    }
                     IconButton(onClick = { viewModel.copyCurrentPath() }) {
                         Icon(
                             imageVector = Icons.Default.ContentCopy,
@@ -103,10 +115,15 @@ fun FileManageScreen(
                 }
                 // 搜索栏
                 AppSearchBar(
+                    modifier = Modifier.padding(
+                        horizontal = AppDimens.searchBarHorizontalPadding,
+                        vertical = AppDimens.searchBarVerticalPadding,
+                    ),
                     query = searchQuery,
                     onQueryChange = { viewModel.updateSearchQuery(it) },
-                    hint = "${stringResource(R.string.screen)} • ${stringResource(R.string.file_manage)}",
-                    showClearButton = false
+                    hint = stringResource(R.string.search_file),
+                    visible = showSearch,
+                    animateVisibility = true,
                 )
             }
         }

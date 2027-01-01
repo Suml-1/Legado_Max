@@ -50,7 +50,7 @@ class AutoTaskActivity : VMBaseActivity<ActivityAutoTaskBinding, AutoTaskViewMod
     private val searchView: SearchView by lazy {
         binding.titleBar.findViewById(R.id.search_view)
     }
-    private val itemTouchCallback by lazy { ItemTouchCallback(adapter) }
+    private val itemTouchCallback by lazy { ItemTouchCallback(adapter).apply { isCanDrag = true } }
     private val dragSelectTouchHelper by lazy {
         DragSelectTouchHelper(adapter.dragSelectCallback).setSlideArea(16, 50)
     }

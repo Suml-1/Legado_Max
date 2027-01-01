@@ -39,7 +39,7 @@ MVVM pattern with AndroidViewModel + ViewBinding + Coroutines.
 
 - **Coroutine helper**: `BaseViewModel.execute()` wraps `Coroutine.async()`. Use this instead of raw `viewModelScope.launch`.
 - **Event bus**: `LiveEventBus` for cross-component events. Subscribe via `observeEvent<T>(key) { ... }` in `observeLiveBus()`.
-- **Database**: Room (`AppDatabase` v101), singleton at `appDb`. DAOs in `data/`, entities in `data/entities/`. Uses KSP (not kapt).
+- **Database**: Room, singleton at `appDb`. Read the current schema version from [`AppDatabase`](app/src/main/java/io/legado/app/data/AppDatabase.kt). DAOs in `data/`, entities in `data/entities/`. Uses KSP (not kapt).
 - **Book source rules**: HtmlUnit core-js (Rhino fork, `:modules:rhino` module) evaluates user-defined rules. Declarative rules are parsed by `model/analyzeRule/`; 单文件 JS 书源（`book_sources.mainJs`）run through `model/jsSource/`.
 - **Singletons in model/**: `ReadBook`, `CacheBook`, `AudioPlay` manage global reading state.
 - **Config packages**: `TopBarConfig` and `BubblePackageManager` store configs as file system directories (JSON + assets like wallpapers/icons), not SharedPreferences. `NavigationBarConfig` uses SharedPreferences. `ApplicationThemeManager` combines all sub-configs into exportable/importable theme packages (zip).
@@ -68,7 +68,7 @@ The project has three library modules in `modules/`:
 
 Jetpack Compose (Material3) is used for a growing share of UI: standalone pages (Activities extending `BaseComposeActivity`, e.g. theme manage, storage manage, debug tools) and ComposeView surfaces embedded in View-based screens (home page, search, book info). The traditional View system (ViewBinding + XML layouts) remains the base of most existing screens. Both coexist long-term — ComposeViews can be overlaid on View-based Activities.
 
-Compose 规范拆分为 8 个文件，位于 `docs/project-rules/compose/`（目录结构/状态事件/主题样式/性能/导航/无障碍/测试/迁移审查，索引见 [README.md](docs/project-rules/README.md)）。**写 Compose 前先按主题读对应文件**；迁移老代码时重点对照 [`compose/migration-review.md`](docs/project-rules/compose/migration-review.md)。
+Compose 规范拆分为 9 个文件，位于 `docs/project-rules/compose/`（目录结构/状态事件/主题样式/性能/导航/无障碍/测试/迁移审查/View-Compose 手势互操作，索引见 [README.md](docs/project-rules/README.md)）。**写 Compose 前先按主题读对应文件**；在 Compose 中用 `AndroidView` 承载 WebView 等 View、排查弹窗跟手时必读 [`compose/view-compose-interop.md`](docs/project-rules/compose/view-compose-interop.md)；迁移老代码时重点对照 [`compose/migration-review.md`](docs/project-rules/compose/migration-review.md)。
 
 ## 项目级规范（必读）
 
@@ -98,7 +98,7 @@ Compose 规范拆分为 8 个文件，位于 `docs/project-rules/compose/`（目
 
 1. **设计先于编码** — 收到功能需求时，先检查可用的 Skill 并加载匹配项做需求分析（详见「Skill 的使用」）
 2. **测试先于实现** — 写代码前先写测试（TDD）；按开发环境灵活执行，环境不允许就地跑测试时不强求（见 Testing Strategy）
-3. **验证先于完成** — 声称完成前必须运行验证命令
+3. **验证先于完成** — 按改动范围运行相关检查；必要验证受环境限制时，按「Skill 的使用」明确列为未验证，不算通过。
 4. **发现无关 bug/优化 → follow-up 报告**：任务过程中发现的 bug 或优化点，如果与当前 change 无关，不在本次修，而是作为 follow-up 报告单独提出。
 5. **任务有歧义时选最直接的理解**：不要把其他可能的理解也一起做了，只实现最直接的那个理解。
 6. **测试文件只在需要时提交**：任务没有明确要求、仓库惯例也不需要时，不提交测试文件。需要提交时，规模参照旁边已有的测试文件。
@@ -108,7 +108,7 @@ Compose 规范拆分为 8 个文件，位于 `docs/project-rules/compose/`（目
 10. **架构改进走架构诊断技能** — 用户想改进架构或要求产出架构诊断报告时，加载 `improve-codebase-architecture` 扫描出深化改进点、产出报告后再动代码。
 11. **学习项目知识走 teach 技能** — 用户明确表示想学习某个概念、模块或技能时，加载 `teach` 组织讲解，不要泛泛而谈或只甩源码。
 12. **术语歧义走 domain-modeling** — 讨论中出现术语含义不一致、概念边界模糊或需要记录架构决策时，加载 `domain-modeling` 统一术语并把结论写进 `docs/adr/`（决策）与根目录 `CONTEXT.md`（术语表 / ubiquitous language，首次用到该 skill 时创建）。
-13. **不确定的技术事实走 research** — 涉及外部 API、规范、库行为、版本差异等凭记忆说不准的事实时，先走 `research` 用高置信一手资料查证并落成文档结论，不凭记忆作答。
+13. **不确定的技术事实走 research** — 涉及外部 API、规范、库行为、版本差异等凭记忆说不准的事实时，先走 `research` 用高置信一手资料查证并落成文档结论，不凭记忆作答；一手来源优先级、`web_search`/`web_fetch` 分工与版本核对见 [`docs/architecture/外部技术事实核查方法.md`](docs/architecture/外部技术事实核查方法.md)。
 14. **合并/重摊冲突走 resolving-merge-conflicts** — 遇到 git merge 或 rebase 冲突时，加载 `resolving-merge-conflicts` 按意图逐个 resolve（**绝不 `--abort`、不随手挑一行**），全部解决后再完成操作。
 15. **写智能体文档走 writing-for-agents** — 需要新建或修订 AGENTS.md / CLAUDE.md、编写与重构 skill、按层级深化一套复杂智能体文档体系（context pointer、分支逻辑、information hierarchy），或排查 Agent 执行过程不稳定（variance）时，加载 `writing-for-agents`，按其指针 sharpening、progressive disclosure、leading word、pruning 原则落笔。
 16. **要看图理解走 show-me** — 用户想直观理解或对比某个逻辑/算法、控制流、UI 结构、数据流或大范围文件布局时，加载 `show-me`，用伪代码/调用树/组件树/Mermaid/diff/HTML 等最小可视图配简短文字讲清。
@@ -141,6 +141,7 @@ Compose 规范拆分为 8 个文件，位于 `docs/project-rules/compose/`（目
 
 - **Web 服务三层验证**：强制规范 [docs/project-rules/e2e-testing-rules.md](docs/project-rules/e2e-testing-rules.md) + 操作手册 [`docs/architecture/Web服务端到端测试方法.md`](docs/architecture/Web服务端到端测试方法.md)。
 - **数据驱动功能免点击 adb 验证**（非 Web：书源 / JS 调试页等，靠 logcat 锚点 + run-as 注数据 + am start 直启调试页）：[`docs/architecture/adb免点击验证数据驱动功能.md`](docs/architecture/adb免点击验证数据驱动功能.md)。
+- **UI 脚本快速验证**（adb + UIAutomator 驱动设备，按文本/描述定位节点、多入口点检、截图 + report.json）：规范 [docs/project-rules/ui-script-testing-rules.md](docs/project-rules/ui-script-testing-rules.md)，参考实现 `tools/verify_bottom_sheets.py`。
 - **E2E 概念与自动化框架选型**：[`docs/architecture/E2E测试概念与自动化框架选型.md`](docs/architecture/E2E测试概念与自动化框架选型.md)。
 - **本地 JVM 探针“量尺”测试**（不装 APK，跑两段候选代码快速量化差距并断言等价）：[`docs/architecture/JVM探针测试方法.md`](docs/architecture/JVM探针测试方法.md)。
 
@@ -180,11 +181,10 @@ Conventional Commits 中文适配，husky + commitlint 自动校验不合规提�
 
 ## Skill 的使用
 
-当任务匹配某个 skill 时，使用 `Skill` 工具加载对应 skill 并严格遵循其流程。绝不要用 Read 工具读取 SKILL.md 文件。
-
-当任务明确匹配某个 skill 的应用场景时，应调用该 skill 检查。
-
-仓库内置技能镜像位于 `.claude/skills/`（含 `legado-*` 项目专属技能，清单与更新策略见该目录 README）；运行时以当前环境可加载的技能注册表为准。
+- **能加载时**：先用当前工具的技能加载机制加载匹配项，遵循其流程；不要以直接读文件代替正常加载。
+- **不能加载时**：先查[仓库技能清单](.claude/skills/README.md)。若宿主允许，可把匹配的仓库 `SKILL.md` 当项目参考文档阅读；这不算技能已加载，也不要求安装技能或执行其中超出用户授权的操作。
+- **技能与镜像都不可用时**：梳理需求和验收条件；排障先建最小复现；按[项目规范索引](docs/project-rules/README.md)查规则。改完独立检查 **Standards**（规范与变更边界）、**Spec**（需求与回归）两项，并分别给出结论。
+- **验证环境受限时**：文档改动检查链接和 diff；构建或真机不可用时仍做当前可运行的相关检查，列出未运行的命令、阻塞原因及待跑环境。静态检查不能代替单测、lint 或强制 E2E；不要把「未验证」写成通过。
 
 ## 代码搜索（优先用 rg）
 

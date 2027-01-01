@@ -292,7 +292,9 @@
     <string name="bookshelf_management">書架管理</string>
     <string name="clear_bookshelf_s">這將會刪除所有書籍，請謹慎操作。</string>
     <string name="search_book_source">搜尋書源</string>
+    <string name="search_book_source_name_or_url">搜尋書源名稱或URL</string>
     <string name="search_rss_source">搜尋訂閱源</string>
+    <string name="search_rss_source_name_or_url">搜尋訂閱源名稱或URL</string>
     <string name="search_book_source_num">搜尋(共%d個書源)</string>
     <string name="chapter_list_size">目錄(%d)</string>
     <string name="text_bold">加粗</string>
@@ -1284,6 +1286,7 @@
     <string name="agree">同意</string>
     <string name="refuse">拒絕</string>
     <string name="file_manage">文件管理</string>
+    <string name="search_file">搜尋檔案</string>
     <string name="file_manage_summary">管理私有文件夾的文件</string>
     <string name="create_folder">創建文件夾</string>
     <string name="allow_drop_down_refresh">允許下拉刷新</string>
@@ -1578,6 +1581,16 @@
     <string name="storage_manage_summary">管理書籍快取和儲存空間</string>
     <string name="text_menu_config">文字選單配置</string>
     <string name="text_menu_drag_sort">拖動排序</string>
+    <string name="text_menu_edit_title">編輯選單名稱</string>
+    <string name="text_menu_edit_name">選單名稱</string>
+    <string name="text_menu_edit_name_desc">留空可恢復預設名稱</string>
+    <string name="more_options">更多選項</string>
+    <string name="text_menu_reset_done">已重置為預設配置</string>
+    <string name="reset_to_default">恢復預設</string>
+    <string name="menu_item_id">ID: %1$s</string>
+    <string name="manage_menu">管理選單</string>
+    <string name="manage_menu_desc">勾選要顯示的選單項，長按拖動排序，點編輯圖示可修改名稱</string>
+    <string name="manage_menu_reset_done">已恢復預設選單</string>
     <string name="touch_page_anim_speed_title">觸控翻頁動畫速度</string>
     <string name="unsafe_ssl_summary">允許不安全 SSL 憑證連線</string>
     <string name="unsafe_ssl_title">不安全 SSL</string>
@@ -1625,11 +1638,15 @@
     <string name="import_from_clipboard">從剪貼簿匯入</string>
     <string name="import_zip">匯入zip</string>
     <string name="cover_gallery">封面圖集</string>
+    <string name="search_cover_group">搜尋分組</string>
     <string name="cover_gallery_summary">管理分組封面圖集，可設為全域預設封面來源</string>
     <string name="cronet">Cronet</string>
 
     <!-- Read Record Screen -->
     <string name="rr_confirm_delete">確認刪除</string>
+    <string name="rr_delete_selected_day">只刪除所選書籍在 %1$s 的閱讀記錄嗎？</string>
+    <string name="rr_delete_selected_all">刪除所選書籍所有日期的閱讀記錄嗎？</string>
+    <string name="rr_delete_failed">刪除閱讀記錄失敗，請重試。</string>
     <string name="rr_confirm_delete_msg">確定要刪除這條閱讀記錄嗎？</string>
     <string name="rr_dont_show_again">不再提示</string>
     <string name="rr_merge_same_name">合併同名書籍</string>
@@ -1864,6 +1881,7 @@
     <string name="homepage_preload">預加載</string>
     <string name="homepage_infinite_module">無限流模組</string>
     <string name="homepage_loading_categories">正在加載發現分類...</string>
+    <string name="homepage_no_categories">暫無發現分類</string>
     <string name="homepage_select_category">選擇分類</string>
     <string name="homepage_search_or_select_category">搜尋或選擇分類</string>
     <string name="homepage_multi_select_hint">點選可多選分類，每個分類生成一個按鈕</string>
