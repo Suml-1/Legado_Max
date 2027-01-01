@@ -29,7 +29,11 @@ import io.legado.app.utils.showDialogFragment
 // RestrictedApi：判断一项是否"只进溢出区"要用 MenuItemImpl.requiresOverflow()，它是 appcompat 的受限 API，
 // 但没有替代方案（MenuExtensions 着色时同样依赖它）；只读这一个方法，不碰其它内部状态
 @SuppressLint("RestrictedApi")
-class OverflowMenuManager(private val activity: AppCompatActivity) {
+class OverflowMenuManager(
+    private val activity: AppCompatActivity,
+    /** 页面声明永远不出现的项（见 BaseActivity.overflowMenuUnmanagedItemIds），采集时直接跳过 */
+    private val unmanagedItemIds: Set<Int> = emptySet(),
+) {
 
     /** 受管项：[id] 只在运行期用，[info] 里的 name 才是持久化键 */
     private class ManagedItem(val id: Int, val info: OverflowItemInfo)
@@ -156,6 +160,7 @@ class OverflowMenuManager(private val activity: AppCompatActivity) {
             val impl = item as? MenuItemImpl ?: continue
             // requiresOverflow 即 XML 里 showAsAction="never"；ifRoom 项是否进溢出区取决于空间，不碰
             if (!impl.requiresOverflow() || item.hasSubMenu()) continue
+            if (item.itemId in unmanagedItemIds) continue
             val name = runCatching { activity.resources.getResourceEntryName(item.itemId) }
                 .getOrNull() ?: continue
             result += ManagedItem(item.itemId, OverflowItemInfo(name, item.title.toString()))

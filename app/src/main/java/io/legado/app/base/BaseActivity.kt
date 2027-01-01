@@ -169,7 +169,15 @@ abstract class BaseActivity<VB : ViewBinding>(
      */
     open val overflowMenuManaged: Boolean = false
 
-    private val overflowMenuManager: OverflowMenuManager by lazy { OverflowMenuManager(this) }
+    /**
+     * 不纳入溢出菜单管理的菜单项 id。用于页面每次打开都强制隐藏、永远不会出现的项
+     * （如共用菜单 XML 里属于别的页面的项）——它们在菜单构建时还是可见的，不排除就会出现在管理列表里。
+     */
+    open val overflowMenuUnmanagedItemIds: Set<Int> = emptySet()
+
+    private val overflowMenuManager: OverflowMenuManager by lazy {
+        OverflowMenuManager(this, overflowMenuUnmanagedItemIds)
+    }
 
     final override fun onCreateOptionsMenu(menu: Menu): Boolean {
         val bool = onCompatCreateOptionsMenu(menu)

@@ -282,6 +282,12 @@ class RssSourceEditActivity :
         softKeyboardTool.dismiss()
     }
 
+    // 订阅源编辑页溢出菜单很长，接入「管理菜单」
+    override val overflowMenuManaged = true
+
+    // 「编辑 JS 脚本」属于书源，这页每次打开都强制隐藏；不排除的话它会出现在管理列表里
+    override val overflowMenuUnmanagedItemIds = setOf(R.id.menu_edit_js)
+
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.source_edit, menu)
         return super.onCompatCreateOptionsMenu(menu)
