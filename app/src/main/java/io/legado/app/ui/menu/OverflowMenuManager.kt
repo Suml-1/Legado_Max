@@ -84,10 +84,15 @@ class OverflowMenuManager(private val activity: AppCompatActivity) {
     fun onMenuCreated(menu: Menu) {
         this.menu = menu
         managedItems = captureManagedItems(menu)
-        if (menu.findItem(R.id.menu_manage_overflow) == null) {
-            // CATEGORY_SECONDARY 保证入口永远排在默认分类的溢出项之后，且不参与排序、不可隐藏
-            menu.add(Menu.CATEGORY_SECONDARY, R.id.menu_manage_overflow, 0, R.string.manage_menu)
-        }
+        val config = currentConfig()
+        // CATEGORY_SECONDARY 保证入口永远排在默认分类的溢出项之后，且不参与排序、不可隐藏
+        val entry = menu.findItem(R.id.menu_manage_overflow)
+            ?: menu.add(Menu.CATEGORY_SECONDARY, R.id.menu_manage_overflow, 0, R.string.manage_menu)
+        // 构建时先按当前可见数给个初值，免得项很少的页面一进来就多出三点按钮；打开时再按最终可见数修正
+        entry.isVisible = OverflowMenuConfig.shouldShowManageEntry(
+            managedItems.count { menu.findItem(it.id)?.isVisible == true },
+            config,
+        )
         renamedItems.clear()
         hiddenItems.clear()
         applyOrderAndTitles()

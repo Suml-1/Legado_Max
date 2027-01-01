@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -106,7 +107,9 @@ private fun OverflowMenuManageContent(
     var items by remember {
         mutableStateOf(OverflowMenuConfig.applyOrder(defaultOrderedItems, config.order) { it.name })
     }
-    var editingItem by remember { mutableStateOf<ManageItem?>(null) }
+    // 改名子弹窗的显隐用可保存的键而不是对象：弹窗进程重建后仍能按名字找回正在编辑的项
+    var editingName by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingItem = items.firstOrNull { it.name == editingName }
     // 只在真正拖过时才写回顺序，否则打开一次弹窗就把该页配置标成"非默认"
     var orderChanged by remember { mutableStateOf(false) }
 
@@ -134,13 +137,13 @@ private fun OverflowMenuManageContent(
         MenuConfigTitleEditDialog(
             title = OverflowMenuConfig.displayTitle(editing.name, config, editing.defaultTitle),
             defaultTitle = editing.defaultTitle,
-            onDismiss = { editingItem = null },
+            onDismiss = { editingName = null },
             onConfirm = { newTitle ->
                 OverflowMenuConfig.updatePageConfig(context, pageKey) {
                     it.withTitle(editing.name, newTitle)
                 }
                 config = OverflowMenuConfig.getPageConfig(context, pageKey)
-                editingItem = null
+                editingName = null
             },
         )
     }
@@ -207,7 +210,7 @@ private fun OverflowMenuManageContent(
                             itemName = item.name,
                             title = OverflowMenuConfig.displayTitle(item.name, config, item.defaultTitle),
                             isChecked = item.name !in config.hidden,
-                            onEditClick = { editingItem = item },
+                            onEditClick = { editingName = item.name },
                             onCheckedChange = { checked ->
                                 OverflowMenuConfig.updatePageConfig(context, pageKey) {
                                     it.withHidden(item.name, !checked)
