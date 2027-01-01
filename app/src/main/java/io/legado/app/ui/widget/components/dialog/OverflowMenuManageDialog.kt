@@ -1,7 +1,7 @@
 package io.legado.app.ui.widget.components.dialog
 
+import android.content.Context
 import android.os.Bundle
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,33 +16,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.zIndex
+import androidx.core.os.BundleCompat
 import io.legado.app.R
+import io.legado.app.help.config.OverflowItemInfo
 import io.legado.app.help.config.OverflowMenuConfig
 import io.legado.app.help.config.OverflowPageConfig
 import io.legado.app.help.config.withHidden
 import io.legado.app.help.config.withTitle
 import io.legado.app.lib.theme.eInkGrayscale
 import io.legado.app.ui.theme.AppDimens
-import io.legado.app.ui.widget.components.MenuConfigItemRow
+import io.legado.app.ui.widget.components.MenuConfigReorderableItem
 import io.legado.app.utils.toastOnUi
-import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-
-/** 一行数据：[name] 是稳定标识（资源 entry name），[defaultTitle] 是未改名时的名称 */
-private data class ManageItem(val name: String, val defaultTitle: String)
 
 /**
  * 顶栏溢出菜单管理弹窗：勾选显示/隐藏、长按拖动排序、点编辑图标改名、恢复默认。
@@ -57,94 +53,125 @@ class OverflowMenuManageDialog : BaseComposeDialogFragment() {
         val args = requireArguments()
         OverflowMenuManageContent(
             pageKey = args.getString(ARG_PAGE_KEY).orEmpty(),
-            itemNames = args.getStringArrayList(ARG_NAMES)?.toList().orEmpty(),
-            defaultTitles = args.getStringArrayList(ARG_TITLES)?.toList().orEmpty(),
+            items = BundleCompat.getParcelableArrayList(args, ARG_ITEMS, OverflowItemInfo::class.java)
+                ?.toList().orEmpty(),
             onDismiss = { dismiss() },
         )
     }
 
     companion object {
         private const val ARG_PAGE_KEY = "pageKey"
-        private const val ARG_NAMES = "names"
-        private const val ARG_TITLES = "titles"
+        private const val ARG_ITEMS = "items"
 
         /**
          * @param pageKey 页面键（Activity 类名），与 [OverflowMenuConfig] 的持久化键一致
-         * @param itemNames 受管菜单项的资源 entry name，按菜单默认顺序
-         * @param defaultTitles 各项未改名时的名称，与 [itemNames] 一一对应
+         * @param items 受管菜单项，按菜单默认顺序
          */
-        fun newInstance(
-            pageKey: String,
-            itemNames: List<String>,
-            defaultTitles: List<String>,
-        ): OverflowMenuManageDialog {
-            // bundleOf 会把 ArrayList 一律当成 IntegerArrayList 存，这里必须显式用 putStringArrayList
+        fun newInstance(pageKey: String, items: List<OverflowItemInfo>): OverflowMenuManageDialog {
             val bundle = Bundle().apply {
                 putString(ARG_PAGE_KEY, pageKey)
-                putStringArrayList(ARG_NAMES, ArrayList(itemNames))
-                putStringArrayList(ARG_TITLES, ArrayList(defaultTitles))
+                putParcelableArrayList(ARG_ITEMS, ArrayList(items))
             }
             return OverflowMenuManageDialog().apply { arguments = bundle }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun OverflowMenuManageContent(
-    pageKey: String,
-    itemNames: List<String>,
-    defaultTitles: List<String>,
-    onDismiss: () -> Unit,
+/**
+ * 管理弹窗的状态持有者：所有可变状态与持久化都收在这里，Composable 只负责收集与分发。
+ * 改名子弹窗的显隐就是 [editingItem] 是否为空（UI State 条件渲染）；
+ * "正在改名的是哪一项"通过 [editingName] 跨弹窗重建保留，其余状态重建后都能从偏好重新读回。
+ */
+private class OverflowMenuManageState(
+    private val context: Context,
+    private val pageKey: String,
+    val defaultOrderedItems: List<OverflowItemInfo>,
+    private val editingName: MutableState<String?>,
 ) {
-    val context = LocalContext.current
-    val defaultOrderedItems = remember(itemNames, defaultTitles) {
-        itemNames.mapIndexed { index, name ->
-            ManageItem(name, defaultTitles.getOrElse(index) { name })
-        }
-    }
-    var config by remember { mutableStateOf(OverflowMenuConfig.getPageConfig(context, pageKey)) }
-    var items by remember {
-        mutableStateOf(OverflowMenuConfig.applyOrder(defaultOrderedItems, config.order) { it.name })
-    }
-    // 改名子弹窗的显隐用可保存的键而不是对象：弹窗进程重建后仍能按名字找回正在编辑的项
-    var editingName by rememberSaveable { mutableStateOf<String?>(null) }
-    val editingItem = items.firstOrNull { it.name == editingName }
-    // 只在真正拖过时才写回顺序，否则打开一次弹窗就把该页配置标成"非默认"
-    var orderChanged by remember { mutableStateOf(false) }
+    var config by mutableStateOf(OverflowMenuConfig.getPageConfig(context, pageKey))
+        private set
+    var items by mutableStateOf(OverflowMenuConfig.applyOrder(defaultOrderedItems, config.order) { it.name })
+        private set
+    val editingItem: OverflowItemInfo?
+        get() = defaultOrderedItems.firstOrNull { it.name == editingName.value }
 
-    val listState = rememberLazyListState()
-    val hapticFeedback = LocalHapticFeedback.current
-    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+    // 只在真正拖过时才写回顺序，否则打开一次弹窗就把该页配置标成"非默认"
+    private var orderChanged = false
+
+    fun setHidden(item: OverflowItemInfo, isHidden: Boolean) = mutate { it.withHidden(item.name, isHidden) }
+
+    fun startRename(item: OverflowItemInfo) {
+        editingName.value = item.name
+    }
+
+    fun cancelRename() {
+        editingName.value = null
+    }
+
+    fun confirmRename(newTitle: String?) {
+        val item = editingItem ?: return
+        mutate { it.withTitle(item.name, newTitle) }
+        editingName.value = null
+    }
+
+    fun move(fromIndex: Int, toIndex: Int) {
         items = items.toMutableList().apply {
             if (isEmpty()) return@apply
-            val fromIndex = from.index.coerceIn(0, lastIndex)
-            val toIndex = to.index.coerceIn(0, lastIndex)
-            add(toIndex, removeAt(fromIndex))
+            add(toIndex.coerceIn(0, lastIndex), removeAt(fromIndex.coerceIn(0, lastIndex)))
         }
         orderChanged = true
     }
 
-    LaunchedEffect(reorderableState.isAnyItemDragging) {
-        if (!reorderableState.isAnyItemDragging && orderChanged) {
-            val orderedNames = items.map { it.name }
-            OverflowMenuConfig.updatePageConfig(context, pageKey) { it.copy(order = orderedNames) }
-            config = OverflowMenuConfig.getPageConfig(context, pageKey)
-        }
+    /** 拖拽结束后调用；没拖过就不写 */
+    fun persistOrderIfMoved() {
+        if (!orderChanged) return
+        val orderedNames = items.map { it.name }
+        mutate { it.copy(order = orderedNames) }
     }
 
-    editingItem?.let { editing ->
+    fun reset() {
+        OverflowMenuConfig.resetPageConfig(context, pageKey)
+        config = OverflowPageConfig()
+        items = defaultOrderedItems
+        orderChanged = false
+    }
+
+    fun titleOf(item: OverflowItemInfo): String =
+        OverflowMenuConfig.displayTitle(item.name, config, item.defaultTitle)
+
+    private fun mutate(transform: (OverflowPageConfig) -> OverflowPageConfig) {
+        OverflowMenuConfig.updatePageConfig(context, pageKey, transform)
+        config = OverflowMenuConfig.getPageConfig(context, pageKey)
+    }
+}
+
+@Composable
+private fun OverflowMenuManageContent(
+    pageKey: String,
+    items: List<OverflowItemInfo>,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val editingName = rememberSaveable(pageKey, items) { mutableStateOf<String?>(null) }
+    val state = remember(pageKey, items, editingName) {
+        OverflowMenuManageState(context, pageKey, items, editingName)
+    }
+
+    val listState = rememberLazyListState()
+    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+        state.move(from.index, to.index)
+    }
+
+    LaunchedEffect(reorderableState.isAnyItemDragging) {
+        if (!reorderableState.isAnyItemDragging) state.persistOrderIfMoved()
+    }
+
+    state.editingItem?.let { editing ->
         MenuConfigTitleEditDialog(
-            title = OverflowMenuConfig.displayTitle(editing.name, config, editing.defaultTitle),
+            title = state.titleOf(editing),
             defaultTitle = editing.defaultTitle,
-            onDismiss = { editingName = null },
-            onConfirm = { newTitle ->
-                OverflowMenuConfig.updatePageConfig(context, pageKey) {
-                    it.withTitle(editing.name, newTitle)
-                }
-                config = OverflowMenuConfig.getPageConfig(context, pageKey)
-                editingName = null
-            },
+            onDismiss = { state.cancelRename() },
+            onConfirm = { state.confirmRename(it) },
         )
     }
 
@@ -172,10 +199,7 @@ private fun OverflowMenuManageContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     TextButton(onClick = {
-                        OverflowMenuConfig.resetPageConfig(context, pageKey)
-                        config = OverflowPageConfig()
-                        items = defaultOrderedItems
-                        orderChanged = false
+                        state.reset()
                         context.toastOnUi(R.string.manage_menu_reset_done)
                     }) {
                         Text(text = stringResource(R.string.reset_to_default))
@@ -193,7 +217,7 @@ private fun OverflowMenuManageContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(
                     horizontal = AppDimens.screenPadding,
-                    vertical = AppDimens.searchBarVerticalPadding,
+                    vertical = AppDimens.menuConfigHelperVerticalPadding,
                 ),
             )
 
@@ -204,31 +228,16 @@ private fun OverflowMenuManageContent(
                     .weight(1f, fill = false)
                     .heightIn(max = AppDimens.dialogListMaxHeight),
             ) {
-                items(items, key = { it.name }) { item ->
-                    ReorderableItem(reorderableState, key = item.name) { isDragging ->
-                        MenuConfigItemRow(
-                            itemName = item.name,
-                            title = OverflowMenuConfig.displayTitle(item.name, config, item.defaultTitle),
-                            isChecked = item.name !in config.hidden,
-                            onEditClick = { editingName = item.name },
-                            onCheckedChange = { checked ->
-                                OverflowMenuConfig.updatePageConfig(context, pageKey) {
-                                    it.withHidden(item.name, !checked)
-                                }
-                                config = OverflowMenuConfig.getPageConfig(context, pageKey)
-                            },
-                            dragModifier = Modifier
-                                .zIndex(if (isDragging) 1f else 0f)
-                                .longPressDraggableHandle(
-                                    onDragStarted = {
-                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                    },
-                                    onDragStopped = {
-                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                    },
-                                ),
-                        )
-                    }
+                items(state.items, key = { it.name }) { item ->
+                    MenuConfigReorderableItem(
+                        reorderableState = reorderableState,
+                        key = item.name,
+                        itemName = item.name,
+                        title = state.titleOf(item),
+                        isChecked = item.name !in state.config.hidden,
+                        onEditClick = { state.startRename(item) },
+                        onCheckedChange = { state.setHidden(item, !it) },
+                    )
                 }
             }
         }

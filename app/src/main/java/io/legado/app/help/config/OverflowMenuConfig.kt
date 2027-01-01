@@ -1,11 +1,23 @@
 package io.legado.app.help.config
 
 import android.content.Context
+import android.os.Parcelable
+import androidx.compose.runtime.Immutable
 import io.legado.app.constant.PreferKey
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.putPrefString
+import kotlinx.parcelize.Parcelize
+
+/**
+ * 一个受管菜单项的身份信息：[name] 是稳定标识（资源 entry name，持久化键），[defaultTitle] 是未改名时的名称。
+ * 页面侧协调者从菜单里采集它，管理弹窗按它渲染列表；两边共用同一个类型，避免各写一份同形类。
+ * 实现 Parcelable 是为了跨 DialogFragment 参数传递。
+ */
+@Immutable
+@Parcelize
+data class OverflowItemInfo(val name: String, val defaultTitle: String) : Parcelable
 
 /**
  * 顶栏溢出菜单的按页配置：哪些项隐藏、显示顺序、自定义名称。
@@ -13,7 +25,6 @@ import io.legado.app.utils.putPrefString
  * 持久化约定（与划词菜单的 TextMenuConfig 一致）：
  * 页面键用 Activity 类名，菜单项键用资源的 entry name（如 "menu_add_bookmark"），
  * 绝不能存 R.id 数值——AAPT2 每次构建都会重新分配 ID，覆盖安装后旧配置会整体失效。
- * 所有页面存在同一个 JSON 里（Map<页面键, OverflowPageConfig>），读写都走本对象的函数。
  */
 data class OverflowPageConfig(
     val hidden: Set<String> = emptySet(),
@@ -23,10 +34,10 @@ data class OverflowPageConfig(
     val isDefault: Boolean get() = hidden.isEmpty() && order.isEmpty() && titles.isEmpty()
 }
 
-/** 返回改名后的副本；[raw] 为空白表示恢复默认名 */
-fun OverflowPageConfig.withTitle(name: String, raw: String?): OverflowPageConfig {
+/** 返回改名后的副本；[newTitle] 为空白表示恢复默认名 */
+fun OverflowPageConfig.withTitle(name: String, newTitle: String?): OverflowPageConfig {
     val next = titles.toMutableMap()
-    val normalized = OverflowMenuConfig.normalizeTitle(raw)
+    val normalized = OverflowMenuConfig.normalizeTitle(newTitle)
     if (normalized == null) next.remove(name) else next[name] = normalized
     return copy(titles = next)
 }
@@ -38,6 +49,10 @@ fun OverflowPageConfig.withHidden(name: String, isHidden: Boolean): OverflowPage
     return copy(hidden = next)
 }
 
+/**
+ * 顶栏溢出菜单配置的读写入口与纯逻辑：排序、标题归一化、「管理菜单」显隐规则、JSON 序列化。
+ * 所有页面存同一个 JSON（Map<页面键, OverflowPageConfig>），读写都走这里的函数。
+ */
 object OverflowMenuConfig {
 
     /** 可见受管溢出项达到这个数才显示「管理菜单」；用户改过配置的页面不受此限制 */
