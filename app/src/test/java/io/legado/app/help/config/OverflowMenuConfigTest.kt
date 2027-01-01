@@ -32,6 +32,47 @@ class OverflowMenuConfigTest {
     }
 
     @Test
+    fun `目标顺序以默认顺序为基准套用户配置`() {
+        val target = OverflowMenuConfig.resolveTargetOrder(
+            listOf("a", "b", "c", "d"),
+            OverflowPageConfig(order = listOf("c", "a")),
+        )
+        assertEquals(listOf("c", "a", "b", "d"), target)
+    }
+
+    @Test
+    fun `恢复默认时目标顺序回到默认序，与当前实际顺序无关`() {
+        // 曾经的 bug：拿当前（已打乱）顺序当基准，用户清空配置后顺序原样保持，"恢复默认"失效。
+        // 修复方式就是签名层面不接收当前顺序，只看默认顺序 + 配置
+        assertEquals(
+            listOf("a", "b", "c", "d"),
+            OverflowMenuConfig.resolveTargetOrder(listOf("a", "b", "c", "d"), OverflowPageConfig()),
+        )
+    }
+
+    @Test
+    fun `目标顺序与已应用顺序一致时不重插，即使有项已被页面删除`() {
+        assertNull(
+            OverflowMenuConfig.resolveReorderPlan(
+                targetOrder = listOf("a", "b", "c"),
+                appliedOrder = listOf("a", "b", "c"),
+                presentNames = setOf("a", "b"), // c 已被页面删掉
+            )
+        )
+    }
+
+    @Test
+    fun `需要重插时按目标顺序排列并跳过已删除的项`() {
+        // 目标序 b,c,a 里 c 已被页面删掉：剩余项按目标序中的相对位置重排（b 在 a 前）
+        val plan = OverflowMenuConfig.resolveReorderPlan(
+            targetOrder = listOf("b", "c", "a"),
+            appliedOrder = listOf("a", "b", "c"),
+            presentNames = setOf("a", "b"),
+        )
+        assertEquals(listOf("b", "a"), plan)
+    }
+
+    @Test
     fun `标题去首尾空白，纯空白视为未改名`() {
         assertEquals("书签", OverflowMenuConfig.normalizeTitle("  书签 "))
         assertNull(OverflowMenuConfig.normalizeTitle("   "))

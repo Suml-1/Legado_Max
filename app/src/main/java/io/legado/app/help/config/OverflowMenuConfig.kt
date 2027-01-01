@@ -73,6 +73,31 @@ object OverflowMenuConfig {
         return ordered + remaining
     }
 
+    /**
+     * 目标顺序决策：永远以 [defaultOrder]（菜单构建时采集的 XML 顺序）为基准套用户配置。
+     * 签名刻意不接收菜单当前的实际顺序——"恢复默认"时配置为空，目标顺序即回到默认序，
+     * 调用方拿它和实际顺序一比即知要不要重插；若拿当前顺序当基准，
+     * 用户清空配置后已打乱的顺序会原样保持，恢复默认就失效了。
+     */
+    fun resolveTargetOrder(defaultOrder: List<String>, config: OverflowPageConfig): List<String> =
+        applyOrder(defaultOrder, config.order) { it }
+
+    /**
+     * 重插决策：目标顺序与已应用顺序一致时返回 null（不动菜单，即使有项已被页面删除）；
+     * 否则返回需要按顺序重新加入菜单的名字列表，页面已删除的项自动跳过，
+     * 保证重插用的 order 下标连续。
+     */
+    fun resolveReorderPlan(
+        targetOrder: List<String>,
+        appliedOrder: List<String>,
+        presentNames: Set<String>,
+    ): List<String>? =
+        if (targetOrder == appliedOrder) {
+            null
+        } else {
+            targetOrder.filter { it in presentNames }
+        }
+
     /** 去首尾空白；纯空白视为"未改名" */
     fun normalizeTitle(raw: String?): String? = raw?.trim()?.takeIf { it.isNotEmpty() }
 

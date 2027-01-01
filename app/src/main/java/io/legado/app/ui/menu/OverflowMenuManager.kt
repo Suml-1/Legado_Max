@@ -179,11 +179,14 @@ class OverflowMenuManager(
         val menu = menu ?: return
         val config = currentConfig()
         applyTitles(menu, config)
-        // 目标顺序 = 默认顺序套上用户配置；不能拿当前顺序当基准，否则清空配置后会原样保持已打乱的顺序
-        val desired = OverflowMenuConfig.applyOrder(defaultOrder, config.order) { it }
-        if (desired != appliedOrder) {
-            reorder(menu, desired)
-            appliedOrder = desired
+        val target = OverflowMenuConfig.resolveTargetOrder(defaultOrder, config)
+        val presentNames = managedItems.mapNotNull { managed ->
+            menu.findItem(managed.id)?.let { managed.info.name }
+        }.toSet()
+        val plan = OverflowMenuConfig.resolveReorderPlan(target, appliedOrder, presentNames)
+        if (plan != null) {
+            reorder(menu, plan)
+            appliedOrder = target
         }
 
         val iterator = hiddenItems.entries.iterator()
