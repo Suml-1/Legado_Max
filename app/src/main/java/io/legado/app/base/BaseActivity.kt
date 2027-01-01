@@ -39,6 +39,7 @@ import io.legado.app.ui.widget.applyTopBarConfig
 import io.legado.app.ui.widget.topBarContentColor
 import io.legado.app.ui.debuglog.DebugFloatingBallManager
 import io.legado.app.ui.debuglog.DebugLogPanelDialog
+import io.legado.app.ui.menu.OverflowMenuManager
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.applyBackgroundTint
 import io.legado.app.utils.applyOpenTint
@@ -162,6 +163,14 @@ abstract class BaseActivity<VB : ViewBinding>(
 
     abstract fun onActivityCreated(savedInstanceState: Bundle?)
 
+    /**
+     * 是否接入顶栏溢出菜单管理（隐藏 / 排序 / 改名）。默认关闭，试点页面重写为 true；
+     * 开启后可见溢出项 ≥ 6 的页面会在溢出菜单末尾出现「管理菜单」。
+     */
+    open val overflowMenuManaged: Boolean = false
+
+    private val overflowMenuManager: OverflowMenuManager by lazy { OverflowMenuManager(this) }
+
     final override fun onCreateOptionsMenu(menu: Menu): Boolean {
         val bool = onCompatCreateOptionsMenu(menu)
         // 顶栏菜单图标必须与标题同色：这里传入顶栏的内容色（按顶栏实际底色取），而不是只传主题——
@@ -176,11 +185,15 @@ abstract class BaseActivity<VB : ViewBinding>(
         } else {
             menu.applyTint(this, titleBar.topBarTheme, titleBar.topBarContentColor())
         }
+        // 放在页面 inflate 与着色之后：要拿到完整的溢出项清单；重插只换 MenuItem 对象、沿用已着色的图标
+        if (overflowMenuManaged) overflowMenuManager.onMenuCreated(menu)
         return bool
     }
 
     override fun onMenuOpened(featureId: Int, menu: Menu): Boolean {
         menu.applyOpenTint(this, showOpenMenuIcon)
+        // 页面自己的显隐逻辑在 super.onMenuOpened 之前就做完了，这里再叠加用户的隐藏/改名才会晚于页面逻辑
+        if (overflowMenuManaged) overflowMenuManager.onMenuOpened(menu)
         return super.onMenuOpened(featureId, menu)
     }
 
@@ -189,6 +202,10 @@ abstract class BaseActivity<VB : ViewBinding>(
     final override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == android.R.id.home) {
             supportFinishAfterTransition()
+            return true
+        }
+        if (overflowMenuManaged && item.itemId == R.id.menu_manage_overflow) {
+            overflowMenuManager.showManageDialog()
             return true
         }
         return onCompatOptionsItemSelected(item)

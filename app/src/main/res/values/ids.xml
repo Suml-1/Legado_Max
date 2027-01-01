@@ -11,6 +11,8 @@
     <item name="menu_group_2" type="id" />
 
     <item name="menu_1" type="id" />
+    <!-- 顶栏溢出菜单末尾的「管理菜单」入口，由 OverflowMenuManager 动态追加，不写在各 menu XML 里 -->
+    <item name="menu_manage_overflow" type="id" />
 
     <item name="fast_scroller" type="id" />
 
