@@ -32,6 +32,16 @@ class BookInfoUiState {
     /** 当前书籍；每次 bookData 发射都会更新实例 */
     var book by mutableStateOf<Book?>(null)
 
+    /**
+     * 简介文本（book.getDisplayIntro()），与 [book] 同步写入。
+     *
+     * 不能直接依赖 [book] 触发简介区更新：Book.equals 只比较 bookUrl，且
+     * WebBook.getBookInfoAwait 是在原实例上改字段后返回同一引用，详情取回后
+     * 再赋值会被 Compose 判等跳过重组。String 判等可靠，简介区以本字段为
+     * 变化依据。
+     */
+    var introText by mutableStateOf<String?>(null)
+
     /** 封面重载计数：showCover 每次被调用（含换封面、bookData 重发射）时自增，驱动封面重载 */
     var coverVersion by mutableIntStateOf(0)
 

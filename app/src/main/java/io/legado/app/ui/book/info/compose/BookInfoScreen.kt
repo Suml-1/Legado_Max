@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -201,6 +202,7 @@ private fun BookInfoScreenPortrait(
                                 )
                                 DetailBodyGroup.Intro -> BookInfoIntroSection(
                                     book = state.book,
+                                    introText = state.introText,
                                     renderer = introRenderer,
                                     fontSize = template.introFontSize.sp,
                                 )
@@ -332,8 +334,13 @@ private fun BookInfoScreenLandscape(
                 if (template.isSectionVisible(DetailSectionKey.INTRO)) {
                     BookInfoIntroSection(
                         book = state.book,
+                        introText = state.introText,
                         renderer = introRenderer,
                         fontSize = template.introFontSize.sp,
+                        // 旧横屏布局的简介容器无边距（右栏自身无 padding），纯文本仅控件
+                        // 自带的 paddingStart 8dp，覆盖竖屏默认值还原旧观感
+                        complexModePadding = PaddingValues(0.dp),
+                        plainTextPadding = PaddingValues(start = 8.dp, top = 8.dp, bottom = 8.dp),
                     )
                 }
             }

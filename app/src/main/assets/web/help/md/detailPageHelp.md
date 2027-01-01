@@ -33,6 +33,9 @@
 - **新建**：底部「新建」选择底稿——选「空白模板」得到基础 HTML 骨架；选某个 HTML 模板进入编辑器并预填其代码；选组件模板则沿用组件编辑（显隐/调序/字号）。
 - **编辑**：HTML 模板进入代码编辑器（模板名称 + HTML 代码）；组件模板进入信息项与字号编辑对话框。
 - **复制**：以现有模板为底稿另存一份用户模板（复制内置 HTML 模板时会把内置代码复制到副本，可自由修改）。
+- **导出**：卡片「更多」菜单 →「导出」，把模板（含完整 HTML 文档）另存为 JSON 文件。
+- **分享**：卡片「更多」菜单 →「分享」，把模板 JSON 文本经系统分享发出（无分享目标时复制到剪贴板）。
+- **导入**：右上角「更多」菜单 →「导入」，选择模板 JSON 文件；兼容单模板、模板数组与管理页持久化格式，导入条目一律转为用户模板（重新分配 id，与现有模板重名时自动追加序号）。
 - **删除**：仅用户模板可删；长按卡片可进入多选批量删除。删除正在使用的模板时，详情页自动回退到「默认」模板。
 - 重名模板会被拦截，保存前请改用不同名称。
 
@@ -88,6 +91,7 @@
 | `AppBookInfo.startRead()` | 开始/继续阅读 |
 | `AppBookInfo.toggleShelf()` | 加入/移出书架 |
 | `AppBookInfo.changeSource()` | 换源 |
+| `AppBookInfo.openSourceEdit()` | 点击来源信息行时调用，跳转书源编辑页（本地书忽略、书源缺失时提示） |
 | `AppBookInfo.openToc()` | 打开目录 |
 | `AppBookInfo.changeGroup()` | 设置分组 |
 | `AppBookInfo.setTag()` | 设置标签 |
@@ -99,6 +103,7 @@
 | `AppBookInfo.refresh()` | 刷新书籍信息 |
 | `AppBookInfo.searchAuthorWorks()` | 搜索作者其他作品（结果经 `onBookDataChanged` 更新 `authorWorks`） |
 | `AppBookInfo.openAuthorWork(index)` | 打开 `bookData.authorWorks[index]` 对应书籍的详情页 |
+| `AppBookInfo.longPressAuthorWork(index)` | 长按 `bookData.authorWorks[index]` 对应条目时调用，弹出书籍详细信息底部弹窗（与组件模板长按一致） |
 | `AppBookInfo.openMenu()` | 弹出原生顶部菜单（分享/编辑/缓存等） |
 | `AppBookInfo.onButtonClick(name, click)` | 转发书源自定义按钮回调 |
 | `AppBookInfo.toast(msg)` | 显示系统 Toast |
@@ -112,6 +117,10 @@
 - `<useweb>`：用 `<iframe>` 的 `srcdoc` 承载 `bookData.introWebHtml`，脚本可访问 `cache`/`source`/`java` 桥（与原生简介一致）；iframe 加载后可据内容高度自适应。
 
 参考内置模板（动漫风等）的 `renderIntro` 实现。
+
+### 2.6 简介按钮自动转换
+
+书源简介里常见 `<button>名称@onclick:回调()</button>` 写法（如哔哩哔哩书源的「查看评论」）。组件模板会把它渲染成带底色的可点击按钮；HTML 模板中宿主也会自动处理——装配时注入一段与模板解耦的脚本，把简介里含 `@onclick:` 的 `<button>` 元素替换为样式化按钮（底色取主题变量 `--app-accent`，按明度自动黑/白文字），点击经 `AppBookInfo.onButtonClick(名称, 回调)` 走书源回调，与组件模板行为一致。模板无需为此写任何代码；模板自定义的普通 `<button>`（文本不含 `@onclick:`）不受影响。
 
 ### 3. 主题色：CSS 变量
 

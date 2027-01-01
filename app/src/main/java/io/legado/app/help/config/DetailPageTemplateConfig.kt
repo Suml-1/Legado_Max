@@ -5,6 +5,7 @@ import io.legado.app.R
 import io.legado.app.constant.EventBus
 import io.legado.app.utils.FileUtils
 import io.legado.app.utils.GSON
+import io.legado.app.utils.fromJsonArrayOrObject
 import io.legado.app.utils.fromJsonObject
 import io.legado.app.utils.postEvent
 import kotlinx.coroutines.Dispatchers
@@ -96,12 +97,10 @@ data class DetailPageTemplate(
 )
 
 /** 按模板声明过滤出可见 section 的 key 列表（渲染顺序 = 列表顺序） */
-fun DetailPageTemplate.visibleKeys(): List<DetailSectionKey> =
-    sections.filter { it.visible }.map { it.key }
+fun DetailPageTemplate.visibleKeys(): List<DetailSectionKey> = sections.filter { it.visible }.map { it.key }
 
 /** 判断单个 section 是否可见 */
-fun DetailPageTemplate.isSectionVisible(key: DetailSectionKey): Boolean =
-    sections.firstOrNull { it.key == key }?.visible ?: false
+fun DetailPageTemplate.isSectionVisible(key: DetailSectionKey): Boolean = sections.firstOrNull { it.key == key }?.visible ?: false
 
 /**
  * 归一化：key 去重、补齐缺失的 section（补在末尾、默认可见）。
@@ -124,8 +123,7 @@ fun DetailPageTemplate.normalized(): DetailPageTemplate {
  * 空文档的 HTML 模板在保存/激活时被拦截（渲染侧无法整页渲染，只能回退默认模板）；
  * COMPOSE 类型恒为 false。HTML 模板的 sections/字号字段为空是合法状态（不使用）。
  */
-fun DetailPageTemplate.isHtmlContentBlank(): Boolean =
-    type == DetailTemplateType.HTML && html.isBlank() && assetPath.isBlank()
+fun DetailPageTemplate.isHtmlContentBlank(): Boolean = type == DetailTemplateType.HTML && html.isBlank() && assetPath.isBlank()
 
 /**
  * 详情页模板配置管理类。
@@ -213,8 +211,7 @@ object DetailPageTemplateConfig {
     }
 
     /** 按模板 id 查找，不存在时返回 null */
-    fun getTemplateById(id: String): DetailPageTemplate? =
-        cachedOrLoad().templates.firstOrNull { it.id == id }
+    fun getTemplateById(id: String): DetailPageTemplate? = cachedOrLoad().templates.firstOrNull { it.id == id }
 
     /** 用户模板重名判断（排除 [excludeId] 自身），保存前供 UI 层给出本地化提示 */
     fun isNameTaken(name: String, excludeId: String? = null): Boolean {
@@ -223,6 +220,30 @@ object DetailPageTemplateConfig {
         return cachedOrLoad().templates.any {
             !it.builtin && it.id != excludeId && it.name == trimmed
         }
+    }
+
+    /**
+     * 容错解析导入的模板 JSON 文本（导入功能用）。
+     *
+     * 兼容三种结构：单个模板对象、模板数组、管理页持久化文件 `{templates:[...]}`；
+     * 字段缺失/非法的条目走与磁盘加载一致的逐字段兜底（[UserTemplateDto.toTemplate]），
+     * 无法定位实体的条目直接丢弃。调用方仍需自行把结果转为用户模板
+     * （重置 id/builtin、清空 assetPath、重名处理）后再入库。
+     */
+    fun parseImportedTemplates(text: String): List<DetailPageTemplate> {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        // 持久化文件结构优先：`{templates:[...]}` 包一层 dto 解出列表
+        val dtoList = if (trimmed.startsWith("{")) {
+            runCatching {
+                GSON.fromJsonObject<TemplateFileDto>(text).getOrNull()?.templates
+            }.getOrNull()
+        } else {
+            null
+        }
+        val list = dtoList
+            ?: GSON.fromJsonArrayOrObject<UserTemplateDto>(text).getOrNull().orEmpty()
+        return list.mapNotNull { it.toTemplate() }
     }
 
     // ── 写 ──────────────────────────────────────────────────
@@ -365,17 +386,15 @@ object DetailPageTemplateConfig {
     }
 
     /** 同步读取 assets 内置 HTML 文档（仅复制内置模板时在 IO 线程调用） */
-    private fun readAssetHtmlSync(assetPath: String): String =
-        runCatching {
-            appCtx.assets.open(assetPath).use { it.readBytes().toString(Charsets.UTF_8) }
-        }.getOrDefault("")
+    private fun readAssetHtmlSync(assetPath: String): String = runCatching {
+        appCtx.assets.open(assetPath).use { it.readBytes().toString(Charsets.UTF_8) }
+    }.getOrDefault("")
 
     /**
      * 内置模板：始终由代码生成（名字随语言资源），不入盘。
      * 「默认」= 重构后的 Compose 原生界面；其余为 HTML 整页风格模板（文档存 assets）。
      */
-    private fun builtinTemplates(): List<DetailPageTemplate> =
-        builtinComposeTemplates() + builtinHtmlTemplates()
+    private fun builtinTemplates(): List<DetailPageTemplate> = builtinComposeTemplates() + builtinHtmlTemplates()
 
     private fun builtinComposeTemplates(): List<DetailPageTemplate> = listOf(
         DetailPageTemplate(

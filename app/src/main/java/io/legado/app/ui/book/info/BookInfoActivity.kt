@@ -301,6 +301,10 @@ class BookInfoActivity :
             if (active()) screenActions.onChangeSourceClick()
         }
 
+        override fun openSourceEdit() {
+            if (active()) screenActions.onOriginClick()
+        }
+
         override fun openToc() {
             if (active()) screenActions.onOpenTocClick()
         }
@@ -355,6 +359,15 @@ class BookInfoActivity :
             }
         }
 
+        override fun longPressAuthorWork(index: Int) {
+            if (!active()) return
+            val state = viewModel.authorOtherWorksData.value
+            val books = (state as? BookInfoViewModel.AuthorOtherWorksState.Success)?.books ?: return
+            val work = books.getOrNull(index) ?: return
+            // 与搜索列表长按行为一致：弹出书籍详细信息底部弹窗
+            onBookLongClick(work)
+        }
+
         override fun onButtonClick(name: String, click: String) {
             if (active()) viewModel.onButtonClick(this@BookInfoActivity, name, click)
         }
@@ -397,7 +410,8 @@ class BookInfoActivity :
                 authorWorks = authorWorks,
                 authorWorksState = worksStateName,
                 showAuthorWorks = AppConfig.bookInfoShowAuthorOtherWorks &&
-                    !book.isLocal && book.getRealAuthor().isNotBlank(),
+                    !book.isLocal &&
+                    book.getRealAuthor().isNotBlank(),
             )
         }
     }
@@ -944,6 +958,7 @@ class BookInfoActivity :
         showCover(book)
         uiState.apply {
             this.book = book
+            introText = book.getDisplayIntro()
             name = book.name
             authorText = getString(R.string.author_show, book.getRealAuthor())
             originText = getString(R.string.origin_show, book.originName)
@@ -965,7 +980,8 @@ class BookInfoActivity :
 
     private fun upAuthorOtherWorksVisibility(book: Book) {
         uiState.authorOtherWorksVisible = AppConfig.bookInfoShowAuthorOtherWorks &&
-            !book.isLocal && book.getRealAuthor().isNotBlank()
+            !book.isLocal &&
+            book.getRealAuthor().isNotBlank()
         bumpHtmlData()
     }
 

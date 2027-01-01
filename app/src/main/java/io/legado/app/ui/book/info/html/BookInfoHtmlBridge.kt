@@ -22,6 +22,9 @@ interface BookInfoHtmlPageHandler {
     /** 打开换源弹窗 */
     fun changeSource()
 
+    /** 点击来源信息行跳转书源编辑页（本地书忽略、书源缺失时提示，与组件模板一致） */
+    fun openSourceEdit()
+
     /** 打开目录页（未加入书架时先保存书籍与目录） */
     fun openToc()
 
@@ -54,6 +57,12 @@ interface BookInfoHtmlPageHandler {
 
     /** 打开作者其他作品中的第 [index] 本详情页（index 对应 window.bookData.authorWorks 下标） */
     fun openAuthorWork(index: Int)
+
+    /**
+     * 长按作者其他作品中的第 [index] 本（index 对应 window.bookData.authorWorks 下标），
+     * 弹出与组件模板长按一致的书籍详细信息底部弹窗。
+     */
+    fun longPressAuthorWork(index: Int)
 
     /**
      * 通用按钮转发：路由到 viewModel.onButtonClick 与 SourceCallBack，
@@ -102,6 +111,9 @@ class BookInfoHtmlBridge(
     fun changeSource() = post { handler.changeSource() }
 
     @JavascriptInterface
+    fun openSourceEdit() = post { handler.openSourceEdit() }
+
+    @JavascriptInterface
     fun openToc() = post { handler.openToc() }
 
     @JavascriptInterface
@@ -133,6 +145,9 @@ class BookInfoHtmlBridge(
 
     @JavascriptInterface
     fun openAuthorWork(index: Int) = post { handler.openAuthorWork(index) }
+
+    @JavascriptInterface
+    fun longPressAuthorWork(index: Int) = post { handler.longPressAuthorWork(index) }
 
     @JavascriptInterface
     fun onButtonClick(name: String?, click: String?) = post {
