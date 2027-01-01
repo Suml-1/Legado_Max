@@ -117,6 +117,18 @@ class OverflowMenuConfigTest {
     }
 
     @Test
+    fun `页面可见性记录：首次藏时取当前值，之后只在页面重新设为可见时更新`() {
+        // 第一次藏：此刻的可见性就是页面自己的决定
+        assertEquals(true, OverflowMenuConfig.resolvePriorVisibility(null, currentlyVisible = true))
+        assertEquals(false, OverflowMenuConfig.resolvePriorVisibility(null, currentlyVisible = false))
+        // 已经藏过：仍不可见可能只是我们藏的残留，不能把页面的"可见"覆盖成"不可见"
+        assertEquals(true, OverflowMenuConfig.resolvePriorVisibility(true, currentlyVisible = false))
+        assertEquals(false, OverflowMenuConfig.resolvePriorVisibility(false, currentlyVisible = false))
+        // 已经藏过却又可见了：说明页面这次重新设成了可见
+        assertEquals(true, OverflowMenuConfig.resolvePriorVisibility(false, currentlyVisible = true))
+    }
+
+    @Test
     fun `恢复默认只移除该页，其它页配置保留`() {
         val configs = mapOf(
             "A" to OverflowPageConfig(hidden = setOf("x")),

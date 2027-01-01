@@ -87,6 +87,19 @@ object OverflowMenuConfig {
     fun shouldShowManageEntry(visibleOverflowCount: Int, config: OverflowPageConfig): Boolean =
         visibleOverflowCount >= MIN_OVERFLOW_ITEMS_FOR_MANAGE_ENTRY || !config.isDefault
 
+    /**
+     * 用户隐藏某项时，要记下"页面自己决定的可见性"，取消隐藏时才能还原。
+     * 每次打开菜单都会重新采集，而第二次起这一项已经被我们藏成不可见了，不能直接记当前值：
+     * - [previous] 为 null 是第一次藏，此刻的可见性就是页面的决定；
+     * - 此后若它又可见了，说明页面这次重新设成了可见，更新为可见；
+     * - 否则保持原记录，不把我们自己的"不可见"当成页面的决定。
+     */
+    fun resolvePriorVisibility(previous: Boolean?, currentlyVisible: Boolean): Boolean = when {
+        previous == null -> currentlyVisible
+        currentlyVisible -> true
+        else -> previous
+    }
+
     fun serialize(configs: Map<String, OverflowPageConfig>): String = GSON.toJson(configs)
 
     /**

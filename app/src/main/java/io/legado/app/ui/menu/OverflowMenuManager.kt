@@ -120,8 +120,11 @@ class OverflowMenuManager(
         for (managed in managedItems) {
             val item = menu.findItem(managed.id) ?: continue
             if (managed.info.name in config.hidden) {
-                // 页面逻辑刚跑过，此刻的可见性就是页面自己的决定，先记下来再藏
-                hiddenItems[managed.info.name] = item.isVisible
+                // 页面逻辑刚跑过。先按规则更新"页面自己的可见性"记录，再藏
+                hiddenItems[managed.info.name] = OverflowMenuConfig.resolvePriorVisibility(
+                    hiddenItems[managed.info.name],
+                    item.isVisible,
+                )
                 item.isVisible = false
                 continue
             }
