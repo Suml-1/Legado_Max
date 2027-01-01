@@ -1584,6 +1584,8 @@
     <string name="text_menu_edit_title">編輯選單名稱</string>
     <string name="text_menu_edit_name">選單名稱</string>
     <string name="text_menu_edit_name_desc">留空可恢復預設名稱</string>
+    <string name="more_options">更多選項</string>
+    <string name="text_menu_reset_done">已重置為預設配置</string>
     <string name="reset_to_default">恢復預設</string>
     <string name="menu_item_id">ID: %1$s</string>
     <string name="manage_menu">管理選單</string>

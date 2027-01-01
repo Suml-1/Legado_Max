@@ -145,7 +145,7 @@ fun TextMenuConfigDialogContent(
                             IconButton(onClick = onDismiss) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "关闭",
+                                    contentDescription = stringResource(R.string.close),
                                 )
                             }
                         },
@@ -154,7 +154,7 @@ fun TextMenuConfigDialogContent(
                                 IconButton(onClick = { showProcessTextConfig = true }) {
                                     Icon(
                                         imageVector = Icons.Filled.MoreVert,
-                                        contentDescription = "更多选项",
+                                        contentDescription = stringResource(R.string.more_options),
                                     )
                                 }
                             }
@@ -222,7 +222,7 @@ fun TextMenuConfigDialogContent(
                                 customTitles = emptyMap()
                                 visibleCount = TextMenuConfig.DEFAULT_VISIBLE_COUNT
                                 menuItems = TextMenuConfig.getAllMenuItems(context)
-                                context.toastOnUi("已重置为默认配置")
+                                context.toastOnUi(context.getString(R.string.text_menu_reset_done))
                             },
                         ) {
                             Text(text = stringResource(R.string.reset_to_default))
@@ -374,7 +374,7 @@ fun ProcessTextConfigContent(
                         IconButton(onClick = onDismiss) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "返回",
+                                contentDescription = stringResource(R.string.back),
                             )
                         }
                     },
@@ -442,7 +442,7 @@ fun ProcessTextConfigContent(
                             TextMenuConfig.resetProcessTextConfig(context)
                             hiddenItems = emptySet()
                             customTitles = emptyMap()
-                            context.toastOnUi("已重置为默认配置")
+                            context.toastOnUi(context.getString(R.string.text_menu_reset_done))
                         },
                     ) {
                         Text(text = stringResource(R.string.reset_to_default))

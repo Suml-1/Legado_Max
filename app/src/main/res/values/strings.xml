@@ -949,6 +949,8 @@
     <string name="process_text_menu_config">Other Apps Menu Config</string>
     <string name="process_text_menu_config_desc">Select the other apps menu items you want to display</string>
     <string name="no_process_text_apps">No apps found that support text processing</string>
+    <string name="more_options">More options</string>
+    <string name="text_menu_reset_done">Reset to default configuration</string>
     <string name="reset_to_default">Reset to Default</string>
     <string name="reduce">Minus</string>
     <string name="plus">Plus</string>
