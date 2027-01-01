@@ -158,6 +158,23 @@ object WebViewPool {
         }
     }
 
+    /** 外部不经池管理的活跃 WebView 数：详情页 HTML 模板等独立 WebView 在存续期间登记，
+     *  使 release 的"全部释放则 pauseTimers"不误伤其定时器（pauseTimers 是进程级全局暂停） */
+    @Volatile
+    private var externalActiveCount = 0
+
+    /** 外部独立 WebView 开始使用时登记（配对 [unregisterExternalWebView]） */
+    @Synchronized
+    fun registerExternalWebView() {
+        externalActiveCount++
+    }
+
+    /** 外部独立 WebView 释放时注销 */
+    @Synchronized
+    fun unregisterExternalWebView() {
+        if (externalActiveCount > 0) externalActiveCount--
+    }
+
     /**
      * 从指定作用域的池中获取一个 WebView
      *
@@ -275,8 +292,10 @@ object WebViewPool {
                             loadWithOverviewMode = false // 恢复默认
                             textZoom = 100
                         }
-                        if (inUsePool.isEmpty()) {
-                            // 所有 WebView 都已释放，暂停全局定时器节省资源
+                        if (inUsePool.isEmpty() && externalActiveCount == 0) {
+                            // 池内所有 WebView 都已释放且无外部独立 WebView（详情页模板等
+                            // 不经池、pauseTimers/resumeTimers 管不到的实例），暂停全局定时器
+                            // 节省资源；有外部实例时暂停会让其定时器永久停摆（无人 resume）
                             webview.pauseTimers() // 暂停定时器
                         }
                         webview.onPause() // 暂停WebView状态

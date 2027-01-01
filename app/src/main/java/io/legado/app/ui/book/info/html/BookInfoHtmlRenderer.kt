@@ -21,10 +21,14 @@ import io.legado.app.help.webView.WebJsExtensions
 import io.legado.app.help.webView.WebJsExtensions.Companion.nameCache
 import io.legado.app.help.webView.WebJsExtensions.Companion.nameJava
 import io.legado.app.help.webView.WebJsExtensions.Companion.nameSource
+import io.legado.app.help.webView.WebViewPool
 import io.legado.app.lib.theme.ThemeStore
 import io.legado.app.utils.openUrl
 import io.legado.app.utils.setDarkeningAllowed
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 import splitties.init.appCtx
@@ -73,6 +77,14 @@ class BookInfoHtmlRenderer(
     /** 已装配页面的标识（模板 id + 文档指纹 + bookUrl），命中则跳过重复 reload */
     private var lastLoadKey: String? = null
 
+    /** 整页装配完成前到达的增量更新标记：页面未就绪时 updateBookData 会丢弃通知，
+     *  装配完成后据此补发一次（否则封面解析等耗时装配期间的详情数据更新全部丢失） */
+    private var pendingDataUpdate = false
+
+    /** 页面就绪门闩：loadDataWithBaseURL 后导航尚未提交时，evaluateJavascript 会被
+     *  丢弃（执行在旧页面上下文），增量通知必须等 onPageFinished 后再执行才可靠 */
+    private var pageReady: CompletableDeferred<Unit>? = null
+
     /** 渲染失败只上报一次，避免错误风暴；每次新的整页装配尝试会复位 */
     private var errorReported = false
 
@@ -88,6 +100,10 @@ class BookInfoHtmlRenderer(
     fun obtainWebView(context: Context): WebView {
         webView?.let { return it }
         val view = WebView(context)
+        // 本 WebView 不经 WebViewPool 管理（见类注释），登记为外部活跃实例：
+        // 池内最后一个 WebView 归还时不再全局 pauseTimers，否则本页的
+        // 定时器（模板动画/书源脚本）会被永久暂停（书源 java.webView 归还即触发）
+        WebViewPool.registerExternalWebView()
         view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -130,6 +146,12 @@ class BookInfoHtmlRenderer(
                 // 返回 true 表示宿主已处理，避免系统直接杀掉进程；随后走回退默认模板
                 reportRenderError("render process gone")
                 return true
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                // 放行等待本次页面就绪的增量通知（见 awaitPageReady）
+                pageReady?.complete(Unit)
             }
         }
         webView = view
@@ -201,6 +223,9 @@ class BookInfoHtmlRenderer(
             val view = obtainWebView(activity)
             // useweb 简介 iframe 内的脚本需要与原生简介一致的 JS 桥（cache/source/java）
             installSourceBridges(view)
+            // 新一次导航开始：重置就绪门闩，装配后的补发与后续增量通知都等它放行
+            val ready = CompletableDeferred<Unit>()
+            pageReady = ready
             view.loadDataWithBaseURL(
                 baseUrl(),
                 pageHtml,
@@ -208,6 +233,15 @@ class BookInfoHtmlRenderer(
                 "utf-8",
                 null,
             )
+            // 等导航提交（onPageFinished）再补发，否则 evaluateJavascript 会执行在
+            // 未提交的旧页面上被丢弃
+            awaitPageReady(ready)
+            // 装配期间到达的增量通知被丢弃过，这里补发一次（buildData 每次调用都
+            // 重新读取 Activity 侧最新书籍状态，补发即最新数据）
+            if (pendingDataUpdate) {
+                pendingDataUpdate = false
+                updateBookData(buildData)
+            }
         } catch (e: CancellationException) {
             // 组合取消（切模板/换书/离开页面）不是渲染失败，必须继续向上传播，
             // 否则会误报"模板渲染失败"并覆盖用户刚切换的模板
@@ -226,9 +260,17 @@ class BookInfoHtmlRenderer(
      */
     suspend fun updateBookData(buildData: suspend () -> JSONObject) {
         val view = webView ?: return
-        // 页面尚未完成首次装配时忽略增量更新（刚组合的首帧 htmlDataVersion 会触发一次）
-        if (lastLoadKey == null) return
+        // 页面尚未完成首次装配时忽略增量更新（刚组合的首帧 htmlDataVersion 会触发一次），
+        // 但要记下"有更新到达"，装配完成后补发一次，否则装配耗时期间到达的详情数据
+        // （如封面解析阻塞时加载完成的 useweb 简介）会永远丢失
+        if (lastLoadKey == null) {
+            pendingDataUpdate = true
+            return
+        }
+        pendingDataUpdate = false
         try {
+            // 页面导航未提交时 evaluateJavascript 会被丢弃，先等 onPageFinished
+            awaitPageReady(pageReady)
             val json = encodeForScript(buildData())
             // 先更新 window.bookData 再回调模板（回调可抛错，不能阻断数据落地）
             view.evaluateJavascript(
@@ -244,6 +286,19 @@ class BookInfoHtmlRenderer(
     }
 
     /**
+     * 等待页面导航提交（onPageFinished）。超时不再阻塞（页面装配异常时尽力而为，
+     * 此后到达的增量通知仍会走正常路径）。
+     */
+    private suspend fun awaitPageReady(ready: CompletableDeferred<Unit>?) {
+        if (ready == null) return
+        try {
+            withTimeout(10_000) { ready.await() }
+        } catch (e: TimeoutCancellationException) {
+            // 页面迟迟未就绪（装配异常等），放弃等待，尽力而为
+        }
+    }
+
+    /**
      * 释放 WebView（模板切回 COMPOSE 时由 Activity 调用）：
      * 销毁实例而非归还池——本引擎不经 WebViewPool，池化复用会残留模板注入的
      * JS 桥与 window.bookData。
@@ -255,9 +310,14 @@ class BookInfoHtmlRenderer(
             view.stopLoading()
             view.destroy()
         }
+        if (webView != null) {
+            WebViewPool.unregisterExternalWebView()
+        }
         webView = null
         lastLoadKey = null
         errorReported = false
+        pendingDataUpdate = false
+        pageReady = null
         bridge.clearPending()
         showPaused = false
     }

@@ -30,16 +30,22 @@ import io.legado.app.ui.book.info.BookIntroRenderer
  * `<usehtml>` / `<md>` / `<useweb>` 三种复杂模式经 AndroidView 挂载 BookIntroRenderer
  * 的 View 渲染管线（Spannable + GlideImageGetter / Markwon / 池化 WebView），行为不变。
  *
+ * 更新依据是 [introText]（Book.getDisplayIntro() 的快照）而非 [book]：Book.equals
+ * 只比较 bookUrl 且 getBookInfoAwait 复用同一 Book 实例，用 book 做参数时详情取回
+ * 后会被 Compose 判等跳过，网页简介刷不出来。
+ *
+ * @param introText 当前简介文本，来自 BookInfoUiState.introText
  * @param fontSize 简介字号，来自详情页模板的 introFontSize
  */
 @Composable
 fun BookInfoIntroSection(
     book: Book?,
+    introText: String?,
     renderer: BookIntroRenderer,
     fontSize: TextUnit,
     modifier: Modifier = Modifier,
 ) {
-    val intro = book?.getDisplayIntro()
+    val intro = introText
     val isComplexMode = intro != null && (
         intro.startsWith("<useweb>") ||
             intro.startsWith("<usehtml>") ||
