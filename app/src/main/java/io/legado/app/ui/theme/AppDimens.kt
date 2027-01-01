@@ -514,6 +514,26 @@ object AppDimens {
     /** 可拖拽长列表弹窗（菜单配置）的列表区最大高度，要露出拖动手柄且一屏能看多几项，比单选弹窗高 */
     val dialogListMaxHeight: Dp = 480.dp
 
+    // ── 菜单配置弹窗（划词菜单 / 溢出菜单管理共用）──
+
+    /** 菜单配置行的水平内边距 */
+    val menuConfigRowHorizontalPadding: Dp = 16.dp
+
+    /** 菜单配置行的垂直内边距 */
+    val menuConfigRowVerticalPadding: Dp = 12.dp
+
+    /** 行内拖动手柄与改名图标的视觉尺寸 */
+    val menuConfigIconSize: Dp = 24.dp
+
+    /** 拖动手柄与文字列之间的间距 */
+    val menuConfigIconSpacing: Dp = 16.dp
+
+    /** 文字列与尾部编辑按钮之间的间距 */
+    val menuConfigTextEndSpacing: Dp = 16.dp
+
+    /** 弹窗说明文字 / 输入框下方提示文字的上下间距 */
+    val menuConfigHelperVerticalPadding: Dp = 8.dp
+
     // ── 通用快速滚动条（VerticalScrollbar）──
     // 对齐参考分支 NG_main 阅读页目录抽屉的快速滚动块（NgLazyListFastScroller 的 FLOATING_HANDLE 变体）：
     // 无常驻轨道，只有一块带上下箭头的浮动拖柄

@@ -16,9 +16,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import io.legado.app.R
 import io.legado.app.lib.theme.eInkGrayscale
+import io.legado.app.ui.theme.AppDimens
+import io.legado.app.ui.theme.LegadoTheme
 
 /**
  * 修改菜单项显示名称的弹窗；留空表示恢复默认名。
@@ -64,7 +66,7 @@ fun MenuConfigTitleEditDialog(
                     text = stringResource(R.string.text_menu_edit_name_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = AppDimens.menuConfigHelperVerticalPadding),
                 )
             }
         },
@@ -79,4 +81,17 @@ fun MenuConfigTitleEditDialog(
             }
         },
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MenuConfigTitleEditDialogPreview() {
+    LegadoTheme {
+        MenuConfigTitleEditDialog(
+            title = "添加书签",
+            defaultTitle = "添加书签",
+            onDismiss = {},
+            onConfirm = {},
+        )
+    }
 }

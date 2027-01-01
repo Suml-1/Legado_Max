@@ -5,7 +5,6 @@ import io.legado.app.lib.theme.eInkGrayscale
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,23 +20,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.zIndex
 import io.legado.app.R
 import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.theme.pageTopBarColors
-import io.legado.app.ui.widget.components.MenuConfigItemRow
+import io.legado.app.ui.widget.components.MenuConfigReorderableItem
 import io.legado.app.ui.widget.components.dialog.BaseComposeDialogFragment
 import io.legado.app.ui.widget.components.dialog.MenuConfigTitleEditDialog
 import io.legado.app.utils.toastOnUi
-import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
@@ -81,7 +76,6 @@ fun TextMenuConfigDialogContent(
     val cardColor = pageCardContainerColor()
 
     val listState = rememberLazyListState()
-    val hapticFeedback = LocalHapticFeedback.current
 
     // 拖拽排序状�?
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
@@ -193,35 +187,25 @@ fun TextMenuConfigDialogContent(
                             .weight(1f, fill = false),
                     ) {
                         items(menuItems, key = { it.id }) { item ->
-                            ReorderableItem(reorderableState, key = item.id) { isDragging ->
-                                MenuConfigItemRow(
-                                    itemName = item.name,
-                                    title = customTitles[item.id]
-                                        ?: TextMenuConfig.getDefaultMenuTitle(context, item),
-                                    isChecked = item.id !in hiddenIds,
-                                    onEditClick = { editingItem = item },
-                                    onCheckedChange = { checked ->
-                                        val newHiddenIds = hiddenIds.toMutableSet()
-                                        if (checked) {
-                                            newHiddenIds.remove(item.id)
-                                        } else {
-                                            newHiddenIds.add(item.id)
-                                        }
-                                        TextMenuConfig.setHiddenMenuItemIds(context, newHiddenIds)
-                                        hiddenIds = newHiddenIds
-                                    },
-                                    dragModifier = Modifier
-                                        .zIndex(if (isDragging) 1f else 0f)
-                                        .longPressDraggableHandle(
-                                            onDragStarted = {
-                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                                            },
-                                            onDragStopped = {
-                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                            },
-                                        ),
-                                )
-                            }
+                            MenuConfigReorderableItem(
+                                reorderableState = reorderableState,
+                                key = item.id,
+                                itemName = item.name,
+                                title = customTitles[item.id]
+                                    ?: TextMenuConfig.getDefaultMenuTitle(context, item),
+                                isChecked = item.id !in hiddenIds,
+                                onEditClick = { editingItem = item },
+                                onCheckedChange = { checked ->
+                                    val newHiddenIds = hiddenIds.toMutableSet()
+                                    if (checked) {
+                                        newHiddenIds.remove(item.id)
+                                    } else {
+                                        newHiddenIds.add(item.id)
+                                    }
+                                    TextMenuConfig.setHiddenMenuItemIds(context, newHiddenIds)
+                                    hiddenIds = newHiddenIds
+                                },
+                            )
                         }
                     }
 
