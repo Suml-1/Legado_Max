@@ -35,6 +35,7 @@ ui/
 │   ├── Dimensions.kt               # 尺寸令牌 AppDimens（已建立，见 theme-styles.md §7.2）
 │   ├── ComposeShapes.kt            # 圆角令牌，取自 UiCorner（已建立，见 theme-styles.md §7.2）
 │   └── ...
+├── menu/                           # 顶栏菜单管理的页面侧协调者（OverflowMenuManager：View 系溢出菜单的隐藏/排序/改名，见 docs/architecture/溢出菜单管理.md）
 ├── config/                         # Feature 示例：配置域（book/、about/ 等其余 Feature 均按此模式组织）
 │   ├── theme/
 │   │   ├── manage/

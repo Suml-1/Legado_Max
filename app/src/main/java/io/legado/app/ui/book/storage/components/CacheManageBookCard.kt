@@ -24,7 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import io.legado.app.R
-import io.legado.app.ui.book.storage.CacheBookItem
+import io.legado.app.domain.model.CacheBookItem
 import io.legado.app.ui.book.storage.toCacheSizeText
 import io.legado.app.ui.theme.AppDimens
 import io.legado.app.ui.theme.composeActionShape

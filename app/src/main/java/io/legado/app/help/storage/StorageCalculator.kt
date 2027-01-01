@@ -68,7 +68,6 @@ object StorageCalculator {
     private var lastCacheTime = AtomicLong(0L)
     
     // 各类缓存大小的内存缓存，-1 表示未计算
-    private var cachedBookSize = AtomicLong(-1L)
     private var cachedEpubSize = AtomicLong(-1L)
     private var cachedTempSize = AtomicLong(-1L)
     private var cachedInternalSize = AtomicLong(-1L)
@@ -79,20 +78,32 @@ object StorageCalculator {
     private var cachedWebViewSize = AtomicLong(-1L)
     
     // 缓存数量统计
-    private var cachedBookCount = -1
     private var cachedTtsCount = -1
     private var cachedACacheCount = -1
     
-    // 书籍文件夹名到Book对象的映射缓存，避免每次都查询数据库
-    private var bookFolderMap: Map<String, Book>? = null
-    private var bookFolderMapTime = 0L
-    
+    // 清理时替换整组引用，清理前开始的后台扫描只能写回旧实例。
+    private class BookStats {
+        @Volatile var size = -1L
+        @Volatile var count = -1
+        @Volatile var folders: Map<String, Book>? = null
+        @Volatile var foldersAt = 0L
+    }
+
+    @Volatile private var bookStats = BookStats()
+
+    /** 只让书籍统计失效，不影响其余八类缓存。 */
+    fun invalidateBookCache() {
+        bookStats = BookStats()
+    }
+
+    internal fun sizesFresh(): Boolean = isCacheValid() && bookStats.size >= 0 && bookStats.count >= 0
+
     /**
      * 失效所有缓存，在清理缓存后调用
      */
     fun invalidateCache() {
         lastCacheTime.set(0L)
-        cachedBookSize.set(-1L)
+        invalidateBookCache()
         cachedEpubSize.set(-1L)
         cachedTempSize.set(-1L)
         cachedInternalSize.set(-1L)
@@ -101,11 +112,8 @@ object StorageCalculator {
         cachedDbSize.set(-1L)
         cachedLogSize.set(-1L)
         cachedWebViewSize.set(-1L)
-        cachedBookCount = -1
         cachedTtsCount = -1
         cachedACacheCount = -1
-        bookFolderMap = null
-        bookFolderMapTime = 0L
     }
     
     /**
@@ -128,12 +136,11 @@ object StorageCalculator {
      * 优先使用内存缓存，避免重复遍历目录
      */
     suspend fun calculateBookCacheSize(): Long = withContext(Dispatchers.IO) {
-        if (isCacheValid() && cachedBookSize.get() >= 0) {
-            return@withContext cachedBookSize.get()
-        }
+        val stats = bookStats
+        if (isCacheValid() && stats.size >= 0) return@withContext stats.size
         val cacheDir = appCtx.externalFiles.getFile("book_cache")
         val size = calculateDirSizeFast(cacheDir)
-        cachedBookSize.set(size)
+        stats.size = size
         markCacheTime()
         size
     }
@@ -181,9 +188,8 @@ object StorageCalculator {
      */
     private fun getBookFolderMap(): Map<String, Book> {
         val now = System.currentTimeMillis()
-        if (bookFolderMap != null && now - bookFolderMapTime < CACHE_EXPIRE_MS) {
-            return bookFolderMap!!
-        }
+        val stats = bookStats
+        stats.folders?.let { if (now - stats.foldersAt < CACHE_EXPIRE_MS) return it }
         // 一次性构建Map索引，后续查找为O(1)
         val map = try {
             appDb.bookDao.all.associateBy { it.getFolderName() }
@@ -191,8 +197,8 @@ object StorageCalculator {
             AppLog.put("构建书籍文件夹映射失败\n${e.localizedMessage}", e)
             emptyMap()
         }
-        bookFolderMap = map
-        bookFolderMapTime = now
+        stats.folders = map
+        stats.foldersAt = now
         return map
     }
 
@@ -780,12 +786,11 @@ object StorageCalculator {
     }
 
     suspend fun countCachedBooks(): Int = withContext(Dispatchers.IO) {
-        if (isCacheValid() && cachedBookCount >= 0) {
-            return@withContext cachedBookCount
-        }
+        val stats = bookStats
+        if (isCacheValid() && stats.count >= 0) return@withContext stats.count
         val cacheDir = appCtx.externalFiles.getFile("book_cache")
         val count = cacheDir.listFiles()?.count { it.isDirectory } ?: 0
-        cachedBookCount = count
+        stats.count = count
         markCacheTime()
         count
     }

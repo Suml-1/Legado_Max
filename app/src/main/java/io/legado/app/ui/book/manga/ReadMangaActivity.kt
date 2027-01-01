@@ -503,6 +503,9 @@ class ReadMangaActivity :
         updateWindowBrightness(config.l)
     }
 
+    // 漫画页溢出菜单很长，纳入「管理菜单」试点
+    override val overflowMenuManaged = true
+
     @SuppressLint("StringFormatMatches")
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.book_manga, menu)

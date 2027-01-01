@@ -12,15 +12,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -30,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.data.dao.BookTagInfo
 import io.legado.app.help.book.BookTagManagement
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.dialog.AppAdaptiveDialog
 
@@ -106,27 +102,14 @@ internal fun BookshelfTagManageScreen(
                 title = stringResource(R.string.bookshelf_tag_manage),
                 onBackClick = callbacks.onBack,
             ) {
-                var menuExpanded by remember { mutableStateOf(false) }
-                Box {
-                    IconButton(onClick = { menuExpanded = true }) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = stringResource(R.string.more),
-                        )
-                    }
-                    DropdownMenu(
-                        modifier = Modifier.eInkGrayscale(),
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.smart_tag_manage)) },
-                            onClick = {
-                                menuExpanded = false
-                                callbacks.onShowSmartTagDialog()
-                            },
-                        )
-                    }
+                AppTopBarActionMenu { closeMenu ->
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.smart_tag_manage)) },
+                        onClick = {
+                            closeMenu()
+                            callbacks.onShowSmartTagDialog()
+                        },
+                    )
                 }
             }
         },

@@ -659,6 +659,9 @@ class BookInfoActivity :
         return true
     }
 
+    // 详情页溢出菜单很长，纳入「管理菜单」试点
+    override val overflowMenuManaged = true
+
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.book_info, menu)
         editMenuItem = menu.findItem(R.id.menu_edit)

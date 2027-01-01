@@ -242,31 +242,19 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
         return lastHost != curHost
     }
 
+    private var orderChanged = false
+
     override fun swap(srcPosition: Int, targetPosition: Int): Boolean {
-        val srcItem = getItem(srcPosition)
-        val targetItem = getItem(targetPosition)
-        if (srcItem != null && targetItem != null) {
-            if (srcItem.customOrder == targetItem.customOrder) {
-                callBack.upOrder()
-            } else {
-                val srcOrder = srcItem.customOrder
-                srcItem.customOrder = targetItem.customOrder
-                targetItem.customOrder = srcOrder
-                movedItems.add(srcItem)
-                movedItems.add(targetItem)
-            }
-        }
+        if (getItem(srcPosition) == null || getItem(targetPosition) == null) return false
         swapItem(srcPosition, targetPosition)
+        orderChanged = true
         return true
     }
 
-    private val movedItems = hashSetOf<RssSource>()
-
     override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
-        if (movedItems.isNotEmpty()) {
-            callBack.update(*movedItems.toTypedArray())
-            movedItems.clear()
-        }
+        if (!orderChanged) return
+        orderChanged = false
+        callBack.saveOrder(getItems().map { it.sourceUrl })
     }
 
     val dragSelectCallback: DragSelectTouchHelper.Callback =
@@ -296,7 +284,7 @@ class RssSourceAdapter(context: Context, val callBack: CallBack) :
         fun update(vararg source: RssSource)
         fun toTop(source: RssSource)
         fun toBottom(source: RssSource)
-        fun upOrder()
+        fun saveOrder(orderedSourceUrls: List<String>)
         fun upCountView()
 
         /**

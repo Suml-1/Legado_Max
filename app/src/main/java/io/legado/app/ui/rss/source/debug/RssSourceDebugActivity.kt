@@ -9,6 +9,8 @@ import android.view.View
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -21,8 +23,8 @@ import io.legado.app.lib.dialogs.selector
 import io.legado.app.lib.theme.Selector
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryColor
+import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.FindOccurrence
-import io.legado.app.ui.widget.dialog.BottomWebViewDialog
 import io.legado.app.ui.widget.dialog.TextDialog
 import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.applyNavigationBarMargin
@@ -51,6 +53,9 @@ class RssSourceDebugActivity : VMBaseActivity<ActivityRssSourceDebugBinding, Rss
     private var findIndex = -1
     private lateinit var findBackCallback: OnBackPressedCallback
 
+    /** 当前预览面板状态，null 表示未打开；用 Compose State 驱动承载层重组 */
+    private var previewState = mutableStateOf<RssPreviewState?>(null)
+
     /**
      * 本地调试开关：不持久化，每次进入界面默认关闭；下次开始调试时生效
      */
@@ -60,6 +65,7 @@ class RssSourceDebugActivity : VMBaseActivity<ActivityRssSourceDebugBinding, Rss
         initRecyclerView()
         initSearchView()
         initFindBar()
+        initPreviewCompose()
         viewModel.initData(intent.getStringExtra("key")) {
             initHelpView()
         }
@@ -111,20 +117,42 @@ class RssSourceDebugActivity : VMBaseActivity<ActivityRssSourceDebugBinding, Rss
         return super.onCompatOptionsItemSelected(item)
     }
 
+    private fun initPreviewCompose() {
+        binding.previewComposeView.apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                LegadoTheme {
+                    previewState.value?.let { state ->
+                        RssPreviewSheet(
+                            state = state,
+                            onDismiss = { closePreview() },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     // 显示预览(url、启动页、描述规则、内容页)
     // @param titleResId 标题资源ID
     // @param html 内容HTML
     private fun showPreview(titleResId: Int, html: String?) {
         val sourceUrl = viewModel.rssSource?.sourceUrl ?: return
-        showDialogFragment(
-            BottomWebViewDialog(
-                sourceKey = sourceUrl,
-                bookType = 0,
-                url = sourceUrl,
-                html = html,
-                title = getString(R.string.preview_title_format, getString(titleResId))
-            )
+        // 预览打开期间由 ModalBottomSheet 独占返回键，避免与查找栏回调互相争抢
+        findBackCallback.isEnabled = false
+        previewState.value = RssPreviewState(
+            title = getString(R.string.preview_title_format, getString(titleResId)),
+            url = sourceUrl,
+            html = html,
+            sourceKey = sourceUrl,
         )
+        binding.previewComposeView.isVisible = true
+    }
+
+    private fun closePreview() {
+        previewState.value = null
+        binding.previewComposeView.isVisible = false
+        findBackCallback.isEnabled = binding.findBar.isVisible
     }
 
     private fun initRecyclerView() {

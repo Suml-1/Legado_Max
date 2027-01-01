@@ -588,6 +588,9 @@ class ReadBookActivity :
         }
     }
 
+    // 阅读页溢出菜单很长，纳入「管理菜单」试点
+    override val overflowMenuManaged = true
+
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.book_read, menu)
         menu.iconItemOnLongClick(R.id.menu_change_source) {

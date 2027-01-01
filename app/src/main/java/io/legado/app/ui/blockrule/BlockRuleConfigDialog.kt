@@ -13,17 +13,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -56,12 +50,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,7 +78,6 @@ import io.legado.app.data.entities.RssSourceLite
 import io.legado.app.data.entities.RssArticle
 import io.legado.app.data.entities.SearchBook
 import io.legado.app.ui.theme.LegadoTheme
-import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.theme.pageSecondaryTextColor
 import io.legado.app.ui.theme.pageAccentColor
 import io.legado.app.ui.widget.components.dialog.AppConfirmDialog
@@ -96,6 +87,7 @@ import io.legado.app.model.blockrule.BlockRule
 import io.legado.app.model.blockrule.BlockRuleGroupStore
 import io.legado.app.model.blockrule.BlockRuleStore
 import io.legado.app.ui.widget.components.VerticalScrollbar
+import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import io.legado.app.utils.getClipText
@@ -272,53 +264,41 @@ private fun BlockRuleConfigContent(
         )
     }
 
-    ModalBottomSheet(
+    AppModalBottomSheet(
+        show = true,
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = pageCardContainerColor(),
-        // 只保留 Bottom 侧 insets：M3 默认的 safeDrawing(Top+Bottom) 中 Top 部分会因
-        // ModalBottomSheet 内部 consumeWindowInsets(top = sheetState.offset) 随 offset 变化，
-        // 导致内容顶 padding → sheet 高度 → Expanded 锚点(fullHeight-sheetHeight) 联动。
-        // 规则较多时内容高度接近满屏，形成正反馈，滑动列表时整个弹窗持续上下抖动；
-        // 去掉 Top 侧即可切断该反馈回路。
-        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom) },
-    ) {
-        // 顶部用不受消耗链影响的静态状态栏高度补偿（asPaddingValues 不扣除
-        // consumeWindowInsets 传入的 offset），满屏时标题不会顶到状态栏下
-        val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        // 灰阶贴在内容根：sheet 宿主带 offset 平移，贴在 ModalBottomSheet 的 modifier 上会被图层边界裁掉下半截
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .eInkGrayscale()
-                .padding(top = statusBarTop)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 32.dp),
-        ) {
-            // Top bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "关闭")
-                }
-                Text(
-                    text = stringResource(R.string.explore_block_rule_config),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+        title = stringResource(R.string.explore_block_rule_config),
+        contentModifier = Modifier.padding(bottom = 16.dp),
+        enableContentScroll = false,
+        startAction = {
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "关闭",
+                    modifier = Modifier.size(20.dp),
                 )
+            }
+        },
+        endAction = {
+            Row {
                 IconButton(onClick = {
                     editingRule = BlockRule(
                         group = currentGroup ?: BlockRuleGroupStore.DEFAULT_GROUP,
                     )
                 }) {
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.explore_block_rule_add))
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.explore_block_rule_add),
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
                 Box {
                     IconButton(onClick = { showMoreMenu = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = "更多")
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = "更多",
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     DropdownMenu(
                         modifier = Modifier.eInkGrayscale(),
@@ -349,9 +329,9 @@ private fun BlockRuleConfigContent(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
+        },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             // Group filter chips（含保留分组：书源、订阅源）
             val allFilterGroups = remember(groups, rules) {
                 val result = mutableListOf<String>()

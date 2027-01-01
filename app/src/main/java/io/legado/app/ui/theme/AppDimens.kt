@@ -20,6 +20,9 @@ object AppDimens {
     /** 整页列表（精准管理、下载管理等）的四周内边距 */
     val screenPadding: Dp = 16.dp
 
+    /** 阅读日历的星期标题和日期格必须采用相同的列间距。 */
+    val readCalendarCellSpacing: Dp = 4.dp
+
     // ── 搜索框 ──
 
     /** 搜索框的可点击高度，满足无障碍最小命中区 */
@@ -429,6 +432,9 @@ object AppDimens {
     /** 顶栏高度：新版发现/订阅头部行自占的高度（对齐旧版 TitleBar 的 toolbar 56dp） */
     val topBarHeight: Dp = 56.dp
 
+    /** 顶栏溢出菜单的浮层阴影；墨水屏模式下关闭。 */
+    val topBarMenuShadowElevation: Dp = 8.dp
+
     /** 书架状态小绿点尺寸（列表 8dp、网格/瀑布流 6dp，对齐 CircleImageView） */
     val exploreShowShelfDotSizeList: Dp = 8.dp
     val exploreShowShelfDotSizeSmall: Dp = 6.dp
@@ -505,6 +511,29 @@ object AppDimens {
     /** 单选列表弹窗的选项区最大高度，超出后滚动，避免弹窗顶穿屏幕 */
     val dialogOptionsMaxHeight: Dp = 320.dp
 
+    /** 可拖拽长列表弹窗（菜单配置）的列表区最大高度，要露出拖动手柄且一屏能看多几项，比单选弹窗高 */
+    val dialogListMaxHeight: Dp = 480.dp
+
+    // ── 菜单配置弹窗（划词菜单 / 溢出菜单管理共用）──
+
+    /** 菜单配置行的水平内边距 */
+    val menuConfigRowHorizontalPadding: Dp = 16.dp
+
+    /** 菜单配置行的垂直内边距 */
+    val menuConfigRowVerticalPadding: Dp = 12.dp
+
+    /** 行内拖动手柄与改名图标的视觉尺寸 */
+    val menuConfigIconSize: Dp = 24.dp
+
+    /** 拖动手柄与文字列之间的间距 */
+    val menuConfigIconSpacing: Dp = 16.dp
+
+    /** 文字列与尾部编辑按钮之间的间距 */
+    val menuConfigTextEndSpacing: Dp = 16.dp
+
+    /** 弹窗说明文字 / 输入框下方提示文字的上下间距 */
+    val menuConfigHelperVerticalPadding: Dp = 8.dp
+
     // ── 通用快速滚动条（VerticalScrollbar）──
     // 对齐参考分支 NG_main 阅读页目录抽屉的快速滚动块（NgLazyListFastScroller 的 FLOATING_HANDLE 变体）：
     // 无常驻轨道，只有一块带上下箭头的浮动拖柄
@@ -555,4 +584,9 @@ object AppDimens {
 
     /** 拖柄内箭头颜色相对主色的透明度 */
     const val SCROLLBAR_HANDLE_ICON_ALPHA = 0.86f
+
+    // ── 订阅源调试预览面板 ──
+
+    /** 预览 WebView 占容器高度的比例（底部留出标题栏与拖动条空间） */
+    const val RSS_PREVIEW_WEB_HEIGHT_RATIO = 0.82f
 }

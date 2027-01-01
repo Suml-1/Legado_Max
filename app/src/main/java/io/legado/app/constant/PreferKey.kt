@@ -190,6 +190,7 @@ object PreferKey {
     const val hiddenTextMenuItems = "hiddenTextMenuItems" // 隐藏的文本菜单项ID列表，用逗号分隔
     const val textMenuItemOrder = "textMenuItemOrder" // 文本菜单项排序，JSON数组格式的ID列表
     const val hiddenProcessTextItems = "hiddenProcessTextItems" // 隐藏的其他应用菜单项列表，格式：包名/类名,用逗号分隔
+    const val overflowMenuConfig = "overflowMenuConfig" // 顶栏溢出菜单按页配置（隐藏/排序/改名），JSON：Map<页面键, PageConfig>
     const val doublePageHorizontal = "doubleHorizontalPage"
     const val readUrlOpenInBrowser = "readUrlInBrowser"
     const val defaultBookTreeUri = "defaultBookTreeUri"

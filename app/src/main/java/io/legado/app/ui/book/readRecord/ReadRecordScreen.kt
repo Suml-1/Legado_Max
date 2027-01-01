@@ -30,7 +30,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.legado.app.R
 import io.legado.app.data.entities.readRecord.ReadRecord
@@ -42,6 +46,7 @@ import io.legado.app.ui.book.readRecord.components.HeatmapCalendarBottomSheet
 import io.legado.app.ui.book.readRecord.components.HeatmapMode
 import io.legado.app.ui.book.readRecord.components.SummaryCard
 import io.legado.app.ui.theme.AppDimens
+import io.legado.app.ui.widget.components.AppTopBarActionMenu
 import io.legado.app.ui.widget.components.AppPageTopBar
 import io.legado.app.ui.widget.components.AppSearchBar
 import io.legado.app.ui.widget.components.AppScaffold
@@ -68,61 +73,69 @@ fun ReadRecordScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val searchKey by viewModel.searchKey.collectAsStateWithLifecycle()
-    val displayMode by viewModel.displayMode.collectAsState()
-    val enableReadRecord by viewModel.enableReadRecord.collectAsState()
+    val displayMode by viewModel.displayMode.collectAsStateWithLifecycle()
+    val enableReadRecord by viewModel.enableReadRecord.collectAsStateWithLifecycle()
     var showSearch by remember { mutableStateOf(false) }
     var showCalendar by remember { mutableStateOf(false) }
-    var showOverflowMenu by remember { mutableStateOf(false) }
     var heatmapMode by remember { mutableStateOf(HeatmapMode.TIME) }
     val listState = rememberLazyListState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    var pendingDeleteAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var skipDeleteConfirm by remember { mutableStateOf(false) }
+    val deletion = viewModel.deletion
+    val dialog by deletion.dialog.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val deleteFailed = stringResource(R.string.rr_delete_failed)
+    LaunchedEffect(lifecycleOwner, viewModel) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.deleteFailures.collect { snackbarHostState.showSnackbar(deleteFailed) }
+        }
+    }
 
     var showMergeDialog by remember { mutableStateOf(false) }
     var selectedRecord by remember { mutableStateOf<ReadRecord?>(null) }
     var showMergeAllDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    if (showDeleteConfirm && pendingDeleteAction != null) {
+    BackHandler(enabled = dialog != null, onBack = deletion::dismiss)
+    dialog?.let { request ->
         AlertDialog(
             modifier = Modifier.eInkGrayscale(),
-            onDismissRequest = { showDeleteConfirm = false },
+            onDismissRequest = deletion::dismiss,
             containerColor = MaterialTheme.colorScheme.surface,
             title = { Text(stringResource(R.string.rr_confirm_delete)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.rr_confirm_delete_msg))
+                    Text(
+                        when {
+                            !request.batch -> stringResource(R.string.rr_confirm_delete_msg)
+                            request.date != null -> stringResource(R.string.rr_delete_selected_day, request.date)
+                            else -> stringResource(R.string.rr_delete_selected_all)
+                        },
+                    )
                     Row(
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = AppDimens.panelRowTitleSpacing),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
-                            checked = skipDeleteConfirm,
-                            onCheckedChange = { skipDeleteConfirm = it },
+                            checked = request.skipNextTime,
+                            onCheckedChange = deletion::setSkipNextTime,
                         )
-                        Text(stringResource(R.string.rr_dont_show_again), modifier = Modifier.padding(start = 8.dp))
+                        Text(
+                            stringResource(R.string.rr_dont_show_again),
+                            modifier = Modifier.padding(start = AppDimens.panelRowTrailingSpacing),
+                        )
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingDeleteAction?.invoke()
-                    showDeleteConfirm = false
-                    pendingDeleteAction = null
-                }) {
+                TextButton(onClick = deletion::confirm) {
                     Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                    pendingDeleteAction = null
-                }) {
+                TextButton(onClick = deletion::dismiss) {
                     Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurface)
                 }
             },
@@ -215,12 +228,10 @@ fun ReadRecordScreen(
                     IconButton(onClick = { viewModel.selectAllRecords(displayMode) }) {
                         Icon(Icons.Default.SelectAll, contentDescription = stringResource(R.string.select_all))
                     }
-                    IconButton(onClick = {
-                        if (state.selectedRecords.isNotEmpty()) {
-                            pendingDeleteAction = { viewModel.deleteSelectedRecords() }
-                            showDeleteConfirm = true
-                        }
-                    }) {
+                    IconButton(
+                        onClick = viewModel::deleteSelectedRecords,
+                        enabled = state.selectedRecords.isNotEmpty(),
+                    ) {
                         Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.rr_delete_selected))
                     }
                 }
@@ -262,50 +273,43 @@ fun ReadRecordScreen(
                                 contentDescription = stringResource(R.string.rr_switch_view),
                             )
                         }
-                        Box {
-                            IconButton(onClick = { showOverflowMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more_menu))
-                            }
-                            DropdownMenu(
-                                modifier = Modifier.eInkGrayscale(),
-                                expanded = showOverflowMenu,
-                                onDismissRequest = { showOverflowMenu = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(if (enableReadRecord) stringResource(R.string.rr_close_record) else stringResource(R.string.rr_open_record))
-                                    },
-                                    onClick = {
-                                        viewModel.setEnableReadRecord(!enableReadRecord)
-                                        showOverflowMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = if (enableReadRecord) {
-                                                Icons.Default.VisibilityOff
-                                            } else {
-                                                Icons.Default.Visibility
-                                            },
-                                            contentDescription = null,
-                                        )
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(stringResource(R.string.rr_merge_all_same_name))
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        showMergeAllDialog = true
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.MergeType,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                )
-                            }
+                        AppTopBarActionMenu(
+                            contentDescription = stringResource(R.string.more_menu),
+                        ) { closeMenu ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(if (enableReadRecord) stringResource(R.string.rr_close_record) else stringResource(R.string.rr_open_record))
+                                },
+                                onClick = {
+                                    viewModel.setEnableReadRecord(!enableReadRecord)
+                                    closeMenu()
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (enableReadRecord) {
+                                            Icons.Default.VisibilityOff
+                                        } else {
+                                            Icons.Default.Visibility
+                                        },
+                                        contentDescription = null,
+                                    )
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(R.string.rr_merge_all_same_name))
+                                },
+                                onClick = {
+                                    closeMenu()
+                                    showMergeAllDialog = true
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.MergeType,
+                                        contentDescription = null,
+                                    )
+                                },
+                            )
                         }
                     },
                 )
@@ -386,14 +390,6 @@ fun ReadRecordScreen(
                         state = state,
                         viewModel = viewModel,
                         onBookClick = onBookClick,
-                        onConfirmDelete = { action ->
-                            if (skipDeleteConfirm) {
-                                action()
-                            } else {
-                                pendingDeleteAction = action
-                                showDeleteConfirm = true
-                            }
-                        },
                         onMergeClick = { record ->
                             selectedRecord = record
                             showMergeDialog = true
@@ -532,7 +528,6 @@ private fun LazyListScope.RecordListContent(
     state: ReadRecordUiState,
     viewModel: ReadRecordViewModel,
     onBookClick: (String, String) -> Unit,
-    onConfirmDelete: (() -> Unit) -> Unit,
     onMergeClick: (ReadRecord) -> Unit,
 ) {
     when (displayMode) {
@@ -559,7 +554,7 @@ private fun LazyListScope.RecordListContent(
                                 viewModel.enterSelectionMode(detail)
                             }
                         },
-                        onDelete = { onConfirmDelete { viewModel.deleteDetail(detail) } },
+                        onDelete = { viewModel.deleteDetail(detail) },
                     )
                 }
             }
@@ -594,7 +589,7 @@ private fun LazyListScope.RecordListContent(
                                     viewModel.enterSelectionMode(session)
                                 }
                             },
-                            onDelete = { onConfirmDelete { viewModel.deleteSession(session) } },
+                            onDelete = { viewModel.deleteSession(session) },
                         )
                     }
                 }
@@ -636,7 +631,7 @@ private fun LazyListScope.RecordListContent(
                             viewModel.enterSelectionMode(record)
                         }
                     },
-                    onDelete = { onConfirmDelete { viewModel.deleteReadRecord(record) } },
+                    onDelete = { viewModel.deleteReadRecord(record) },
                     onMerge = { onMergeClick(record) },
                 )
             }
@@ -660,7 +655,7 @@ private fun LazyListScope.RecordListContent(
                             viewModel.enterSelectionMode(record)
                         }
                     },
-                    onDelete = { onConfirmDelete { viewModel.deleteReadRecord(record) } },
+                    onDelete = { viewModel.deleteReadRecord(record) },
                 )
             }
         }

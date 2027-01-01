@@ -936,7 +936,7 @@
     <string name="no_book">冇書</string>
     <string name="keep_original_name">保留原名</string>
     <string name="click_regional_config">點擊區域設定</string>
-    <string name="close">閂咗</string>
+    <string name="close">關閉</string>
     <string name="next_page">下一頁</string>
     <string name="prev_page">上一頁</string>
     <string name="non_action">無操作</string>
@@ -1552,6 +1552,16 @@
     <string name="storage_manage_summary">管理書籍快取和儲存空間</string>
     <string name="text_menu_config">文字選單配置</string>
     <string name="text_menu_drag_sort">拖動排序</string>
+    <string name="text_menu_edit_title">編輯選單名稱</string>
+    <string name="text_menu_edit_name">選單名稱</string>
+    <string name="text_menu_edit_name_desc">留空可恢復預設名稱</string>
+    <string name="more_options">更多選項</string>
+    <string name="text_menu_reset_done">已重置為預設配置</string>
+    <string name="reset_to_default">恢復預設</string>
+    <string name="menu_item_id">ID: %1$s</string>
+    <string name="manage_menu">管理選單</string>
+    <string name="manage_menu_desc">勾選要顯示的選單項，長按拖動排序，點編輯圖示可修改名稱</string>
+    <string name="manage_menu_reset_done">已恢復預設選單</string>
     <string name="touch_page_anim_speed_title">觸控翻頁動畫速度</string>
     <string name="unsafe_ssl_summary">允許不安全 SSL 憑證連線</string>
     <string name="unsafe_ssl_title">不安全 SSL</string>
@@ -1707,6 +1717,7 @@
     <string name="homepage_preload">預加載</string>
     <string name="homepage_infinite_module">無限流模組</string>
     <string name="homepage_loading_categories">正在加載發現分類...</string>
+    <string name="homepage_no_categories">暫無發現分類</string>
     <string name="homepage_select_category">選擇分類</string>
     <string name="homepage_search_or_select_category">搜尋或選擇分類</string>
     <string name="homepage_multi_select_hint">點選可多選分類，每個分類生成一個按鈕</string>
@@ -2145,6 +2156,9 @@
 
     <!-- Read Record -->
     <string name="rr_confirm_delete">確認刪除</string>
+    <string name="rr_delete_selected_day">只刪除所選書籍在 %1$s 的閲讀記錄嗎？</string>
+    <string name="rr_delete_selected_all">刪除所選書籍所有日期的閲讀記錄嗎？</string>
+    <string name="rr_delete_failed">刪除閲讀記錄失敗，請重試。</string>
     <string name="rr_confirm_delete_msg">確定要刪除這條閲讀記錄嗎？</string>
     <string name="rr_dont_show_again">不再提示</string>
     <string name="rr_merge_same_name">合併同名書籍</string>
