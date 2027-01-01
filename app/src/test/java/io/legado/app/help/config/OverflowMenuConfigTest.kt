@@ -103,6 +103,20 @@ class OverflowMenuConfigTest {
     }
 
     @Test
+    fun `改名与切换显隐返回新副本，空白改名等于删除`() {
+        val base = OverflowPageConfig(hidden = setOf("menu_x"))
+        val renamed = base.withTitle("menu_a", " 我的书签 ")
+        assertEquals("我的书签", renamed.titles["menu_a"])
+        assertEquals(setOf("menu_x"), renamed.hidden)
+
+        val cleared = renamed.withTitle("menu_a", "  ")
+        assertFalse(cleared.titles.containsKey("menu_a"))
+
+        assertEquals(setOf("menu_x", "menu_a"), base.withHidden("menu_a", true).hidden)
+        assertEquals(emptySet<String>(), base.withHidden("menu_x", false).hidden)
+    }
+
+    @Test
     fun `恢复默认只移除该页，其它页配置保留`() {
         val configs = mapOf(
             "A" to OverflowPageConfig(hidden = setOf("x")),

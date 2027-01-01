@@ -23,6 +23,21 @@ data class OverflowPageConfig(
     val isDefault: Boolean get() = hidden.isEmpty() && order.isEmpty() && titles.isEmpty()
 }
 
+/** 返回改名后的副本；[raw] 为空白表示恢复默认名 */
+fun OverflowPageConfig.withTitle(name: String, raw: String?): OverflowPageConfig {
+    val next = titles.toMutableMap()
+    val normalized = OverflowMenuConfig.normalizeTitle(raw)
+    if (normalized == null) next.remove(name) else next[name] = normalized
+    return copy(titles = next)
+}
+
+/** 返回切换显隐后的副本 */
+fun OverflowPageConfig.withHidden(name: String, isHidden: Boolean): OverflowPageConfig {
+    val next = hidden.toMutableSet()
+    if (isHidden) next += name else next -= name
+    return copy(hidden = next)
+}
+
 object OverflowMenuConfig {
 
     /** 可见受管溢出项达到这个数才显示「管理菜单」；用户改过配置的页面不受此限制 */

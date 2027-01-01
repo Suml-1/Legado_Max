@@ -511,6 +511,9 @@ object AppDimens {
     /** 单选列表弹窗的选项区最大高度，超出后滚动，避免弹窗顶穿屏幕 */
     val dialogOptionsMaxHeight: Dp = 320.dp
 
+    /** 可拖拽长列表弹窗（菜单配置）的列表区最大高度，要露出拖动手柄且一屏能看多几项，比单选弹窗高 */
+    val dialogListMaxHeight: Dp = 480.dp
+
     // ── 通用快速滚动条（VerticalScrollbar）──
     // 对齐参考分支 NG_main 阅读页目录抽屉的快速滚动块（NgLazyListFastScroller 的 FLOATING_HANDLE 变体）：
     // 无常驻轨道，只有一块带上下箭头的浮动拖柄
