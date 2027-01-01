@@ -9,29 +9,30 @@
 > 想了解某个模块"现在是怎么设计的"，先查这张表。
 > ⚠️ 本组多为已落地功能的设计快照（已归档），架构类文档会随代码演进滞后；发现与代码不符时一律**以代码为准**，并顺手修正或标注文档。
 
-| 文件                                                               | 讲什么                                                                                               | 什么时候读                                                                |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [Web服务代码架构.md](./Web服务代码架构.md)                         | 内置 HTTP/WebSocket 服务的代码结构与路由                                                             | 改 `web/`、`api/` 或 WebSocket 端点前                                     |
-| [MCP服务架构.md](./MCP服务架构.md)                                 | 原生 MCP 服务的分层（协议内核/模块工具/管理页）、模块开关、与 NG 参考分支的差异                       | 改 `web/mcp/`、`service/McpService.kt`、`ui/mcp/` 或调整工具清单时        |
-| [cookie-management-design.md](./cookie-management-design.md)       | Cookie 管理设计（存储、作用域、随请求携带）                                                          | 动网络层 Cookie 逻辑、排查登录态问题时                                    |
-| [highlight-rule-architecture.md](./highlight-rule-architecture.md) | 正文高亮规则架构                                                                                     | 改高亮匹配 / 段落气泡渲染相关代码时                                       |
-| [rss-debug-design.md](./rss-debug-design.md)                       | 订阅源（RSS）调试功能的设计与实现结构                                                                | 动 `ui/rss/source/debug/` 或对照书源调试能力时                            |
-| [TextMenuCustomization.md](./TextMenuCustomization.md)             | 阅读页文本选择菜单项自定义功能说明                                                                   | 改正文选择菜单、菜单 ID 与 `res/menu/` 映射时                             |
-| [日志体系与选型说明.md](./日志体系与选型说明.md)                   | 项目内 5 个日志入口（android.util.Log / DebugLog / LogUtils / TimberLog / AppLog）的去向、开关与选型 | 想知道某行日志会出现在 logcat / 文件 / 日志页哪一处、或新写日志该用哪个时 |
-| [底部弹窗面板清单.md](./底部弹窗面板清单.md)                       | 全项目从下往上弹出的抽屉 / 面板（Compose ModalBottomSheet、View BottomSheet、`Gravity.BOTTOM` 对话框）的组件与入口清单 | 新增 / 改造底部弹窗、排查弹窗样式与 insets / 灰阶坑时                     |
-| [Compose触摸分发与ModalBottomSheet手势.md](./Compose触摸分发与ModalBottomSheet手势.md) | AndroidView + Compose 手势共存时的 pointer 分发与 nestedScroll 两条独立路径、一手源码证据 | 排查 WebView 在底部弹窗内跟手、改 View/Compose 互操作手势时（升级 BOM 后复核） |
+| 文件                                                                                   | 讲什么                                                                                                                 | 什么时候读                                                                                               |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [Web服务代码架构.md](./Web服务代码架构.md)                                             | 内置 HTTP/WebSocket 服务的代码结构与路由                                                                               | 改 `web/`、`api/` 或 WebSocket 端点前                                                                    |
+| [MCP服务架构.md](./MCP服务架构.md)                                                     | 原生 MCP 服务的分层（协议内核/模块工具/管理页）、模块开关、与 NG 参考分支的差异                                        | 改 `web/mcp/`、`service/McpService.kt`、`ui/mcp/` 或调整工具清单时                                       |
+| [cookie-management-design.md](./cookie-management-design.md)                           | Cookie 管理设计（存储、作用域、随请求携带）                                                                            | 动网络层 Cookie 逻辑、排查登录态问题时                                                                   |
+| [highlight-rule-architecture.md](./highlight-rule-architecture.md)                     | 正文高亮规则架构                                                                                                       | 改高亮匹配 / 段落气泡渲染相关代码时                                                                      |
+| [rss-debug-design.md](./rss-debug-design.md)                                           | 订阅源（RSS）调试功能的设计与实现结构                                                                                  | 动 `ui/rss/source/debug/` 或对照书源调试能力时                                                           |
+| [TextMenuCustomization.md](./TextMenuCustomization.md)                                 | 阅读页文本选择菜单项自定义功能说明                                                                                     | 改正文选择菜单、菜单 ID 与 `res/menu/` 映射时                                                            |
+| [溢出菜单管理.md](./溢出菜单管理.md)                                                   | View 系顶栏溢出菜单的「管理菜单」（隐藏/排序/改名）：三个钩子的分工与 AppCompat 时序依据、持久化约定、试点页与已知边界 | 给新页面接入溢出菜单管理、改 `OverflowMenuManager` / `OverflowMenuConfig`、或要把 Compose 顶栏菜单接入时 |
+| [日志体系与选型说明.md](./日志体系与选型说明.md)                                       | 项目内 5 个日志入口（android.util.Log / DebugLog / LogUtils / TimberLog / AppLog）的去向、开关与选型                   | 想知道某行日志会出现在 logcat / 文件 / 日志页哪一处、或新写日志该用哪个时                                |
+| [底部弹窗面板清单.md](./底部弹窗面板清单.md)                                           | 全项目从下往上弹出的抽屉 / 面板（Compose ModalBottomSheet、View BottomSheet、`Gravity.BOTTOM` 对话框）的组件与入口清单 | 新增 / 改造底部弹窗、排查弹窗样式与 insets / 灰阶坑时                                                    |
+| [Compose触摸分发与ModalBottomSheet手势.md](./Compose触摸分发与ModalBottomSheet手势.md) | AndroidView + Compose 手势共存时的 pointer 分发与 nestedScroll 两条独立路径、一手源码证据                              | 排查 WebView 在底部弹窗内跟手、改 View/Compose 互操作手势时（升级 BOM 后复核）                           |
 
 ## 二、测试与验证方法论
 
 > 端到端 / 真机验证的操作手册与选型，配合强制规范 [docs/project-rules/e2e-testing-rules.md](../project-rules/e2e-testing-rules.md) 与 [docs/project-rules/testing.md](../project-rules/testing.md) 使用。
 
-| 文件                                                               | 讲什么                                                                                              | 什么时候读                                                       |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [Web服务端到端测试方法.md](./Web服务端到端测试方法.md)             | 内置 Web 服务（传书/备份/书架接口）三层 E2E 验证的操作手册与坑                                      | 改动 Web 服务行为代码后做回归验证（规范见 e2e-testing-rules.md） |
-| [adb免点击验证数据驱动功能.md](./adb免点击验证数据驱动功能.md)     | 非 Web 的"数据驱动 + 有内部调试页/logcat 锚点"功能，用 adb 免点击验证（书源/JS 调试页），含现成脚本 | 验证 Rhino JS 引擎、书源解析规则、调试页报错渲染等               |
-| [E2E测试概念与自动化框架选型.md](./E2E测试概念与自动化框架选型.md) | E2E 在测试体系的定位、Espresso/UIA/Maestro/Playwright 选型与接入建议                                | 讨论"要不要 / 用什么框架把 E2E 自动化进 CI"时                    |
-| [JVM探针测试方法.md](./JVM探针测试方法.md)                         | 本地 JVM 一次性"量尺"测试：不装 APK 跑两段候选代码量化差距并断言等价                                | 优化解析/性能、想在真机前快速验证"改动是否等价 / 快了多少"时     |
-| [无AndroidSDK时的临时JVM验证环境.md](./无AndroidSDK时的临时JVM验证环境.md) | 隔离安装 JRE/Kotlin、依赖替身、逻辑测试与探针的实测方法、效果和内存边界，不替代 Android 构建或真机 | 缺少完整 Android 工具链、准备临时验证纯 Kotlin 业务时           |
+| 文件                                                                       | 讲什么                                                                                              | 什么时候读                                                       |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [Web服务端到端测试方法.md](./Web服务端到端测试方法.md)                     | 内置 Web 服务（传书/备份/书架接口）三层 E2E 验证的操作手册与坑                                      | 改动 Web 服务行为代码后做回归验证（规范见 e2e-testing-rules.md） |
+| [adb免点击验证数据驱动功能.md](./adb免点击验证数据驱动功能.md)             | 非 Web 的"数据驱动 + 有内部调试页/logcat 锚点"功能，用 adb 免点击验证（书源/JS 调试页），含现成脚本 | 验证 Rhino JS 引擎、书源解析规则、调试页报错渲染等               |
+| [E2E测试概念与自动化框架选型.md](./E2E测试概念与自动化框架选型.md)         | E2E 在测试体系的定位、Espresso/UIA/Maestro/Playwright 选型与接入建议                                | 讨论"要不要 / 用什么框架把 E2E 自动化进 CI"时                    |
+| [JVM探针测试方法.md](./JVM探针测试方法.md)                                 | 本地 JVM 一次性"量尺"测试：不装 APK 跑两段候选代码量化差距并断言等价                                | 优化解析/性能、想在真机前快速验证"改动是否等价 / 快了多少"时     |
+| [无AndroidSDK时的临时JVM验证环境.md](./无AndroidSDK时的临时JVM验证环境.md) | 隔离安装 JRE/Kotlin、依赖替身、逻辑测试与探针的实测方法、效果和内存边界，不替代 Android 构建或真机  | 缺少完整 Android 工具链、准备临时验证纯 Kotlin 业务时            |
 
 ## 三、工程 / 构建技术笔记
 
