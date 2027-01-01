@@ -942,6 +942,10 @@
     <string name="text_menu_edit_name">Menu name</string>
     <string name="text_menu_edit_name_desc">Leave blank to restore the default name</string>
     <string name="text_menu_drag_sort">Drag to sort</string>
+    <string name="menu_item_id">ID: %1$s</string>
+    <string name="manage_menu">Manage Menu</string>
+    <string name="manage_menu_desc">Choose which items to show. Long-press the handle to drag and reorder; tap the edit icon to rename</string>
+    <string name="manage_menu_reset_done">Menu reset to default</string>
     <string name="process_text_menu_config">Other Apps Menu Config</string>
     <string name="process_text_menu_config_desc">Select the other apps menu items you want to display</string>
     <string name="no_process_text_apps">No apps found that support text processing</string>

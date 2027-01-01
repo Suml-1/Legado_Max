@@ -939,6 +939,10 @@
     <string name="text_menu_edit_name">菜单名称</string>
     <string name="text_menu_edit_name_desc">留空可恢复默认名称</string>
     <string name="text_menu_drag_sort">拖动排序</string>
+    <string name="menu_item_id">ID: %1$s</string>
+    <string name="manage_menu">管理菜单</string>
+    <string name="manage_menu_desc">勾选要显示的菜单项，长按拖动排序，点编辑图标可修改名称</string>
+    <string name="manage_menu_reset_done">已恢复默认菜单</string>
     <string name="process_text_menu_config">其他应用菜单配置</string>
     <string name="process_text_menu_config_desc">选择您想要显示的其他应用菜单项，Android 6.0以上系统支持此功能</string>
     <string name="no_process_text_apps">没有找到支持文本处理的应用</string>

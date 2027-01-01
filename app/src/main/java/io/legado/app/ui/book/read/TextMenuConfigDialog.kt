@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Remove
@@ -22,7 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -35,7 +33,9 @@ import androidx.compose.ui.zIndex
 import io.legado.app.R
 import io.legado.app.ui.theme.pageCardContainerColor
 import io.legado.app.ui.theme.pageTopBarColors
+import io.legado.app.ui.widget.components.MenuConfigItemRow
 import io.legado.app.ui.widget.components.dialog.BaseComposeDialogFragment
+import io.legado.app.ui.widget.components.dialog.MenuConfigTitleEditDialog
 import io.legado.app.utils.toastOnUi
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -109,7 +109,7 @@ fun TextMenuConfigDialogContent(
         )
     } else {
         editingItem?.let { item ->
-            EditMenuTitleDialog(
+            MenuConfigTitleEditDialog(
                 title = customTitles[item.id] ?: TextMenuConfig.getDefaultMenuTitle(context, item),
                 defaultTitle = TextMenuConfig.getDefaultMenuTitle(context, item),
                 onDismiss = { editingItem = null },
@@ -194,8 +194,8 @@ fun TextMenuConfigDialogContent(
                     ) {
                         items(menuItems, key = { it.id }) { item ->
                             ReorderableItem(reorderableState, key = item.id) { isDragging ->
-                                MenuItemRow(
-                                    item = item,
+                                MenuConfigItemRow(
+                                    itemName = item.name,
                                     title = customTitles[item.id]
                                         ?: TextMenuConfig.getDefaultMenuTitle(context, item),
                                     isChecked = item.id !in hiddenIds,
@@ -322,58 +322,6 @@ fun TextMenuVisibleCountRow(
     }
 }
 
-@Composable
-fun EditMenuTitleDialog(
-    title: String,
-    defaultTitle: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
-) {
-    var value by remember(title) { mutableStateOf(title) }
-
-    AlertDialog(
-        modifier = Modifier.eInkGrayscale(),
-        onDismissRequest = onDismiss,
-        shape = RectangleShape,
-        title = {
-            Text(text = stringResource(R.string.text_menu_edit_title))
-        },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RectangleShape,
-                    label = {
-                        Text(text = stringResource(R.string.text_menu_edit_name))
-                    },
-                    placeholder = {
-                        Text(text = defaultTitle)
-                    },
-                )
-                Text(
-                    text = stringResource(R.string.text_menu_edit_name_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(value) }) {
-                Text(text = stringResource(android.R.string.ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(android.R.string.cancel))
-            }
-        },
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProcessTextConfigContent(
@@ -400,7 +348,7 @@ fun ProcessTextConfigContent(
     val cardColor = pageCardContainerColor()
 
     editingAppInfo?.let { appInfo ->
-        EditMenuTitleDialog(
+        MenuConfigTitleEditDialog(
             title = customTitles[appInfo.key] ?: appInfo.label,
             defaultTitle = appInfo.label,
             onDismiss = { editingAppInfo = null },
@@ -562,66 +510,6 @@ private fun getProcessTextApps(context: Context): List<ProcessTextAppInfo> {
         }.sortedBy { it.label }
     } catch (e: Exception) {
         emptyList()
-    }
-}
-
-/**
- * 菜单项行
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun MenuItemRow(
-    item: TextMenuConfig.MenuItemInfo,
-    title: String,
-    isChecked: Boolean,
-    onEditClick: () -> Unit,
-    onCheckedChange: (Boolean) -> Unit,
-    dragModifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(dragModifier)
-            .clickable { onCheckedChange(!isChecked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // 拖拽手柄图标
-        Icon(
-            imageVector = Icons.Filled.DragHandle,
-            contentDescription = stringResource(R.string.text_menu_drag_sort),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 16.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "ID: ${item.name}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        IconButton(onClick = onEditClick) {
-            Icon(
-                imageVector = Icons.Filled.Edit,
-                contentDescription = stringResource(R.string.text_menu_edit_title),
-            )
-        }
-
-        Checkbox(
-            checked = isChecked,
-            onCheckedChange = onCheckedChange,
-        )
     }
 }
 

@@ -1552,6 +1552,14 @@
     <string name="storage_manage_summary">管理書籍快取和儲存空間</string>
     <string name="text_menu_config">文字選單配置</string>
     <string name="text_menu_drag_sort">拖動排序</string>
+    <string name="text_menu_edit_title">編輯選單名稱</string>
+    <string name="text_menu_edit_name">選單名稱</string>
+    <string name="text_menu_edit_name_desc">留空可恢復預設名稱</string>
+    <string name="reset_to_default">恢復預設</string>
+    <string name="menu_item_id">ID: %1$s</string>
+    <string name="manage_menu">管理選單</string>
+    <string name="manage_menu_desc">勾選要顯示的選單項，長按拖動排序，點編輯圖示可修改名稱</string>
+    <string name="manage_menu_reset_done">已恢復預設選單</string>
     <string name="touch_page_anim_speed_title">觸控翻頁動畫速度</string>
     <string name="unsafe_ssl_summary">允許不安全 SSL 憑證連線</string>
     <string name="unsafe_ssl_title">不安全 SSL</string>
